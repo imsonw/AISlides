@@ -1,0 +1,69 @@
+# Thông tin cố định của Hội Thánh — dùng cho mọi chương trình.
+church:
+  denomination: "HỘI THÁNH TIN LÀNH VIỆT NAM"
+  branch: "Chi Hội Hải Châu"
+  address: "308/12 Hoàng Diệu, P. Hải Châu, TP. Đà Nẵng"
+  logo: "assets/logo.png"
+
+# Tiêu đề lớn mặc định trên slide mở đầu, theo loại chương trình (sửa được trong program.json)
+defaultTitles:
+  tho-phuong: "LỄ THỜ PHƯỢNG CHÚA"
+  truyen-giang: "CHƯƠNG TRÌNH THÁNH NHẠC VÀ CHIA SẺ NIỀM TIN"
+
+fonts:
+  heading: "Playfair Display"   # serif — tiêu đề, chủ đề
+  body: "Be Vietnam Pro"        # sans — lời bài hát, Kinh Thánh, nội dung
+  # Font được phép chọn cho slide đặc trưng (đều có đủ dấu tiếng Việt, file ở assets/fonts — cài lên máy chiếu)
+  available:
+    "Playfair Display":   { style: "serif cổ điển, trang trọng" }
+    "Cormorant Garamond": { style: "serif mảnh, thanh lịch, tĩnh lặng (cầu nguyện, chúc phước)" }
+    "Montserrat":         { style: "sans hiện đại, trẻ trung (chào mừng, thông báo)" }
+
+# Viết HOA toàn bộ tựa (tựa mục, tựa bài hát, tựa Kinh Thánh, slide kết, tiêu đề thông báo)
+uppercaseTitles: true
+
+# Bài hát: đánh số đầu mỗi câu ("1.", "2."...) và "ĐK:" đầu điệp khúc — chỉ khi bài có ≥ 2 câu
+songs:
+  numberVerses: true
+
+# Cỡ chữ (pt) — chỉnh ở đây rồi build lại.
+sizes:
+  lyrics: 70
+  scripture: 70
+  scriptureMin: 67    # 1 câu Kinh Thánh ngắn: cho phép giảm tới cỡ này để gọn trong 1 slide
+  reading: 54         # Tín điều / Kinh Thánh đối đáp
+  sermonPoint: 54
+  announcement: 36
+  itemTitle: 66       # tựa mục thông thường / tựa bài hát
+  opening:
+    denomination: 16
+    branch: 20
+    title: 26
+    theme: 60
+    keyVerse: 24
+    people: 20
+
+# Giới hạn dòng hiển thị (sau khi tự xuống dòng) trên mỗi slide
+maxLines:
+  lyrics: 4
+  scripture: 4
+  reading: 4
+  announcement: 6
+
+# Bảng màu mặc định (hex không có #). Mỗi chương trình có thể ghi đè bằng "palette" trong program.json
+palette:
+  accent: "E9C46A"     # vàng kim
+  text: "FFFFFF"       # chữ chính trên nền tối
+  ivory: "F6EFDF"      # trắng ngà cho tiêu đề
+  muted: "D9CBA8"      # chữ phụ
+  response: "F4D58D"   # phần Hội Thánh đọc (đối đáp)
+  base: "14213D"       # màu nền dự phòng khi chưa có ảnh
+
+# Mức xử lý ảnh nền cho 3 biến thể. darken/gradientDarkness là mức TỐI THIỂU;
+# script tự tối thêm nếu ảnh sáng, sao cho độ sáng trung bình ≤ targetLuminance (0–1).
+background:
+  perSongCrop: true   # mỗi bài hát dùng một khung cắt khác từ ảnh chủ đề + slide tựa chia đôi
+  targetLuminance: { opening: 0.16, title: 0.18, content: 0.13 }
+  title:   { blur: 6,  darken: 0.50 }
+  content: { blur: 22, darken: 0.68 }
+  opening: { gradientStop: 0.62, gradientDarkness: 0.78 }

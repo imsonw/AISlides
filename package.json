@@ -1,0 +1,20 @@
+{
+  "name": "autoslides",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "js-yaml": "^5.5.0",
+    "jszip": "^3.10.2",
+    "opentype.js": "^2.0.0",
+    "pptxgenjs": "^4.0.1",
+    "sharp": "^0.35.5"
+  }
+}

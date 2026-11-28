@@ -1,0 +1,18 @@
+# Danh mục ảnh nền cho các slide đặc trưng (cầu nguyện, dâng hiến, chào mừng...).
+# Người dùng chỉ cần bỏ ảnh vào đúng thư mục. Claude XEM từng ảnh mới rồi ghi một mục ở đây.
+# Ảnh chưa có trong danh mục vẫn được dùng với thiết lập mặc định (chữ ở giữa, màu chung).
+#
+# Khoá = đường dẫn tính từ assets/backgrounds/
+#   side:        vùng trống để đặt chữ: left | right | center
+#   accent:      màu nhấn (hex, không #) — lấy từ vùng sáng/ấm của ảnh, đủ tương phản trên nền tối
+#   text:        màu chữ tựa (thường trắng ngà F6EFDF hoặc trắng FFFFFF)
+#   headingFont: font tựa — chọn trong config fonts.available
+#   mood:        vài chữ mô tả (để chọn ảnh hợp chủ đề)
+#
+# Ví dụ:
+# cau-nguyen/ban-tay-cau-nguyen.jpg:
+#   side: left
+#   accent: "E8C07D"
+#   text: "F6EFDF"
+#   headingFont: "Cormorant Garamond"
+#   mood: "ấm, tĩnh lặng, ánh nến"

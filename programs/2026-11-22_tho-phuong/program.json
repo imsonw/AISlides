@@ -1,0 +1,161 @@
+{
+  "type": "tho-phuong",
+  "date": "2026-11-22",
+  "title": "LỄ THỜ PHƯỢNG CHÚA",
+  "theme": "Mọi cách cho mọi người",
+  "keyVerseRef": "I Cô-rinh-tô 9:19-27",
+  "speakerLabel": "Giảng lời Chúa",
+  "speaker": "Mục sư Phan Thanh Quốc",
+  "host": "Chấp sự Hoàng Vũ Gia Bảo",
+  "palette": {
+    "accent": "E9C46A",
+    "base": "1B2A4A"
+  },
+  "items": [
+    {
+      "n": 1,
+      "kind": "item",
+      "title": "Lời mời thờ phượng",
+      "person": "Hướng dẫn",
+      "notes": "Thi Thiên 100"
+    },
+    {
+      "n": 2,
+      "kind": "song",
+      "label": "Thánh ca 26",
+      "title": "Chúc Cho Đấng Ngồi Trên Ngôi",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 3,
+      "kind": "reading",
+      "title": "Xác quyết niềm tin",
+      "subtitle": "Bài Tín Điều Các Sứ Đồ",
+      "content": "tin-dieu-cac-su-do",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 4,
+      "kind": "item",
+      "title": "Cầu nguyện khai lễ",
+      "person": "Mục sư Quản nhiệm"
+    },
+    {
+      "n": 5,
+      "kind": "item",
+      "title": "Giới thiệu và tôn vinh Chúa",
+      "person": "Hướng dẫn"
+    },
+    {
+      "kind": "song",
+      "label": "Thánh ca 530",
+      "title": "Danh Chúa Diệu Kỳ",
+      "person": "Hội Thánh"
+    },
+    {
+      "kind": "song",
+      "label": "Thánh ca 802",
+      "title": "Bên Tôi Là Chúa Jêsus",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 6,
+      "kind": "reading",
+      "title": "Kinh Thánh đối đáp số 25",
+      "subtitle": "An Tâm Do Xác Tín",
+      "content": "kinh-thanh-doi-dap-25",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 7,
+      "kind": "song",
+      "label": "Thánh ca 616",
+      "title": "Xin Thánh Linh Cảm Thúc Tôi",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 8,
+      "kind": "song",
+      "label": "Thánh ca",
+      "title": "Tạ Ơn Cha Yêu Thương",
+      "person": "Ban Thanh tráng",
+      "performer": "Ban Thanh tráng"
+    },
+    {
+      "n": 9,
+      "kind": "announcements",
+      "title": "Thông báo – Cảm tạ – Cầu thay",
+      "person": "Hội Thánh",
+      "announcements": [
+        "Cảm tạ Chúa gìn giữ con cái Chúa được bình an.",
+        "Cầu thay cho những người cao niên, đau bệnh.",
+        "Cầu nguyện kế hoạch xây dựng mới lại nhà thờ.",
+        "Cầu nguyện việc xin phép mở điểm nhóm Hòa Xuân.",
+        "15h00 Chúa nhật 22/11/2026: điểm nhóm Hòa Xuân thờ phượng Chúa tại nhà nguyện. Cs. Huỳnh Linh Nhã Trúc hướng dẫn, Mục sư Võ Quốc Tiến giảng lời Chúa.",
+        "19h30 thứ Năm 26/11/2026: Hội Thánh nhóm bồi linh cầu nguyện. Anh Nguyễn Duy Phát hướng dẫn, ban Thanh tráng tôn vinh Chúa, Mục sư Quản nhiệm giảng lời Chúa.",
+        "Thứ Bảy 28/11/2026 — 10h00: Hội Thánh kiêng ăn cầu nguyện, Cs. Thị Vu Nạc Rơ Nút hướng dẫn.",
+        "Thứ Bảy 28/11/2026 — 14h00: ban Thăm viếng thăm chi phái Phao-lô.",
+        "Thứ Bảy 28/11/2026 — 19h30: chương trình Truyền giảng Tin Lành do ban Phụ nữ đảm trách. Cô Nguyễn Lê Hạnh Trang hướng dẫn, Mục sư Trần Văn Hoàng giảng Tin Lành.",
+        "8g00 Chúa nhật 29/11/2026: Lễ Tạ Ơn. Cs. Nguyễn Hữu Nghĩa hướng dẫn, Mục sư Trần Văn Hoàng giảng lời Chúa. Cs. Nguyễn Trung Điện và Cs. Võ Quang Thiện tiếp tân. Ban Xây dựng mở ống tiết kiệm lần 9.",
+        "Bài đọc Kinh Thánh: Bài 127 — Ma-thi-ơ 1-7."
+      ]
+    },
+    {
+      "n": 10,
+      "kind": "item",
+      "title": "Dâng hiến",
+      "person": "Hội Thánh"
+    },
+    {
+      "kind": "song",
+      "label": "Thánh ca",
+      "title": "Ơn Chúa Lòng Ghi Sâu",
+      "performer": "Phúc Nguyên + Thiên Ân",
+      "person": "Phúc Nguyên + Thiên Ân"
+    },
+    {
+      "n": 11,
+      "kind": "scripture",
+      "title": "Đọc Kinh Thánh",
+      "ref": "I Cô-rinh-tô 9:19-27",
+      "person": "Hướng dẫn",
+      "keyVerse": {
+        "ref": "I Cô-rinh-tô 9:22",
+        "text": "Tôi ở yếu đuối với những người yếu đuối, hầu được những người yếu đuối; tôi đã trở nên mọi cách cho mọi người, để cứu chuộc được một vài người không cứ cách nào."
+      }
+    },
+    {
+      "n": 12,
+      "kind": "sermon",
+      "title": "Mọi cách cho mọi người",
+      "kicker": "Giảng lời Chúa",
+      "ref": "I Cô-rinh-tô 9:19-27",
+      "keyVerseText": "Tôi ở yếu đuối với những người yếu đuối, hầu được những người yếu đuối; tôi đã trở nên mọi cách cho mọi người, để cứu chuộc được một vài người không cứ cách nào.",
+      "keyVerseRef": "I Cô-rinh-tô 9:22",
+      "person": "Mục sư Phan Thanh Quốc"
+    },
+    {
+      "n": 13,
+      "kind": "item",
+      "title": "Cầu nguyện đáp ứng lời Chúa",
+      "person": "1 tín hữu"
+    },
+    {
+      "n": 14,
+      "kind": "item",
+      "title": "Cầu nguyện chung - Hát tôn vinh",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 15,
+      "kind": "closing",
+      "title": "Chúc phước",
+      "content": "chuc-phuoc",
+      "person": "Mục sư Quản nhiệm"
+    },
+    {
+      "kind": "item",
+      "title": "Lễ chung"
+    }
+  ]
+}

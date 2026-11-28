@@ -1,0 +1,58 @@
+# Các mục lặp lại trong chương trình. Skill dùng file này để nhận diện mục, chọn loại slide và nhóm ảnh nền.
+#   kind: item      → 1 slide tựa
+#   kind: reading   → slide nội dung lấy từ library/noi-dung/<content>.md (có HD:/HT: cho đối đáp)
+#   kind: closing   → slide kết (có logo)
+#   bg:   thư mục ảnh nền trong assets/backgrounds/ (trống → dùng nền chủ đề)
+#   showPerson: có hiện tên người phụ trách trên slide không (mặc định false)
+# Thêm mục mới ở đây khi gặp mục lặp lại chưa có. Nhận diện: tựa mục BẮT ĐẦU bằng name/aliases (không phân biệt dấu, hoa/thường).
+
+- name: "Lời mời thờ phượng"
+  kind: item
+  bg: chao-mung
+- name: "Giới thiệu chào mừng"
+  aliases: ["Chào mừng"]
+  kind: item
+  bg: chao-mung
+- name: "Xác quyết niềm tin"
+  aliases: ["Bài Tín Điều Các Sứ Đồ", "Tín điều các sứ đồ"]
+  kind: reading
+  content: "tin-dieu-cac-su-do"
+  bg: kinh-thanh
+- name: "Cầu nguyện"
+  aliases: ["Cầu nguyện khai lễ", "Cầu nguyện kết thúc", "Cầu nguyện đáp ứng lời Chúa", "Cầu nguyện chung"]
+  kind: item
+  bg: cau-nguyen
+- name: "Giới thiệu và tôn vinh Chúa"
+  kind: item
+  bg: chao-mung
+- name: "Kinh Thánh đối đáp"
+  kind: reading
+  content: "kinh-thanh-doi-dap-{so}"   # {so} = số bài, vd kinh-thanh-doi-dap-25
+  bg: kinh-thanh
+- name: "Thông báo"
+  aliases: ["Thông báo, cảm tạ và cầu thay", "Thông báo – Cảm tạ – Cầu thay"]
+  kind: announcements
+  bg: thong-bao
+- name: "Dâng hiến"
+  kind: item
+  bg: dang-hien
+- name: "Đọc Kinh Thánh"
+  kind: scripture
+  bg: kinh-thanh
+- name: "Giảng lời Chúa"
+  aliases: ["Giảng luận", "Giảng Tin Lành"]
+  kind: sermon
+- name: "Lời kêu gọi tiếp nhận Chúa"
+  aliases: ["Kêu gọi"]
+  kind: item
+  bg: keu-goi
+- name: "Chúc phước"
+  kind: closing
+  content: "chuc-phuoc"
+  bg: ket-thuc
+- name: "Lễ chung"
+  kind: item
+  bg: ket-thuc
+- name: "Thông công"
+  kind: closing
+  bg: ket-thuc
