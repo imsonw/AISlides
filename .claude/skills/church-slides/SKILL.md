@@ -1,6 +1,6 @@
 ---
 name: church-slides
-description: Tạo slide trình chiếu PowerPoint (.pptx 16:9) cho chương trình thờ phượng hoặc truyền giảng Tin Lành của Hội Thánh, từ bản chương trình (text/PDF), lời bài hát (text hoặc .pptx) và Kinh Thánh người dùng cung cấp. Dùng khi người dùng nói "làm slide", "slide thờ phượng", "slide truyền giảng", "chương trình Chúa nhật", "trình chiếu", hoặc đưa file chương trình/bản tin Hội Thánh.
+description: Tạo slide trình chiếu PowerPoint (.pptx 16:9) cho chương trình thờ phượng hoặc truyền giảng Tin Lành của Hội Thánh, từ bản chương trình (text/PDF), lời bài hát (text hoặc .pptx) và Kinh Thánh người dùng cung cấp; lời Thánh ca, Kinh Thánh và Kinh Thánh Đối Đáp được tự tra từ CSDL bài hát (data/tccd.db) rồi chờ người dùng xác nhận hoặc đổi. Dùng khi người dùng nói "làm slide", "slide thờ phượng", "slide truyền giảng", "chương trình Chúa nhật", "trình chiếu", hoặc đưa file chương trình/bản tin Hội Thánh.
 ---
 
 # church-slides
@@ -13,6 +13,7 @@ Thư mục gốc dự án (`AutoSlides/`) là nơi chứa `config/hoi-thanh.yaml
 config/hoi-thanh.yaml      thông tin HT, font, cỡ chữ, màu, số dòng tối đa
 library/muc-chuan.yaml     các mục lặp lại → loại slide
 library/noi-dung/*.md      nội dung cố định (Tín điều, Chúc phước, KT đối đáp số N...)
+data/tccd.db               CSDL bài hát + Kinh Thánh (SQLite, CHỈ ĐỌC, không đưa lên git) — nguồn tự điền lời
 assets/logo.png, fonts/
 programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
     chuong-trinh.md|.pdf   người dùng đưa
@@ -26,7 +27,8 @@ programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
 
 ## Quy tắc không được phá
 
-- **Không bao giờ tự điền lời bài hát, câu Kinh Thánh, Tín điều, lời Chúc phước từ trí nhớ.** Thiếu → để trống, script tạo slide `[THIẾU ...]` và báo cáo. Lời Chúa và lời bài hát phải đúng từng chữ theo bản người dùng đưa.
+- **Không bao giờ tự điền lời bài hát, câu Kinh Thánh, Tín điều, lời Chúc phước từ trí nhớ.** Nguồn hợp lệ chỉ có hai, theo thứ tự ưu tiên: (1) **nội dung người dùng đã dán/đưa** (`noi-dung.md`, `.pptx`), (2) **CSDL bài hát** qua `lookup-db.js`. Thiếu cả hai → để trống, script tạo slide `[THIẾU ...]` và báo cáo. Lời Chúa và lời bài hát phải đúng từng chữ theo nguồn đó.
+- **Nội dung lấy từ CSDL luôn phải được người dùng xác nhận** trước khi nhập vào `program.json`. Nội dung người dùng đã dán/sửa tay không bao giờ bị CSDL ghi đè.
 - Chỉ nhận `.pptx` (không nhận `.ppt` cũ — nhắc người dùng lưu lại thành .pptx).
 - Chương trình **truyền giảng**: bỏ các ghi chú nội bộ cho tín hữu (lời mời cầu nguyện, tên thân hữu được mời, giờ cầu nguyện trước chương trình...). Khách chưa tin Chúa đang xem.
 - Tên người phụ trách **chỉ hiện** với tiết mục đặc biệt (đơn ca, tốp ca, hợp ca, ban hát...) và diễn giả. Không hiện với "Hội Thánh", "Hướng dẫn", "Hội chúng". Tên luôn có trong speaker notes.
@@ -43,21 +45,46 @@ programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
    Ghép file với bài hát theo tên gần đúng (bỏ dấu, không phân biệt hoa thường). Không chắc → hỏi ở bước duyệt.
 4. Viết `program.json` theo [schema](#programjson) bên dưới.
 4b. Dựng khung nội dung cho người dùng dán: `node .claude/skills/church-slides/scripts/make-noi-dung.js programs/<dir>` → tạo `noi-dung.md` có sẵn tiêu đề mọi bài hát / Kinh Thánh / mục thư viện còn thiếu theo đúng thứ tự chương trình (không ghi đè nếu file đã có — chỉ báo mục còn thiếu tiêu đề).
+4c. **Tự tra CSDL** (mọi mục còn trống: bài hát, Kinh Thánh, Kinh Thánh Đối Đáp chưa có trong thư viện): xem [Tự tra CSDL](#tự-tra-csdl-datatccddb) bên dưới.
+    `node .claude/skills/church-slides/scripts/lookup-db.js programs/<dir>`
+    Script điền vào `noi-dung.md` và in báo cáo ✅/⚠️/•. Chưa có `data/tccd.db` (mã thoát 3) → báo người dùng cách lấy file (`duLieu_huongDan.md`) và tiếp tục theo cách dán tay.
 5. Viết `image-prompt.md` theo [mẫu prompt ảnh](#prompt-ảnh-nền) — **3 prompt cùng một cảnh, khác góc nhìn/khoảnh khắc** (cùng nhân vật, bảng màu, phong cách) cho `background.png`, `background-2.png`, `background-3.png`. Nếu người dùng đã có ảnh 1 → XEM ảnh rồi viết prompt 2, 3 khớp với nó.
 6. Trình bày cho người dùng:
    - Bảng dàn slide: STT · mục · loại slide · nguồn nội dung (✅ có / ⚠️ thiếu) · ước tính số slide.
    - Ý tưởng hình ảnh (2–3 câu tiếng Việt) + đường dẫn `image-prompt.md`.
-   - Danh sách cần bổ sung (lời bài hát, Kinh Thánh, nội dung thư viện).
+   - **Kết quả tra CSDL để người dùng XÁC NHẬN** (đặt trước danh sách cần bổ sung): bảng mỗi bài hát / đoạn Kinh Thánh / Đối Đáp đã tìm được gồm *mục → bài tìm được (thể loại + số + tựa), bản dịch, số câu, dòng mở đầu*; ⚠️ nêu rõ lý do (số bài không khớp tựa, trùng tựa ở bộ khác, không tìm thấy, thiếu câu Kinh Thánh, ngoài Thánh Ca 903). Hỏi: "Đúng các bài này chưa? Bài nào muốn đổi (số khác, bản dịch khác) hoặc tự dán lời?". Cách xử lý câu trả lời nằm ở mục [Tự tra CSDL](#tự-tra-csdl-datatccddb).
+   - Danh sách cần bổ sung (lời bài hát, Kinh Thánh, nội dung thư viện) — chỉ những mục CSDL cũng không có.
    - Nhắc: vẽ ảnh bằng prompt, lưu thành `programs/<dir>/background.png`, rồi bảo "dựng slide".
    - **HỎI phong cách thiết kế** (AskUserQuestion, luôn hỏi trước khi dựng — trừ khi `program.json` đã có `design` do người dùng chọn): xem [Phong cách thiết kế](#phong-cách-thiết-kế-design). Ghi lựa chọn vào `"design"` trong `program.json`. Người dùng muốn so sánh → dựng thử cả 3 bằng `--design=<mode>`, render, cho xem slide mở đầu + vài slide tựa/lời của mỗi bản.
    - Hỏi luôn mục nào **chỉ cần slide tựa** (Hội Thánh hát theo sách / đọc thuộc lòng) → `titleOnly: true`.
-7. **Dừng.** Không dựng cho đến khi người dùng duyệt (hoặc nói rõ "dựng luôn với nền tạm").
+7. **Dừng.** Không dựng cho đến khi người dùng duyệt dàn slide **và xác nhận nội dung lấy từ CSDL** (hoặc nói rõ "dựng luôn với nền tạm").
+
+### Tự tra CSDL (data/tccd.db)
+
+`lookup-db.js` đọc CSDL ở chế độ chỉ đọc và điền vào `noi-dung.md`, đúng dạng `import-noi-dung.js` đọc được. Không cần dán gì nếu CSDL có bài.
+
+- **Bài hát**: số trong nhãn ("Thánh ca 52", "TVCHH 12") hoặc, nếu không có số, tựa bài (bỏ dấu/hoa thường, ưu tiên Thánh Ca 903 → Tôn Vinh Chúa Hằng Hữu → bộ khác). Số và tựa không khớp → ⚠️ và **không điền** (chống gõ nhầm số). Bài ngoài Thánh Ca 903 → ⚠️ (slide tựa sẽ không ghi số).
+- **Kinh Thánh**: theo `ref` ("Giăng 17:3", "Thi Thiên 77:11-15", "1 Cô-rinh-tô 9:19-27"); bản dịch theo `version`, **mặc định Bản Truyền Thống 1925** và ghi tên bản vào tiêu đề. Tên sách khác nhau giữa các bản được xử lý (Thi-thiên / Thánh Thi). Câu gộp ("1-2") và câu thiếu trong CSDL được báo ⚠️.
+- **Kinh Thánh Đối Đáp số N** (mục `reading` có `content: kinh-thanh-doi-dap-N`): chỉ khi thư viện `library/noi-dung/` chưa có; điền dạng `HD:` / `HT:`.
+- **Ưu tiên**: nội dung dán tay > CSDL > trống. Mục đã điền từ CSDL có dòng `<!-- csdl:<mã> ... -->` dưới tiêu đề. Người dùng sửa chữ trong mục đó (kể cả một chữ) thì chạy lại script vẫn **giữ nguyên**. Mục đã có `lyrics`/`verses` trong `program.json` bị bỏ qua.
+
+Xử lý câu trả lời của người dùng (luôn chạy lại báo cáo và cho xem lại các mục đổi):
+
+| Người dùng nói | Làm |
+|---|---|
+| Đúng hết | Sang Bước 2 (nhập vào `program.json`). Mục ⚠️ còn lại: hỏi từng mục hoặc để trống. |
+| Đổi bài X thành số N | `lookup-db.js programs/<dir> --only "<một phần tiêu đề>" --so N` — đổi cả tựa trong `program.json` và tiêu đề trong `noi-dung.md` (nhãn chỉ đổi nếu là "Thánh ca [số]"; nhãn như "Đơn ca", "Hát kêu gọi" giữ nguyên). |
+| Đổi bản dịch | `--only "<ref>" --ban "<tên bản dịch>"` (vd "Bản Dịch Mới", "Bản Phổ Thông"). |
+| Tự dán lời | Dán vào `noi-dung.md` dưới đúng tiêu đề (xoá dòng `<!-- csdl:... -->` nếu muốn) — từ đó CSDL không đụng tới. Muốn CSDL ghi đè lại: `--ghide`. |
+| Bài đó không có trong CSDL | Để người dùng dán lời; hoặc hỏi lại tựa/số đúng. |
+
+`--dry` chỉ in báo cáo, không ghi file. Script không bao giờ ghi vào CSDL.
 
 Khi người dùng đưa nội dung cố định mới (Tín điều, KT đối đáp số N, Chúc phước...) → lưu vào `library/noi-dung/<id>.md` (bỏ dòng `status:`), để lần sau tự dùng. Khi gặp mục lặp lại chưa có trong `muc-chuan.yaml` → thêm vào.
 
 ## Bước 2 — Dựng và tự kiểm tra
 
-Nếu có `noi-dung.md` mới/đã sửa → nhập lời và Kinh Thánh vào `program.json` bằng script (không chép tay — dễ sai chữ):
+Nếu có `noi-dung.md` mới/đã sửa (kể cả phần tự điền từ CSDL **đã được người dùng xác nhận**) → nhập lời và Kinh Thánh vào `program.json` bằng script (không chép tay — dễ sai chữ):
 
 ```bash
 node .claude/skills/church-slides/scripts/import-noi-dung.js programs/<dir>

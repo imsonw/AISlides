@@ -33,6 +33,7 @@ out.push(
   "- Bài đã có file .pptx: bỏ vào thư mục bai-hat/ (đặt tên theo tựa bài) và để trống mục ở đây.",
   "- Kinh Thánh: mỗi câu bắt đầu bằng số câu; ghi tên bản dịch trong ngoặc ở tiêu đề.",
   "- Mục \"Thư viện\": dán 1 lần, lần sau tự dùng lại (lưu vào library/noi-dung/).",
+  "- Mục có dòng <!-- csdl:... --> được tự điền từ CSDL bài hát: xem lại cho đúng bài; muốn đổi thì dán lời của bạn đè lên (nội dung bạn dán luôn được ưu tiên).",
   ""
 );
 
