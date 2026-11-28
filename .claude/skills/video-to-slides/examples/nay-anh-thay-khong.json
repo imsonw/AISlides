@@ -1,0 +1,147 @@
+{
+ "video": "[CHẠM+] Nầy Anh Thấy Không- -- K'long Hagim.mp4",
+ "out": "programs/2026-11-28_truyen-giang/output/nay-anh-thay-khong.pptx",
+ "title": "Này Anh Thấy Không",
+ "subtitle": "Thánh Ca 588  ·  Hát kêu gọi",
+ "titleTime": 3,
+ "slides": [
+  {
+   "t": 124.5,
+   "text": "Này anh thấy không, nơi tòa Phi-lát,",
+   "prefix": "1. "
+  },
+  {
+   "t": 132,
+   "text": "Jê-sus đứng yên dẫu quân thù kêu."
+  },
+  {
+   "t": 140,
+   "text": "Họ mưu với nhau, xin cùng quan án"
+  },
+  {
+   "t": 147.5,
+   "text": "đừng tha Jê-sus, đóng đinh người đi."
+  },
+  {
+   "t": 155,
+   "text": "Nầy anh thấy không? Kìa anh thấy không?"
+  },
+  {
+   "t": 162,
+   "text": "Anh thấy họ tát má Jê-sus kìa."
+  },
+  {
+   "t": 168,
+   "text": "Họ cho mão gai bảo Vua đội đi."
+  },
+  {
+   "t": 176.5,
+   "text": "Anh, anh, anh ơi! Kìa anh thấy không nào?"
+  },
+  {
+   "t": 184,
+   "text": "Chúa vác thánh giá bước lên đồi kia kìa."
+  },
+  {
+   "t": 191.5,
+   "text": "Nơi đó quân thù đóng đinh Jê-sus."
+  },
+  {
+   "t": 199,
+   "text": "Chúa mang hình thay cho tôi với anh."
+  },
+  {
+   "t": 206.5,
+   "text": "Anh, anh, anh ơi! Kìa thân Chúa trên đồi."
+  },
+  {
+   "t": 213.5,
+   "text": "Huyết Chúa thấm ướt đồi Gô-gô-tha,"
+  },
+  {
+   "t": 222,
+   "text": "Xin Cha Ngài tha thứ cho con, con được ơn cứu,"
+  },
+  {
+   "t": 230,
+   "text": "Xin Jê-sus yêu dấu vô tâm hồn con đây."
+  },
+  {
+   "t": 272,
+   "text": "Nầy anh có hay nơi đồi Gô-tha,",
+   "prefix": "2. "
+  },
+  {
+   "t": 280,
+   "text": "họ treo Jê-sus để bia là Vua."
+  },
+  {
+   "t": 287,
+   "text": "Họ cho lính canh như là tên cướp,"
+  },
+  {
+   "t": 294,
+   "text": "Ngài không tiếng than, khẩn xin cùng Cha."
+  },
+  {
+   "t": 299.5,
+   "text": "Nầy Cha Thánh ôi! Cầu xin Chúa Cha,"
+  },
+  {
+   "t": 305.5,
+   "text": "tha thứ người đã giết con trên đồi,"
+  },
+  {
+   "t": 310.5,
+   "text": "Họ không biết chi, hỡi Cha thượng thiên!"
+  },
+  {
+   "t": 321,
+   "text": "Anh, kìa anh ơi! Jê-sus tắt hơi rồi!"
+  },
+  {
+   "t": 328.5,
+   "text": "Lính gác thánh giá giáo đâm vào hông Ngài."
+  },
+  {
+   "t": 336,
+   "text": "Ôi Chúa sao chịu đớn đau vô cùng,"
+  },
+  {
+   "t": 343,
+   "text": "Bởi tôi Ngài mang đau thương thế kia."
+  },
+  {
+   "t": 350.5,
+   "text": "Anh, anh, anh ơi! Còn chi sánh thiên tình."
+  },
+  {
+   "t": 357.5,
+   "text": "Chúa muốn cứu vớt tội cho anh đó!"
+  },
+  {
+   "t": 366,
+   "text": "Xin Cha Ngài\ntha thứ cho tôi,\nanh được ơn cứu.",
+   "mode": "clean",
+   "cleanT": 400,
+   "box": {
+    "x": 6.8,
+    "y": 1.6,
+    "w": 6.3,
+    "h": 3.6
+   }
+  },
+  {
+   "t": 375,
+   "text": "Xin Jê-sus yêu dấu\nvô tâm hồn con đây!",
+   "mode": "clean",
+   "cleanT": 400,
+   "box": {
+    "x": 6.8,
+    "y": 1.6,
+    "w": 6.3,
+    "h": 3.6
+   }
+  }
+ ]
+}
