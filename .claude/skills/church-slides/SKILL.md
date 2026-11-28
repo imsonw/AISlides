@@ -47,7 +47,7 @@ programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
 4b. Dựng khung nội dung cho người dùng dán: `node .claude/skills/church-slides/scripts/make-noi-dung.js programs/<dir>` → tạo `noi-dung.md` có sẵn tiêu đề mọi bài hát / Kinh Thánh / mục thư viện còn thiếu theo đúng thứ tự chương trình (không ghi đè nếu file đã có — chỉ báo mục còn thiếu tiêu đề).
 4c. **Tự tra CSDL** (mọi mục còn trống: bài hát, Kinh Thánh, Kinh Thánh Đối Đáp chưa có trong thư viện): xem [Tự tra CSDL](#tự-tra-csdl-datatccddb) bên dưới.
     `node .claude/skills/church-slides/scripts/lookup-db.js programs/<dir>`
-    Script điền vào `noi-dung.md` và in báo cáo ✅/⚠️/•. Chưa có `data/tccd.db` (mã thoát 3) → báo người dùng cách lấy file (`duLieu_huongDan.md`) và tiếp tục theo cách dán tay.
+    Script điền vào `noi-dung.md` và in báo cáo ✅/⚠️/•. Chưa có `data/tccd.db` (mã thoát 3) → chạy `bash .claude/skills/church-slides/scripts/extract-db.sh` (lấy từ ứng dụng Trình Chiếu Cơ Đốc đã cài; báo người dùng cài ứng dụng nếu thiếu) rồi tra lại; sau mỗi lần cập nhật CSDL chạy `node .claude/skills/church-slides/scripts/lint-db.js`.
 5. Viết `image-prompt.md` theo [mẫu prompt ảnh](#prompt-ảnh-nền) — **3 prompt cùng một cảnh, khác góc nhìn/khoảnh khắc** (cùng nhân vật, bảng màu, phong cách) cho `background.png`, `background-2.png`, `background-3.png`. Nếu người dùng đã có ảnh 1 → XEM ảnh rồi viết prompt 2, 3 khớp với nó.
 6. Trình bày cho người dùng:
    - Bảng dàn slide: STT · mục · loại slide · nguồn nội dung (✅ có / ⚠️ thiếu) · ước tính số slide.
@@ -90,7 +90,7 @@ Nếu có `noi-dung.md` mới/đã sửa (kể cả phần tự điền từ CSD
 node .claude/skills/church-slides/scripts/import-noi-dung.js programs/<dir>
 ```
 
-Script ghép theo tên bài, hiểu cả `[C1]/[ĐK]` lẫn `Câu 1:/Điệp khúc:` (điệp khúc chép lặp lại vẫn đúng thứ tự), bỏ dòng tựa "Thánh Ca 516 - ...", chỉ sửa định dạng (Ð→Đ, "Giê - xu"→"Giê-xu", tách 2 câu chung 1 dòng). Đọc báo cáo: `⚠️` = không khớp tên bài hoặc thiếu tên bản dịch Kinh Thánh → báo người dùng. Sau đó nếu Kinh Thánh có câu gốc trùng chủ đề, chép `keyVerseText` vào mục `sermon`.
+Script ghép theo tên bài, hiểu cả `[C1]/[ĐK]` lẫn `Câu 1:/Điệp khúc:` (điệp khúc chép lặp lại vẫn đúng thứ tự), bỏ dòng tựa "Thánh Ca 516 - ...", chỉ sửa định dạng (Ð→Đ, "Giê - xu"→"Giê-xu", tách 2 câu chung 1 dòng). Đọc báo cáo: `⚠️` = không khớp tên bài hoặc thiếu tên bản dịch Kinh Thánh → báo người dùng. Mục "Thư viện" mà `library/noi-dung/<id>.md` đã có nội dung khác thì **giữ nguyên file thư viện** và báo ⚠️ kèm chỗ khác; chỉ khi người dùng muốn thay mới chạy lại với `--ghi-de-thu-vien`. Sau đó nếu Kinh Thánh có câu gốc trùng chủ đề, chép `keyVerseText` vào mục `sermon`.
 
 ```bash
 node .claude/skills/church-slides/scripts/build.js programs/<dir>
@@ -98,9 +98,10 @@ node .claude/skills/church-slides/scripts/build.js programs/<dir>
 ```
 
 - `build.js` in đường dẫn file và danh sách **CÒN THIẾU** (cũng ghi vào `output/thieu.txt`). Không có `background.png` → dùng nền tạm.
+- `build.js` tự chạy `check-pptx.js` (ước lượng chiều cao chữ bằng bề rộng chữ thật): **❌ LỖI BỐ CỤC** (chữ/hình ra ngoài mép slide, mã thoát 3) phải sửa trước khi đưa người dùng; **⚠️ CẢNH BÁO** (chữ dài hơn khung) thì xem đúng slide đó. Thử phong cách khác hoặc thử sửa bố cục mà không ghi đè `output/` của chương trình: `--out=<thư-mục-tạm>`.
 - Đầu ra `output/`: `<dir>.pptx`, `fonts/` (chỉ font slide thật sự dùng, đọc từ XML), `CAI-FONT.txt` (hướng dẫn cài Windows/Mac), và **`<dir>.zip`** gói cả ba — đây là file đưa cho người dùng mang sang máy chiếu.
 - `render.sh` thoát Keynote trước (tránh xuất nhầm tài liệu cũ còn mở), mở file, xuất PNG từng slide và ghép `contact-N.jpg` (12 slide/ảnh); in thư mục kết quả. Lỗi `Connection is invalid (-609)` → `osascript -e 'tell application "Keynote" to quit'` rồi chạy lại.
-- Xem **mọi** `contact-*.jpg`. Soát: chữ tràn/bị cắt, chữ mồ côi ở tựa, dấu tiếng Việt lỗi, chữ chồng lên nhau, độ tương phản trên ảnh nền thật. Sửa trong `program.json` (nội dung) hoặc `config/hoi-thanh.yaml` (cỡ chữ, màu, độ tối nền) rồi dựng lại. Chỉ sửa `build.js` khi lỗi là do bố cục chung.
+- Lần dựng đầu: xem **mọi** `contact-*.jpg`. Từ lần dựng thứ hai chỉ xem lại slide đã sửa (đọc thẳng `render-*.NNN.png` của slide đó) và slide 1. Soát: chữ tràn/bị cắt, chữ mồ côi ở tựa, dấu tiếng Việt lỗi, chữ chồng lên nhau, độ tương phản trên ảnh nền thật. Sửa trong `program.json` (nội dung) hoặc `config/hoi-thanh.yaml` (cỡ chữ, màu, độ tối nền) rồi dựng lại. Chỉ sửa `build.js` khi lỗi là do bố cục chung.
 - Báo cho người dùng: đường dẫn .pptx, số slide, danh sách còn thiếu, điều đáng lưu ý.
 
 ## program.json

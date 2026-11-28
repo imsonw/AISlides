@@ -18,6 +18,8 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 const { fixNames } = require("./divine-names");
+const H = require("./headings");   // định dạng tiêu đề noi-dung.md, thư viện (dùng chung với make-noi-dung / import)
+const C = require("./db-clean");   // làm sạch văn bản thô của CSDL (dùng chung với lint-db.js)
 
 const args = process.argv.slice(2);
 const dir = path.resolve(args[0] && !args[0].startsWith("--") ? args[0] : ".");
@@ -26,11 +28,10 @@ const has = (n) => args.includes(n);
 const DRY = has("--dry"), GHIDE = has("--ghide");
 const ONLY = flag("--only"), SO = flag("--so") ? parseInt(flag("--so"), 10) : null, BAN = flag("--ban");
 
-let root = dir;
-while (root !== path.dirname(root) && !fs.existsSync(path.join(root, "config/hoi-thanh.yaml"))) root = path.dirname(root);
+const root = H.findRoot(dir);
 const DB = path.resolve(flag("--db") || path.join(root, "data/tccd.db"));
 if (!fs.existsSync(DB)) {
-  console.log(`KHÔNG CÓ CSDL: ${path.relative(process.cwd(), DB)}\nLấy file này theo hướng dẫn trong duLieu_huongDan.md (trích tccd_mtl.json từ ứng dụng Trình Chiếu Cơ Đốc). Trong lúc chờ, người dùng dán lời vào noi-dung.md như bình thường.`);
+  console.log(`KHÔNG CÓ CSDL: ${path.relative(process.cwd(), DB)}\nLấy file này bằng một lệnh: bash .claude/skills/church-slides/scripts/extract-db.sh (cần ứng dụng Trình Chiếu Cơ Đốc đã cài; chi tiết trong duLieu_huongDan.md). Trong lúc chờ, người dùng dán lời vào noi-dung.md như bình thường.`);
   process.exit(3);
 }
 
@@ -57,8 +58,7 @@ const sha = (s) => crypto.createHash("sha1").update(s).digest("hex").slice(0, 8)
 const titleCase = (s) => fixNames(String(s).replace(/\s+/g, " ").replace(/[?!.…]+$/, "").trim().toLocaleLowerCase("vi")
   .replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase("vi")));
 const canonBook = (s) => norm(String(s).trim().replace(/^(III|II|I)\s+/i, (m) => ({ i: "1 ", ii: "2 ", iii: "3 " }[m.trim().toLowerCase()])));
-const stripHtml = (s) => String(s).replace(/<\/?[a-z][^>]*>/gi, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
-  .replace(/\s+/g, " ").trim();
+const stripHtml = C.stripMarkup;
 const clip = (s, n = 70) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
 // ---------- noi-dung.md → các khối "## ..." ----------
@@ -74,9 +74,11 @@ const MARK = /^<!--\s*csdl:([0-9a-f]{8})\b.*-->\s*$/;
 function bodyOf(b) {
   const body = mdLines.slice(b.start + 1, b.end);
   const marker = body.map((l) => MARK.exec(l)).find(Boolean);
-  const real = body.filter((l) => l.trim() && !MARK.test(l) && !/^\s*✅/.test(l) && !/^\s*\(.*\)\s*$/.test(l) && !/^\s*\d+\s*$/.test(l));
+  const real = body.filter(isReal);
   return { real, hash: marker ? marker[1] : null, text: real.join("\n").trim() };
 }
+// dòng "thật" của nội dung (bỏ dòng trống, dấu csdl, ghi chú khung, dòng chỉ có số câu) — dùng chung cho mã kiểm tra và so sánh
+const isReal = (l) => l.trim() && !MARK.test(l) && !/^\s*✅/.test(l) && !/^\s*\(.*\)\s*$/.test(l) && !/^\s*\d+\s*$/.test(l);
 // 'empty' = trống; 'csdl' = điền từ CSDL, chưa ai sửa; 'tay' = người dùng đã dán/sửa
 function stateOf(b) {
   const { real, hash, text } = bodyOf(b);
@@ -86,7 +88,7 @@ function stateOf(b) {
 }
 function writeBlock(prefix, newHeading, source, contentLines) {
   const b = findBlock(prefix);
-  const text = contentLines.join("\n").trim();
+  const text = contentLines.filter(isReal).join("\n").trim();
   const repl = [newHeading, `<!-- csdl:${sha(text)} ${source} -->`, ...contentLines, ""];
   mdLines.splice(b.start, b.end - b.start, ...repl);
 }
@@ -133,10 +135,10 @@ function songTask(it) {
   }
   if (!row) return { ok: false, why };
   const loi = (q(`SELECT Loi FROM TC_ThanhCa WHERE ID=${row.ID}`)[0] || {}).Loi || "";
-  const lines = loi.replace(/\r/g, "").split("\n").map((l) => l.replace(/[ \t]+$/, ""));
-  while (lines.length && !lines[0].trim()) lines.shift();
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const lines = C.songLines(loi);
   if (!lines.length) return { ok: false, why: `bài ${row.catName} ${row.So} chưa có lời trong CSDL` };
+  const odd = C.anomalies(lines.join("\n"));
+  if (odd.length) notes.push(`THIẾU kiểm tra: còn ${odd.join(", ")} lạ trong lời (xem noi-dung.md)`);
   if (row.cat !== 1) notes.push(`${row.catName} (không phải Thánh Ca 903, slide tựa sẽ không ghi số)`);
   const out = (row.cat === 1 ? [`Thánh Ca ${row.So} - ${row.Ten.replace(/\s+/g, " ").trim()}`] : []).concat(lines);
   const verses = lines.filter((l) => /^Câu\s*\d+\s*:?$/i.test(l.trim())).length;
@@ -186,6 +188,8 @@ function scriptureTask(it) {
     if (b > a) notes.push(`câu ${a}-${b} được gộp thành một trong bản này`);
     out.push(`${a} ${stripHtml(r.NoiDung)}`);
   }
+  const odd = C.anomalies(out.join("\n"));
+  if (odd.length) notes.push(`THIẾU kiểm tra: còn ${odd.join(", ")} lạ trong câu (xem noi-dung.md)`);
   const missing = [...p.verses].filter((v) => !got.has(v));
   if (!out.length) return { ok: false, why: `không có ${book.TenSach} ${p.chapter}:${[...p.verses].join(",")} trong ${ver.Ten}` };
   if (missing.length) notes.push(`THIẾU câu ${missing.join(", ")} (không có trong CSDL)`);
@@ -202,24 +206,17 @@ function doiDapTask(it) {
   const head = rows.shift();
   const heading = (head && head.NoiDung || "").replace(/\r/g, "").split("\n").map((s) => s.trim()).filter(Boolean);
   const topic = titleCase(heading[heading.length - 1] || song.Ten);
+  // CSDL cắt câu dài thành 2 hàng liên tiếp cùng người đọc, nối bằng "…": ghép lại (xem db-clean.js)
+  const merged = C.mergeSplitRows(rows
+    .map((r) => ({ ht: Number(r.DiepKhuc) === 1, t: String(r.NoiDung).replace(/\s+/g, " ").trim() }))
+    .filter((r) => r.t));
   const out = [];
-  rows.forEach((r) => {
-    const t = String(r.NoiDung).replace(/\s+/g, " ").trim();
-    if (!t) return;
-    const ht = Number(r.DiepKhuc) === 1;
-    out.push(`${ht ? "HT" : "HD"}: ${t}`);
-    if (ht) out.push("");
-  });
-  const pairs = rows.filter((r) => Number(r.DiepKhuc) === 1).length;
-  return { ok: true, so, topic, out, notes: [], summary: `Kinh Thánh Đối Đáp số ${so} "${topic}" — ${pairs} cặp HD/HT. Mở đầu: "${clip(out[0] || "", 80)}"` };
+  merged.forEach((r) => { out.push(`${r.ht ? "HT" : "HD"}: ${r.t}`); if (r.ht) out.push(""); });
+  const pairs = merged.filter((r) => r.ht).length;
+  const odd = C.anomalies(out.join("\n"));
+  const notes = odd.length ? [`THIẾU kiểm tra: còn ${odd.join(", ")} lạ trong lời (xem noi-dung.md)`] : [];
+  return { ok: true, so, topic, out, notes, summary: `Kinh Thánh Đối Đáp số ${so} "${topic}" — ${pairs} cặp HD/HT. Mở đầu: "${clip(out[0] || "", 80)}"` };
 }
-
-const libMissing = (id) => {
-  const f = path.join(root, "library/noi-dung", id + ".md");
-  if (!fs.existsSync(f)) return true;
-  const raw = fs.readFileSync(f, "utf8");
-  return /^status:/m.test(raw) || /\[CẦN BỔ SUNG/.test(raw);
-};
 
 // ---------- chạy ----------
 const report = []; // {icon, line}
@@ -232,19 +229,19 @@ for (const it of prog.items || []) {
   if (it.titleOnly) continue;
   let prefix, build;
   if (it.kind === "song") {
-    prefix = `## ${it.label ? it.label + " - " : ""}${it.title}`;
+    prefix = H.prefixFor(it);
     if (!wantItem(prefix)) continue;
     if ((it.lyrics || it.pptx) && !ONLY) { add("•", `${it.label ? it.label + " — " : ""}${it.title}: đã có lời trong program.json, bỏ qua`); continue; }
     build = songTask;
   } else if (it.kind === "scripture") {
-    prefix = `## Kinh Thánh - ${it.ref}`;
+    prefix = H.prefixFor(it);
     if (!wantItem(prefix)) continue;
     if (it.verses && it.verses.length && !ONLY) { add("•", `Kinh Thánh ${it.ref}: đã có nội dung trong program.json, bỏ qua`); continue; }
     build = scriptureTask;
   } else if (it.kind === "reading" && /doi-?dap-\d+$/i.test(it.content || "")) {
-    prefix = `## Thư viện: ${it.content}`;
+    prefix = H.prefixFor(it);
     if (!wantItem(prefix + " " + it.title)) continue;
-    if (!libMissing(it.content) && !ONLY) { add("•", `${it.title}: đã có trong thư viện (library/noi-dung/${it.content}.md), bỏ qua`); continue; }
+    if (!H.libMissing(root, it.content) && !ONLY) { add("•", `${it.title}: đã có trong thư viện (library/noi-dung/${it.content}.md), bỏ qua`); continue; }
     build = doiDapTask;
   } else continue;
 
@@ -258,12 +255,12 @@ for (const it of prog.items || []) {
   if (!r.ok) { add("⚠️", `${name}: ${r.why}`); continue; }
   const src = it.kind === "song" ? `${r.row.catName.replace(/\s+/g, "")}#${r.row.So}` : it.kind === "scripture" ? `KT:${r.ver.Ma}` : `KTDD#${r.so}`;
   let newHeading = block.heading;
-  if (it.kind === "scripture") newHeading = `## Kinh Thánh - ${it.ref} (${r.ver.Ten})`;
+  if (it.kind === "scripture") newHeading = `${H.prefixFor(it)} (${r.ver.Ten})`;
   if (it.kind === "song" && SO) { // đổi sang bài khác: cập nhật tựa (và nhãn nếu nhãn chỉ là "Thánh ca [số]")
     const newTitle = titleCase(r.row.Ten);
     if (/^thánh ca( \d+)?$/i.test(it.label || "")) it.label = `Thánh ca ${r.row.So}`;
     it.title = newTitle; progChanged = true;
-    newHeading = `## ${it.label ? it.label + " - " : ""}${it.title}`;
+    newHeading = H.prefixFor(it);
   }
   if (it.kind === "scripture" && (BAN || !it.version)) { it.version = r.ver.Ten; progChanged = true; }
   writeBlock(prefix, newHeading, src, r.out);

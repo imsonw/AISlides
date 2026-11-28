@@ -1,3 +1,6 @@
+CÁCH NHANH (đã có script): `npm run extract-db` — tự tìm ứng dụng, lấy dữ liệu ra data/tccd.db, kiểm tra toàn vẹn; rồi `npm run lint-db` để quét lỗi dữ liệu.
+Phần dưới là hướng dẫn làm tay, giữ lại để tham khảo.
+
 Bạn không cần đến file .exe. Bản macOS trên trang chứa đúng bộ dữ liệu đó. Mình đã tải bản macOS về kiểm tra: bên trong có cùng file SQLite tccd_mtl.json, cũng gồm 5.467 bài hát, 527.416 câu Kinh Thánh và 3.662 câu đố. Bản macOS còn mới hơn bản Windows, cập nhật ngày 05/10/2025.
 
 Cách lấy dữ liệu trên MacBook:

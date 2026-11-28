@@ -45,6 +45,8 @@ node .claude/skills/video-to-slides/scripts/build.js programs/<chương-trình>/
 ```
 Trường chính (xem file mẫu): `video`, `out` (mặc định đặt `programs/<chương-trình>/output/<tên-bài>.pptx`), `title`, `subtitle`, `titleTime`, và `slides[]` với `t`, `text`, `prefix` (số câu "1. ", "2. " ở slide đầu mỗi khổ). Tuỳ chọn: `fonts`, `colors`, `style`. Mặc định dùng font của Hội Thánh (Playfair Display cho tựa, Be Vietnam Pro cho lời), khớp `config/hoi-thanh.yaml`.
 
+Script tự kiểm tra cấu hình trước khi dựng và dừng (mã thoát 1) nếu: file video không có, mốc `t` không tăng dần hoặc ngoài độ dài video (thường do chép thừa/thiếu một mốc), thiếu `text`, `mode` lạ. Sửa JSON theo thông báo rồi chạy lại.
+
 Script còn ghi `frames-sheet.jpg` cạnh file kết quả: bảng các khung đã chọn theo thứ tự slide.
 
 ### 5. Kiểm tra bằng mắt — bước không được bỏ

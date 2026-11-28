@@ -4,23 +4,12 @@
 // KHÔNG ghi đè file đã có: nếu noi-dung.md tồn tại, chỉ in ra các mục còn thiếu tiêu đề trong file.
 const fs = require("fs");
 const path = require("path");
-const yaml = require("js-yaml");
+const H = require("./headings"); // định dạng tiêu đề + thư viện: dùng chung với lookup-db.js / import-noi-dung.js
 
 const dir = path.resolve(process.argv[2] || ".");
 const prog = JSON.parse(fs.readFileSync(path.join(dir, "program.json"), "utf8"));
-let root = dir;
-while (root !== path.dirname(root) && !fs.existsSync(path.join(root, "config/hoi-thanh.yaml"))) root = path.dirname(root);
-
-const libMissing = (id) => {
-  const f = path.join(root, "library/noi-dung", id + ".md");
-  if (!fs.existsSync(f)) return true;
-  const raw = fs.readFileSync(f, "utf8");
-  return /^status:/m.test(raw) || /\[CẦN BỔ SUNG/.test(raw);
-};
-const libTitle = (id) => {
-  const f = path.join(root, "library/noi-dung", id + ".md");
-  try { return yaml.load(/^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(f, "utf8"))[1]).title; } catch { return null; }
-};
+const root = H.findRoot(dir);
+const libMissing = (id) => H.libMissing(root, id);
 
 const out = [];
 const headings = [];
@@ -41,14 +30,14 @@ const seenLib = new Set();
 for (const it of prog.items || []) {
   if (it.titleOnly) continue; // chỉ slide tựa → không cần dán lời/nội dung
   if (it.kind === "song") {
-    const h = `## ${it.label ? it.label + " - " : ""}${it.title}`;
+    const h = H.headingFor(it, root);
     headings.push(h);
     out.push(h);
     if (it.lyrics || it.pptx) out.push("✅ đã có lời — không cần dán (dán lại ở đây nếu muốn thay)");
     else out.push("", "");
     out.push("");
   } else if (it.kind === "scripture") {
-    const h = `## Kinh Thánh - ${it.ref} (${it.version || "ghi tên bản dịch, vd: Bản Truyền Thống 1925"})`;
+    const h = H.headingFor(it, root);
     headings.push(h);
     out.push(h);
     if (it.verses?.length) out.push("✅ đã có nội dung");
@@ -60,14 +49,14 @@ for (const it of prog.items || []) {
   } else if ((it.kind === "reading" || it.kind === "closing") && it.content && !seenLib.has(it.content)) {
     seenLib.add(it.content);
     if (!libMissing(it.content)) continue; // thư viện đã có → không cần dán
-    const h = `## Thư viện: ${it.content} (${libTitle(it.content) || it.subtitle || it.title})`;
+    const h = H.headingFor(it, root);
     headings.push(h);
     out.push(h);
     out.push(it.kind === "reading"
       ? "(đọc đối đáp: mỗi dòng bắt đầu \"HD:\" người hướng dẫn hoặc \"HT:\" Hội Thánh; dòng trống = sang slide mới)"
       : "(dòng cuối có thể là tham chiếu, bắt đầu bằng \"— \")", "", "");
   } else if (it.kind === "sermon") {
-    const h = `## Giảng luận (tuỳ chọn — dàn ý muốn chiếu)`;
+    const h = H.headingFor(it, root);
     headings.push(h);
     out.push(h, "(vd: I. Ý thứ nhất — Giăng 3:16)", "", "");
   }

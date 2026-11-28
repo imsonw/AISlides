@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Chặn commit nếu bộ kiểm tra tự động không qua (cú pháp script, bố cục .pptx, tra CSDL, thư viện, video-to-slides).
+# Kích hoạt một lần sau khi clone:  git config core.hooksPath .githooks
+# Bỏ qua khẩn cấp (không nên): git commit --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! npm run --silent check; then
+  echo >&2
+  echo "❌ npm run check không qua — chưa commit. Sửa lỗi ở trên (hoặc chạy lại: npm run check)." >&2
+  exit 1
+fi

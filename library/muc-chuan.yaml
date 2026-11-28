@@ -56,3 +56,6 @@
 - name: "Thông công"
   kind: closing
   bg: ket-thuc
+- name: "Tiệc Thánh"
+  kind: item
+  bg: cau-nguyen

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Dựng file .pptx từ programs/<thư-mục>/program.json
-//   node build.js programs/2026-11-28_truyen-giang
+//   node build.js programs/2026-11-28_truyen-giang [--design=<mode>] [--out=<thư-mục>]
 // Đầu ra: <thư-mục>/output/<tên-thư-mục>.pptx + danh sách mục còn thiếu (stdout và output/thieu.txt)
+//   --out=<thư-mục>  dựng ra chỗ khác (để thử mà KHÔNG ghi đè output/ của chương trình, vd thử cả 3 phong cách)
+// Dựng xong tự chạy check-pptx.js: chữ/hình ra ngoài mép slide = LỖI (mã thoát 3), chữ quá khung = cảnh báo.
 const fs = require("fs");
 const path = require("path");
 const yaml = require("js-yaml");
@@ -46,6 +48,7 @@ const UP = (t) => (cfg.uppercaseTitles ? String(t).toLocaleUpperCase("vi") : t);
 // Chọn: "design" trong program.json → cfg.design.mode → "co-dien". Ghi đè khi dựng: --design=<mode>
 const DESIGN_MODES = ["co-dien", "hien-dai", "pha-cach"];
 const argDesign = (process.argv.find((a) => String(a).startsWith("--design=")) || "").slice(9);
+const argOut = (process.argv.find((a) => String(a).startsWith("--out=")) || "").slice(6);
 const MODE = argDesign || prog.design || cfg.design?.mode || "co-dien";
 if (!DESIGN_MODES.includes(MODE)) throw new Error(`design "${MODE}" không hợp lệ — chọn: ${DESIGN_MODES.join(", ")}`);
 if (MODE === "hien-dai") F.heading = "Montserrat";
@@ -418,7 +421,7 @@ async function special(it) {
 
 // ---------- dựng ----------
 async function main() {
-  const outDir = path.join(progDir, "output");
+  const outDir = argOut ? path.resolve(argOut) : path.join(progDir, "output");
   // Ảnh chủ đề: background.png (ảnh chính) + background-2 / background-3 (cùng cảnh, khác góc) — thay phiên theo bài hát.
   // Ưu tiên thư mục chương trình; nếu người dùng lỡ đặt trong output/ hoặc output/_bg/ thì vẫn nhận (kèm nhắc).
   const EXT = ["png", "jpg", "jpeg", "webp"];
@@ -492,7 +495,11 @@ async function main() {
     const people = [];
     if (prog.speaker) people.push({ text: `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`, options: { breakLine: true } });
     if (prog.host) people.push({ text: `Hướng dẫn: ${prog.host}` });
-    if (people.length) text(s, people, { x: bx, y: 6.15, w: bw, h: 0.95, fontSize: O.people, color: P.text, align: "center", valign: "top", paraSpaceAfter: 4 });
+    // tên dài ("Mục sư Phan Thanh Quốc - QNHT"): thu nhỏ chữ (tối thiểu 16pt) cho vừa 1 hàng, để khỏi rơi chữ lẻ xuống đáy slide
+    let pplPt = O.people;
+    const pplLine = [prog.speaker ? `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}` : "", prog.host ? `Hướng dẫn: ${prog.host}` : ""].filter(Boolean);
+    while (pplPt > 16 && pplLine.some((t) => Mz.width(t, F.body, pplPt) > bw - 0.25)) pplPt -= 1;
+    if (people.length) text(s, people, { x: bx, y: 6.15, w: bw, h: 0.95, fontSize: pplPt, color: P.text, align: "center", valign: "top", paraSpaceAfter: 4 });
     }
     s.addNotes(`SLIDE MỞ ĐẦU (chiếu trong lúc chờ)\nTIẾP THEO: ${items[0] ? label(items[0]) : ""}`);
   }
@@ -524,6 +531,12 @@ async function main() {
   let report = missing.length ? missing.map((m) => "- " + m).join("\n") : "(không thiếu gì)";
   if (uncatalogued.size) report += `\n\nẢNH NỀN CHƯA CÓ TRONG catalog.yaml (đang dùng mặc định: chữ giữa, màu chung) — Claude xem ảnh và ghi side/accent/font:\n` + [...uncatalogued].map((r) => "- " + r).join("\n");
   if (review.size) report += `\n\nCẦN XEM — danh xưng viết thường (nếu chỉ về Chúa thì viết HOA; nếu chỉ người thì bỏ qua):\n` + [...review].map((r) => "- " + r).join("\n");
+  // kiểm tra bố cục bằng máy (chữ/hình ra ngoài slide, chữ quá khung) — xem check-pptx.js
+  const chk = await require("./check-pptx").checkPptx(outFile);
+  const fmt = (a) => a.slice(0, 15).map((e) => `- slide ${e.slide}: ${e.msg}`).join("\n") + (a.length > 15 ? `\n- … và ${a.length - 15} mục nữa (chạy check-pptx.js để xem đủ)` : "");
+  if (chk.errors.length) { report += `\n\n❌ LỖI BỐ CỤC — chữ/hình ra ngoài mép slide, bị cắt khi chiếu (phải sửa trước khi đưa người dùng):\n` + fmt(chk.errors); process.exitCode = 3; }
+  if (chk.warnings.length) report += `\n\n⚠️ CẢNH BÁO BỐ CỤC — chữ dài hơn khung chứa nó (xem slide đó trên Keynote):\n` + fmt(chk.warnings);
+  report += `\n\nKiểm tra bố cục: ${chk.slides} slide — ${chk.errors.length} lỗi, ${chk.warnings.length} cảnh báo.`;
   fs.writeFileSync(path.join(outDir, "thieu.txt"), report + "\n");
   console.log("ĐÃ TẠO: " + outFile);
   console.log("CÒN THIẾU:\n" + report);
@@ -550,8 +563,16 @@ function openingLeft(pres, s, logo) {
   const theme0 = (prog.theme || "").toLocaleUpperCase("vi");
   const thf = bold ? "Playfair Display" : "Montserrat";
   // phần dưới chủ đề: câu gốc + khối tên — chủ đề tự thu nhỏ để cả khối vừa khung, không đè nhau
-  const nPeople = (prog.speaker ? 1 : 0) + (prog.host ? 1 : 0);
-  const below = 0.15 + (prog.keyVerseRef ? (bold ? 0.5 : 0.45) + 0.05 : 0) + (nPeople ? nPeople * 0.42 + 0.05 : 0);
+  // số dòng THỰC của khối tên (tên dài như "Mục sư Phan Thanh Quốc - QNHT" xuống 2 dòng): đo bằng bề rộng chữ thật để không tràn đáy slide
+  const pplText = [];
+  if (prog.speaker) pplText.push(`${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`);
+  if (prog.host) pplText.push(`Hướng dẫn: ${prog.host}`);
+  // trước hết thu nhỏ chữ (tối thiểu 16pt) để mỗi dòng tên vừa 1 hàng; chỉ khi vẫn không vừa mới để xuống dòng
+  let pplPt = O.people;
+  while (pplPt > 16 && pplText.some((t) => Mz.width(t, F.body, pplPt) > bw - 0.25)) pplPt -= 1;
+  const pplLines = pplText.reduce((n, t) => n + Math.max(1, Math.ceil(Mz.width(t, F.body, pplPt) / (bw - 0.25))), 0);
+  const pplH = pplLines ? pplLines * 0.36 + (pplText.length - 1) * 0.06 + 0.1 : 0;
+  const below = 0.15 + (prog.keyVerseRef ? (bold ? 0.5 : 0.45) + 0.05 : 0) + (pplH ? pplH + 0.05 : 0);
   let thSize = fitTitle(theme0, bw, bold ? 80 : 72, 2, "headingCaps", 40, thf), thPer, thH;
   for (;;) {
     thPer = cpl(bw, thSize, "headingCaps", thf);
@@ -571,8 +592,8 @@ function openingLeft(pres, s, logo) {
   const people = [];
   if (prog.speaker) people.push({ text: `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`, options: { breakLine: true } });
   if (prog.host) people.push({ text: `Hướng dẫn: ${prog.host}` });
-  // khối tên chạy nối tiếp (không đè lên câu gốc khi chủ đề 2 dòng cỡ lớn), nhưng không thấp hơn 6.2in
-  if (people.length) text(s, people, { x: bx - 0.1, y: Math.max(6.2, y), w: bw, h: 0.9, fontSize: O.people, color: P.text, valign: "top", paraSpaceAfter: 4 });
+  // khối tên chạy nối tiếp (không đè lên câu gốc khi chủ đề 2 dòng cỡ lớn), nhưng không thấp hơn 6.2in và luôn nằm trọn trong slide
+  if (people.length) text(s, people, { x: bx - 0.1, y: Math.min(Math.max(6.2, y), H - 0.25 - pplH), w: bw, h: pplH, fontSize: pplPt, color: P.text, valign: "top", paraSpaceAfter: 4 });
 }
 
 // Khối tựa dùng chung: [thập tự] · TỰA NHỎ · TỰA LỚN · dòng phụ — căn giữa theo chiều dọc,

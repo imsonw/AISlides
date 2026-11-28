@@ -10,6 +10,13 @@ Dựng slide cho Hội Thánh. Từ vựng: [GLOSSARY.md](GLOSSARY.md). Kế ho�
 - **`data/` và `programs/*/video/` luôn nằm trong `.gitignore`.** Không đưa dữ liệu có bản quyền vào bất cứ thứ gì sẽ công khai (xem ADR 0001).
 - **Chữ hiển thị trên giao diện nằm trong một file duy nhất**, tiếng Việt.
 
+## Kiểm tra tự động
+
+- **`npm run check` phải qua trước khi báo xong** (cú pháp script, bố cục `.pptx`, tra CSDL so với lời đã dán tay, thư viện, video-to-slides). Pre-commit hook chạy nó; sau khi clone: `git config core.hooksPath .githooks`.
+- **Thiếu `data/tccd.db`**: `npm run extract-db`. Sau khi cập nhật CSDL: `npm run lint-db`.
+- **Một định dạng tiêu đề `noi-dung.md`**, ở `church-slides/scripts/headings.js`; làm sạch dữ liệu CSDL ở `db-clean.js`. Hai nơi này là nguồn duy nhất, các script khác chỉ gọi.
+- `build.js` báo **❌ LỖI BỐ CỤC** thì sửa trước khi đưa người dùng. Thử bố cục hoặc phong cách khác bằng `--out=<thư-mục-tạm>` để không ghi đè `output/` của chương trình.
+
 ## Cách làm việc
 
 - Làm theo thứ tự mốc trong PLAN.md; một mốc xong, dùng được, rồi mới sang mốc kế. Việc nằm ngoài mốc hiện tại, hoặc trong "Ngoài phạm vi", thì hỏi trước khi làm.

@@ -1,0 +1,473 @@
+{
+  "type": "tho-phuong",
+  "date": "2026-11-01",
+  "title": "LỄ THỜ PHƯỢNG CHÚA",
+  "theme": "Chứng nhân trung tín",
+  "keyVerseRef": "Giăng 3:30",
+  "speakerLabel": "Giảng lời Chúa",
+  "speaker": "Mục sư Phan Thanh Quốc - QNHT",
+  "host": "Chấp sự Nguyễn Trung Đạt",
+  "palette": {
+    "accent": "F2C46D",
+    "base": "2E2412"
+  },
+  "items": [
+    {
+      "n": 1,
+      "kind": "item",
+      "title": "Lời mời thờ phượng",
+      "subtitle": "Thi-thiên 95:1-6",
+      "person": "Hướng dẫn"
+    },
+    {
+      "n": 2,
+      "kind": "song",
+      "label": "Thánh ca 26",
+      "title": "Chúc Cho Đấng Ngồi Trên Ngôi",
+      "person": "Hội Thánh",
+      "titleOnly": true
+    },
+    {
+      "n": 3,
+      "kind": "reading",
+      "title": "Xác quyết niềm tin",
+      "subtitle": "Bài Tín Điều Các Sứ Đồ",
+      "content": "tin-dieu-cac-su-do",
+      "person": "Hội Thánh",
+      "titleOnly": true
+    },
+    {
+      "n": 4,
+      "kind": "item",
+      "title": "Cầu nguyện khai lễ",
+      "person": "Mục sư Quản nhiệm"
+    },
+    {
+      "n": 5,
+      "kind": "item",
+      "title": "Giới thiệu và tôn vinh Chúa",
+      "person": "Hướng dẫn"
+    },
+    {
+      "kind": "song",
+      "label": "Thánh ca 840",
+      "title": "Sẵn Lòng Hầu Việc",
+      "person": "Hội Thánh",
+      "number": "840",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK",
+          "C3",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Như bao áng mây cho đời bóng mát,",
+            "Con mong ước luôn yêu người thiết tha.",
+            "Như mưa tưới vào vườn cây khô đang cần nước,",
+            "Mang bao ước vọng hầu việc Cha Thánh càng hơn."
+          ],
+          "ĐK": [
+            "Dâng năng lực nhiều hơn cho Chúa,",
+            "Dâng cuộc đời thành tâm nhân ái.",
+            "Theo gương Chúa cùng ra đi cứu người."
+          ],
+          "C2": [
+            "Tai con lắng nghe vâng lời Chúa phán,",
+            "Chân luôn bước đi theo Ngài tín trung.",
+            "Tâm con hứa nguyện hằng chăm lo công việc thánh,",
+            "Xin cho mắt con luôn nhìn theo Chúa mà đi."
+          ],
+          "C3": [
+            "Quanh đây biết bao nhiêu người khốn khó,",
+            "Con xin dốc tâm vui lòng sẻ chia.",
+            "Ai đang thất vọng vì tương lai trong mờ tối,",
+            "Con vui giúp người quay về bên Chúa tình yêu."
+          ]
+        }
+      }
+    },
+    {
+      "kind": "song",
+      "label": "Thánh ca 868",
+      "title": "Hãy Đi Khi Chúa Đang Gọi",
+      "person": "Hội Thánh",
+      "number": "868",
+      "lyrics": {
+        "order": [
+          "C1",
+          "C2",
+          "C3"
+        ],
+        "sections": {
+          "C1": [
+            "Vì Chúa yêu tôi nên tôi theo gót Ngài,",
+            "nề chi nơi nào Chúa gọi tôi đi.",
+            "Đời biết bao nhiêu là khổ vương vấn lòng,",
+            "theo Chúa tôi nguyện dứt mọi sầu bi.",
+            "Nhờ Chúa nên tôi được đầy ơn hiển vinh",
+            "và biết bao nhiêu là tình âu yếm.",
+            "Vì Chúa yêu tôi nên tôi theo gót Ngài",
+            "nề chi nơi nào Chúa gọi tôi đi."
+          ],
+          "C2": [
+            "Dầu phải xông pha nơi nghìn muôn hiểm nghèo,",
+            "hay chốn ngục tù với đầy sầu thương.",
+            "Nhìn Chúa nên tôi ngập tràn bao hy vọng,",
+            "lòng quyết theo Ngài chẳng sợ cheo leo.",
+            "Vì Chúa mang bao nhiêu tội của chính tôi,",
+            "mang hết thảy tôi trên thập tự giá.",
+            "Vì Chúa yêu tôi nên tôi theo gót Ngài,",
+            "nề chi nơi nào Chúa gọi tôi đi."
+          ],
+          "C3": [
+            "Dầu phải bước theo đến Ghết-sê-ma-nê,",
+            "nơi Chúa âm thầm nín chịu sầu cay.",
+            "Dầu phải bước lên trên Gô-gô-tha",
+            "thì tôi cũng một lòng chết vì Ngài thôi.",
+            "Vì Chúa yêu thương, vì tội tôi chết rồi,",
+            "vì Chúa hy sinh mua chuộc thân tôi.",
+            "Hồn thể tôi xin đem dâng cho Chúa giờ,",
+            "nguyện Chúa vui lòng tiếp nhận con đây."
+          ]
+        }
+      }
+    },
+    {
+      "n": 6,
+      "kind": "reading",
+      "title": "Kinh Thánh đối đáp số 26",
+      "subtitle": "Phục Sự Chúa",
+      "content": "kinh-thanh-doi-dap-26",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 7,
+      "kind": "song",
+      "label": "Thánh ca 349",
+      "title": "Jêsus Cứu",
+      "person": "Hội Thánh",
+      "number": "349",
+      "lyrics": {
+        "order": [
+          "C1",
+          "C2",
+          "C3",
+          "C4"
+        ],
+        "sections": {
+          "C1": [
+            "Nầy lời vui, lời ta nghe hát:",
+            "Jê-sus cứu!",
+            "Cứu tội nhân!",
+            "Nguyện truyền cho mọi dân trên đất:",
+            "Jê-sus cứu!",
+            "Mau tin nhận!",
+            "Kìa, Đạo Chúa khá giảng phổ biến,",
+            "Từ sơn đỉnh cho đến hải tân,",
+            "Ta nghe đây lịnh Ngài hô “Tiến!”",
+            "Jê-sus cứu!",
+            "Mau tin nhận!"
+          ],
+          "C2": [
+            "Nguyện truyền trên đại dương man mác,",
+            "Jê-sus cứu!",
+            "Cứu tội nhân!",
+            "Đồn Đạo cho tội nhân khao khát:",
+            "Jê-sus cứu!",
+            "Mau tin nhận!",
+            "Nguyện tại các hải đảo khá hát,",
+            "Vực sâu khá cất tiếng hỉ hân,",
+            "Hoan ca lên, mọi người trên đất:",
+            "Jê-sus cứu!",
+            "Mau tin nhận!"
+          ],
+          "C3": [
+            "Nguyện đồng ca hồi đang giao chiến:",
+            "Jê-sus cứu!",
+            "Cứu tội nhân!",
+            "Nhờ Ngài chết, phục sinh vinh hiển,",
+            "Jê-sus cứu!",
+            "Mau tin nhận!",
+            "Hồi mờ tối khá hát nhỏ nhẻ,",
+            "Lòng ta đang khao khát cứu ân,",
+            "Ca vang trên phần mộ vui vẻ:",
+            "Jê-sus cứu!",
+            "Cứu tội nhận!"
+          ],
+          "C4": [
+            "Nầy lời vui truyền tung trên gió,",
+            "Jê-sus cứu!",
+            "Cứu tội nhân!",
+            "Toàn cầu nên mừng reo đây đó,",
+            "Jê-sus cứu!",
+            "Mau tin nhận!",
+            "Đạo toàn cứu quyết giảng sốt sắng,",
+            "Từ sơn đỉnh cho đến hải tân",
+            "Ta hoan ca một bài đắc thắng:",
+            "Jê-sus cứu!",
+            "Mau tin nhận!"
+          ]
+        }
+      }
+    },
+    {
+      "n": 8,
+      "kind": "song",
+      "label": "Thánh ca 820",
+      "title": "Chúa Vẫn Yêu Thương",
+      "performer": "Ban Thanh niên",
+      "person": "Ban Thanh niên",
+      "number": "820",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK",
+          "C3",
+          "ĐK",
+          "C4",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Dù ta lang thang xa cách Đấng chăn chiên yêu thương,",
+            "từ nan không vâng theo ý muốn Cha,",
+            "thì ta nên ghi nhớ trong tâm ý tưởng quý này;",
+            "Chúa vẫn yêu thương ta cho đến cùng."
+          ],
+          "ĐK": [
+            "Ngài luôn yêu mến anh và tôi.",
+            "Tình yêu quý báu sâu rộng thay!",
+            "Đời thành công hay thất bại,",
+            "dù gặp vui hay đau buồn,",
+            "Chúa vẫn yêu thương ta cho đến cùng."
+          ],
+          "C2": [
+            "Tình yêu thương Cha to lớn thế gian không chi so,",
+            "Lòng khoan dung Cha lan khắp nhân gian;",
+            "Ngài kiên tâm mong đón những ai đã chối bỏ Ngài,",
+            "Chúa vẫn yêu thương ta cho đến cùng."
+          ],
+          "C3": [
+            "Dù cho song thân ta bỏ hay không yêu thương ta,",
+            "thì Cha yêu thương nghinh tiếp chúng ta.",
+            "Ngài luôn chăm lo giúp chúng ta chiến thắng mỗi ngày,",
+            "Chúa vẫn yêu thương ta cho đến cùng."
+          ],
+          "C4": [
+            "Dù trong tương lai ta bước lui không yêu thương Cha,",
+            "Lòng ta không sao rung cảm như xưa,",
+            "Tình yêu trong ta chẳng y như lúc mới bắt đầu,",
+            "Chúa vẫn yêu thương ta cho đến cùng."
+          ]
+        }
+      }
+    },
+    {
+      "n": 9,
+      "kind": "announcements",
+      "title": "Thông báo – Cảm tạ – Cầu thay",
+      "person": "Hội Thánh",
+      "announcements": [
+        "Cảm tạ Chúa chương trình Truyền giảng tối qua có ... thân hữu tham dự.",
+        "Cảm tạ Chúa gìn giữ con cái Chúa được bình an.",
+        "Cầu thay cho những người cao niên, đau bệnh: ...",
+        "Cầu nguyện kế hoạch xây dựng mới lại nhà thờ.",
+        "Cầu nguyện việc xin phép mở điểm nhóm Hòa Xuân.",
+        "15h00 Chúa nhật 01/11/2026: điểm nhóm Hòa Xuân thờ phượng Chúa tại nhà nguyện. Anh Phan Minh Hoàng hướng dẫn, thầy Nguyễn Văn Dược chia sẻ lời Chúa.",
+        "19h30 thứ Năm 05/11/2026: Hội Thánh nhóm bồi linh cầu nguyện. Anh Bùi Văn Gia Phát hướng dẫn, ban Thanh niên tôn vinh Chúa, bà Mục sư Phan Thanh Quốc chia sẻ lời Chúa.",
+        "Thứ Bảy 07/11/2026: ban Thăm viếng thăm chi phái Anh-rê.",
+        "8g00 Chúa nhật 08/11/2026: Hội Thánh thờ phượng Chúa, ban Trung niên hát dẫn và tôn vinh Chúa. Cs. Nguyễn Thị Xuân Lan hướng dẫn, Mục sư Quản nhiệm giảng lời Chúa. Cs. Nguyễn Trung Điện và Cs. Huỳnh Quý Hùng tiếp tân.",
+        "Bài đọc Kinh Thánh: Bài 125 — Na-hum 1-3; Ha-ba-cúc 1-3 & Sô-phô-ni 1:3."
+      ]
+    },
+    {
+      "n": 10,
+      "kind": "item",
+      "title": "Dâng hiến",
+      "person": "Hội Thánh"
+    },
+    {
+      "kind": "song",
+      "label": "Thánh ca 08",
+      "title": "Ngợi Danh Jêsus Rất Oai Quyền",
+      "person": "Hội Thánh",
+      "number": "8",
+      "lyrics": {
+        "order": [
+          "C1",
+          "C2",
+          "C3",
+          "C4",
+          "C5"
+        ],
+        "sections": {
+          "C1": [
+            "Ngợi danh Jê-sus rất oai quyền thay!",
+            "Các thiên thần sấp trước Ngài;",
+            "Cung hiến vương miện tôn Christ lên ngai,",
+            "Tung hô danh Chúa quyền oai!",
+            "Cung hiến vương miện tôn Christ lên ngai,",
+            "Thành kính tôn Chúa muôn loài!"
+          ],
+          "C2": [
+            "Tội nhân yêu Chúa chẳng khi nào phai",
+            "Nuốt cay ngậm đắng bao nài;",
+            "Bao chiến thắng vật đem hiến trước ngai,",
+            "Tung hô danh Chúa quyền oai!",
+            "Bao chiến thắng vật đem hiến trước ngai,",
+            "Thành kính tôn Chúa muôn loài!"
+          ],
+          "C3": [
+            "Phàm ai trong giống A-đam tự lai,",
+            "Đã được chuộc bởi ơn Ngài,",
+            "Cung kính tôn thờ nghiêng dưới bệ ngai,",
+            "Tung hô danh Chúa quyền oai!",
+            "Cung kính tôn thờ nghiêng dưới bệ ngai,",
+            "Thành kính tôn Chúa muôn loài!"
+          ],
+          "C4": [
+            "Mọi dân muôn giống chẳng phân biệt ai,",
+            "Sống trên toàn thế gian nầy,",
+            "Xưng Đấng Christ là Vua hiển vinh thay,",
+            "Tung hô danh Chúa quyền oai!",
+            "Xưng Đấng Christ là Vua hiển vinh thay,",
+            "Thành kính tôn Chúa muôn loài!"
+          ],
+          "C5": [
+            "Nguyện ta chung các thánh trên trời nay",
+            "Kính cung quì dưới chơn Ngài;",
+            "Ca khúc muôn đời tôn Christ lên ngai,",
+            "Tung hô danh Chúa quyền oai!",
+            "Ca khúc muôn đời tôn Christ lên ngai,",
+            "Thành kính tôn Chúa muôn loài!"
+          ]
+        }
+      }
+    },
+    {
+      "n": 11,
+      "kind": "scripture",
+      "title": "Đọc Kinh Thánh",
+      "ref": "Giăng 3:25-30",
+      "person": "Hướng dẫn",
+      "version": "Bản Truyền Thống 1925",
+      "verses": [
+        {
+          "n": 25,
+          "text": "Vả, môn đồ của Giăng có cãi lẫy với một người Giu-đa về lễ tinh sạch."
+        },
+        {
+          "n": 26,
+          "text": "Họ đến cùng Giăng và nói rằng: Thưa thầy, kìa, người ở cùng thầy bên kia sông Giô-đanh, mà thầy đã làm chứng cho, bây giờ đương làm phép báp-têm, và ai nấy đều đến cùng người."
+        },
+        {
+          "n": 27,
+          "text": "Giăng trả lời rằng: Ví chẳng từ trên trời ban cho, thì không một người nào có thể lãnh chi được."
+        },
+        {
+          "n": 28,
+          "text": "Chính các ngươi làm chứng cho ta rằng ta đã nói: Ấy không phải ta là Đấng Christ, nhưng ta đã được sai đến trước Ngài."
+        },
+        {
+          "n": 29,
+          "text": "Ai mới cưới vợ, nấy là chàng rể, nhưng bạn của chàng rể đứng gần và nghe người, khi nghe tiếng của chàng rể thì rất đỗi vui mừng; ấy là sự vui mừng trọn vẹn của ta đó."
+        },
+        {
+          "n": 30,
+          "text": "Ngài phải dấy lên, ta phải hạ xuống."
+        }
+      ],
+      "keyVerse": {
+        "ref": "Giăng 3:30",
+        "text": "Ngài phải dấy lên, ta phải hạ xuống."
+      }
+    },
+    {
+      "n": 12,
+      "kind": "sermon",
+      "title": "Chứng nhân trung tín",
+      "kicker": "Giảng lời Chúa",
+      "ref": "Giăng 3:25-30",
+      "keyVerseRef": "Giăng 3:30",
+      "person": "Mục sư Phan Thanh Quốc - QNHT",
+      "keyVerseText": "Ngài phải dấy lên, ta phải hạ xuống."
+    },
+    {
+      "n": 13,
+      "kind": "item",
+      "title": "Cầu nguyện đáp ứng lời Chúa",
+      "person": "1 tín hữu"
+    },
+    {
+      "n": 14,
+      "kind": "item",
+      "title": "Tiệc Thánh",
+      "person": "Hội Thánh"
+    },
+    {
+      "kind": "song",
+      "label": "Thánh ca 500",
+      "title": "Nhìn Xem Chúa Cứu Thế",
+      "person": "Hội Thánh",
+      "number": "500",
+      "lyrics": {
+        "order": [
+          "C1",
+          "C2",
+          "C3",
+          "C4"
+        ],
+        "sections": {
+          "C1": [
+            "Nhìn cây thập tự, gẫm Chúa Jê-sus,",
+            "Phải đóng đinh chịu khổ thay!",
+            "Hỡi Jê-sus vì sao huyết tuôn ra,",
+            "Khổ hình bởi cớ thương ta."
+          ],
+          "C2": [
+            "Kìa, xem mặt trời tăm tối ban trưa,",
+            "Cả thế gian đều tối tăm;",
+            "Chính trong đền thờ, nơi rất tôn nghiêm,",
+            "Bức màn phải xé hai ra."
+          ],
+          "C3": [
+            "Ngài thay tội người, giải cứu xong xuôi,",
+            "Cất tiếng kêu rằng: \"Hỡi Cha!",
+            "Muốn giao linh hồn Con ở trong Cha.\"",
+            "Cúi đầu hẳn trút linh ra."
+          ],
+          "C4": [
+            "Kìa Christ, thật Ngài hẳn Đấng quang minh,",
+            "Hỡi chết ôi! mầy phải lui;",
+            "Bẻ then địa ngục, ai sánh Jê-sus,",
+            "Sống lại, hiển quý vinh quang."
+          ]
+        }
+      }
+    },
+    {
+      "n": 15,
+      "kind": "item",
+      "title": "Cầu nguyện chung - Hát tôn vinh",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 16,
+      "kind": "closing",
+      "title": "Chúc phước",
+      "content": "chuc-phuoc",
+      "person": "Mục sư Quản nhiệm"
+    },
+    {
+      "kind": "item",
+      "title": "Lễ chung"
+    }
+  ],
+  "design": "hien-dai"
+}

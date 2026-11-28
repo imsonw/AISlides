@@ -40,6 +40,27 @@ const W = 1920, H = 1080;
 const pad = (n) => String(n).padStart(2, "0");
 const ssArg = (t) => String(t);
 
+// Kiểm tra cấu hình TRƯỚC khi dựng: lỗi chép mốc thời gian (thừa/thiếu một mốc làm lệch cả dãy cảnh) chỉ lộ ra khi xem slide,
+// nên bắt bằng máy: mốc phải tăng dần, nằm trong video, và có đủ chữ.
+function validate(c, duration) {
+  const errs = [];
+  if (!c.title) errs.push('thiếu "title"');
+  if (!Array.isArray(c.slides) || !c.slides.length) errs.push('"slides" trống');
+  const inRange = (t) => typeof t === "number" && isFinite(t) && t >= 0 && t < duration;
+  if (c.titleTime !== undefined && !inRange(c.titleTime)) errs.push(`titleTime ${c.titleTime} ngoài video (dài ${duration.toFixed(1)}s)`);
+  let prev = -1;
+  (c.slides || []).forEach((s, i) => {
+    const at = `slide ${i + 1} ("${String(s.text || "").slice(0, 30)}")`;
+    if (!String(s.text || "").trim()) errs.push(`${at}: thiếu "text"`);
+    if (!inRange(s.t)) errs.push(`${at}: t=${s.t} ngoài video (dài ${duration.toFixed(1)}s)`);
+    else if (s.t <= prev) errs.push(`${at}: t=${s.t} không lớn hơn mốc của slide trước (${prev}) — dãy mốc phải tăng dần; thường do chép thừa/thiếu một mốc`);
+    else prev = s.t;
+    if (s.mode === "clean" && s.cleanT !== undefined && !inRange(s.cleanT)) errs.push(`${at}: cleanT=${s.cleanT} ngoài video`);
+    if (s.mode && !["band", "clean"].includes(s.mode)) errs.push(`${at}: mode "${s.mode}" không hợp lệ (band | clean)`);
+  });
+  return errs;
+}
+
 function extract(t, file) {
   execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", ssArg(t), "-i", VIDEO, "-frames:v", "1", file]);
   return file;
@@ -83,6 +104,16 @@ async function cleanBg(frame, out) {
 }
 
 (async () => {
+  if (!fs.existsSync(VIDEO)) {
+    console.error(`KHÔNG THẤY VIDEO: ${VIDEO}\nSửa "video" trong ${path.basename(cfgPath)} cho đúng đường dẫn hiện tại của file (đường dẫn tương đối tính từ thư mục gốc dự án).`);
+    process.exit(1);
+  }
+  const duration = parseFloat(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", VIDEO], { encoding: "utf8" }));
+  const problems = validate(cfg, duration);
+  if (problems.length) {
+    console.error(`CẤU HÌNH CHƯA ĐÚNG (${path.basename(cfgPath)}) — chưa dựng:\n` + problems.map((p) => "  ❌ " + p).join("\n"));
+    process.exit(1);
+  }
   const pres = new PptxGenJS();
   pres.layout = "LAYOUT_WIDE"; // 13.333 x 7.5 in
   pres.title = cfg.title;

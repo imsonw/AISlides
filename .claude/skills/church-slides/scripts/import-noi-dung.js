@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Đọc noi-dung.md và ghép lời bài hát / Kinh Thánh vào program.json (theo tên bài).
-//   node import-noi-dung.js programs/<dir>
+//   node import-noi-dung.js programs/<dir> [--ghi-de-thu-vien]   (mặc định KHÔNG ghi đè file thư viện đã có nội dung)
 // Hỗ trợ nhãn đoạn: [C1] [ĐK] | "Câu 1:" "Điệp khúc:" "ĐK:" | không nhãn (cả bài = 1 đoạn).
 // "Thứ tự:" tuỳ chọn — không có thì lấy theo thứ tự xuất hiện (điệp khúc chép lặp lại vẫn đúng).
 // Chỉ sửa định dạng, KHÔNG sửa chữ: bỏ khoảng trắng thừa, Ð (U+00D0) → Đ, tách 2 câu chung 1 dòng.
 const fs = require("fs");
 const path = require("path");
 const { fixNames, findAmbiguous } = require("./divine-names");
+const H = require("./headings"); // định dạng tiêu đề + thư viện: dùng chung với make-noi-dung.js / lookup-db.js
 
-const dir = path.resolve(process.argv[2] || ".");
+const GHI_DE_THU_VIEN = process.argv.includes("--ghi-de-thu-vien"); // mặc định KHÔNG ghi đè thư viện đã có nội dung
+const dir = path.resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || ".");
 const progFile = path.join(dir, "program.json");
 const prog = JSON.parse(fs.readFileSync(progFile, "utf8"));
 const md = fs.readFileSync(path.join(dir, "noi-dung.md"), "utf8").replace(/<!--[\s\S]*?-->/g, "");
@@ -109,17 +111,27 @@ for (const b of blocks) {
   }
   if (/^Giảng luận/i.test(b.heading)) continue;
   // "## Thư viện: <id> (Tên)" → lưu vào library/noi-dung/<id>.md để dùng lại các tuần sau
-  const lib = /^Thư viện:\s*([\w-]+)/i.exec(b.heading);
+  const lib = H.LIB_HEADING.exec(b.heading);
   if (lib) {
     const body = b.lines.map((l) => l.replace(/\s+$/, "")).filter((l) => !/^\(.*\)$/.test(l.trim()));
     while (body.length && !body[0].trim()) body.shift();
     while (body.length && !body[body.length - 1].trim()) body.pop();
     if (!body.length) { report.push(`·  Thư viện ${lib[1]}: trống (giữ nguyên)`); continue; }
-    let root = dir;
-    while (root !== path.dirname(root) && !fs.existsSync(path.join(root, "config/hoi-thanh.yaml"))) root = path.dirname(root);
+    const root = H.findRoot(dir);
     const title = (/\((.*)\)\s*$/.exec(b.heading) || [])[1] || lib[1];
     const text = body.map((l) => (l.trim() ? names(clean(l).replace(/^(HD|HT)\s*:\s*/i, (m, r) => r.toUpperCase() + ": "), lib[1]) : ""));
-    fs.writeFileSync(path.join(root, "library/noi-dung", lib[1] + ".md"), `---\ntitle: "${title}"\n---\n${text.join("\n")}\n`);
+    const content = `---\ntitle: "${title}"\n---\n${text.join("\n")}\n`;
+    const libPath = H.libFile(root, lib[1]);
+    // Thư viện dùng chung cho mọi chương trình: file đã có nội dung thật thì KHÔNG ghi đè trừ khi người dùng yêu cầu rõ
+    if (fs.existsSync(libPath) && !H.libMissing(root, lib[1]) && !GHI_DE_THU_VIEN) {
+      const cur = fs.readFileSync(libPath, "utf8");
+      if (cur === content) { report.push(`·  Thư viện ${lib[1]}: đã có, nội dung giống hệt (không đổi)`); continue; }
+      const a = cur.split("\n"), n = content.split("\n"), diff = [];
+      for (let i = 0; i < Math.max(a.length, n.length) && diff.length < 4; i++) if ((a[i] || "") !== (n[i] || "")) diff.push(`   dòng ${i + 1}: "${(a[i] || "").slice(0, 60)}" → "${(n[i] || "").slice(0, 60)}"`);
+      report.push(`⚠️  Thư viện ${lib[1]}: đã có file library/noi-dung/${lib[1]}.md khác với mục này trong noi-dung.md — GIỮ NGUYÊN file thư viện. Khác ở:`, ...diff, `   Muốn thay bằng nội dung trong noi-dung.md: chạy lại với --ghi-de-thu-vien`);
+      continue;
+    }
+    fs.writeFileSync(libPath, content);
     report.push(`✅ Thư viện ${lib[1]}: đã lưu ${text.filter(Boolean).length} dòng vào library/noi-dung/${lib[1]}.md`);
     continue;
   }
