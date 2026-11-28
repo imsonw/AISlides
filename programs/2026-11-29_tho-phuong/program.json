@@ -11,6 +11,7 @@
     "accent": "F2C46D",
     "base": "2A1A10"
   },
+  "design": "pha-cach",
   "items": [
     {
       "n": 1,
@@ -23,7 +24,8 @@
       "kind": "song",
       "label": "Thánh ca 26",
       "title": "Chúc Cho Đấng Ngồi Trên Ngôi",
-      "person": "Hội Thánh"
+      "person": "Hội Thánh",
+      "titleOnly": true
     },
     {
       "n": 3,
@@ -31,7 +33,8 @@
       "title": "Xác quyết niềm tin",
       "subtitle": "Bài Tín Điều Các Sứ Đồ",
       "content": "tin-dieu-cac-su-do",
-      "person": "Hội Thánh"
+      "person": "Hội Thánh",
+      "titleOnly": true
     },
     {
       "n": 4,
@@ -50,7 +53,44 @@
       "kind": "song",
       "label": "Thánh ca 52",
       "title": "Quanh Đêm Luôn Ngày",
-      "person": "Hội Thánh"
+      "person": "Hội Thánh",
+      "number": "052",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK",
+          "C3",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Dòng bình tịnh nguyền Chúa đưa bầy chiên đến hoài,",
+            "Đời tôi xin quyết nương cậy Ngài;",
+            "Đồng cỏ xanh tươi ngọt bùi ngon thay,",
+            "Ơn Ngài vô cùng láng lai."
+          ],
+          "ĐK": [
+            "Quanh đêm luôn ngày lạ thay Chúa dẫn dắt đây,",
+            "Thật tôi tin Ngài, thật tôi nhận Ngài;",
+            "Nặng nề khi trước nay Chúa mang hộ rồi,",
+            "Cực nhọc hóa ra thảnh thơi."
+          ],
+          "C2": [
+            "Vì đường hẹp hòi cúi xin Ngài hộ tôi hoài,",
+            "Cho tôi đủ sức theo kịp Ngài;",
+            "Vì cớ thánh danh Ngài đưa tôi nay,",
+            "Tâm hồn ca tụng Chúa đây."
+          ],
+          "C3": [
+            "Dầu gặp chặng đường khó, đương đầu cùng tử thần,",
+            "Ngài đưa tôi bước không ngại ngần;",
+            "Nhờ Chúa ủy lạo trọn đời hoan hân,",
+            "Gậy gìn, roi dạy chí nhân."
+          ]
+        }
+      }
     },
     {
       "n": 7,
@@ -58,7 +98,25 @@
       "label": "Thánh ca",
       "title": "Sống Với Chúa",
       "performer": "Ban Thiếu nhi ấu",
-      "person": "Ban Thiếu nhi ấu"
+      "person": "Ban Thiếu nhi ấu",
+      "lyrics": {
+        "order": [
+          "C1"
+        ],
+        "sections": {
+          "C1": [
+            "Ngài ban cho con năm tháng trên đất.",
+            "Cuộc đời ý nghĩa thay khi đặt trong bàn tay Cha nhân từ.",
+            "Dạy con biết đếm từng giây phút trong đời,",
+            "và ghi nhớ hết những ơn lành Cha đã ban.",
+            "Cầu xin Thiên Chúa giúp con sống từng ngày giá trị",
+            "và luôn khiêm nhu theo lời Kinh Thánh,",
+            "để Cha nhìn con và mỉm cười.",
+            "Nguyện cuộc đời con không bao giờ",
+            "ngưng vang tiếng ca ngợi Ngài."
+          ]
+        }
+      }
     },
     {
       "n": 8,
@@ -66,7 +124,53 @@
       "label": "Thánh ca 11",
       "title": "Ngợi Khen Cứu Chúa",
       "performer": "Ban Cao niên",
-      "person": "Ban Cao niên"
+      "person": "Ban Cao niên",
+      "number": "011",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK",
+          "C3",
+          "ĐK",
+          "C4",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Ngợi khen Cứu Chúa đã chuộc tôi nay,",
+            "Lòng nhân ái Chúa lớn rộng thay!",
+            "Từ nơi rủa sả Chúa chuộc tôi ra,",
+            "Ngài đau đớn ở Gô-gô-tha."
+          ],
+          "ĐK": [
+            "Ngợi Khen Chúa,",
+            "Đấng chuộc chính tôi nay,",
+            "Hồng huyết lưu ra chuộc tôi đây;",
+            "Tại cây gỗ, dấu hiệu Chúa tha tôi.",
+            "Nợ xưa trả thảnh thơi trọn đời."
+          ],
+          "C2": [
+            "Lòng ưa kể đến mẫu chuyện yêu đương,",
+            "Phận tôi chết Chúa vẫn còn thương;",
+            "Ngài ban phép tắc cứu chuộc nhưng không,",
+            "Lòng nhân ái ví biển mênh mông."
+          ],
+          "C3": [
+            "Lòng ưa tán mỹ Đấng chuộc tôi nay,",
+            "Quyền đắc thắng của Chúa lạ thay.",
+            "Ngài ban sức chiến thắng quyền âm ti,",
+            "Tội khiên, chết chóc, chẳng sợ chi."
+          ],
+          "C4": [
+            "Ngợi khen Cứu Chúa đã chuộc tôi đây,",
+            "Lòng nhân ái thánh khiết rộng thay!",
+            "Được ơn Chúa cải tử hoàn sinh cho",
+            "Ở luôn với Thánh Tử Jê-sus."
+          ]
+        }
+      }
     },
     {
       "n": 9,
@@ -88,7 +192,45 @@
       "label": "Thánh ca 674",
       "title": "Hãy Đếm Các Ơn Phước Chúa Ban",
       "performer": "Ban Phụ nữ",
-      "person": "Ban Phụ nữ"
+      "person": "Ban Phụ nữ",
+      "number": "674",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK",
+          "C3",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Khi bao cơn sóng gió bủa khắp chung quanh bạn đây,",
+            "Hoặc khi anh cảm thấy mất cả mọi điều đời nay.",
+            "Xin anh mau mau đếm các phước lành Thiên Phụ ban,",
+            "Rồi anh ngạc nhiên thấy phước ơn Chúa luôn tuôn tràn."
+          ],
+          "ĐK": [
+            "Xin anh đếm các phước lành Cha luôn ban.",
+            "Xin anh hãy kể ra ơn lành từng tên.",
+            "Hãy đếm ơn trên.",
+            "Hãy kể tên linh ân.",
+            "Chắc chắn anh sẽ thấy các công tác Cha đang làm."
+          ],
+          "C2": [
+            "Khi anh đang mê mỏi bởi gánh nặng trên đời chăng?",
+            "Hoặc cây thập tự của anh mang thật là nặng chăng?",
+            "Anh nên mau mau đếm các phước lành trên trời ban.",
+            "Mọi hồ nghi tiêu tán chắc anh sẽ hát suốt đàng."
+          ],
+          "C3": [
+            "Anh đang trông nơi của cải kẻ giàu sang đời nầy?",
+            "Kìa kim ngôn Cha hứa ban kho vô tận ngày mai.",
+            "Xin anh ghi ơn phước Chúa vẫn hằng ban đầy dư,",
+            "Dầu bao nhiêu gia sản vẫn không thể mua đâu nào."
+          ]
+        }
+      }
     },
     {
       "n": 12,
@@ -119,7 +261,50 @@
       "label": "Thánh ca",
       "title": "Nhìn Lại Chặng Đường Đã Qua",
       "performer": "Ông Nguyễn Sỹ",
-      "person": "Ông Nguyễn Sỹ"
+      "person": "Ông Nguyễn Sỹ",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK",
+          "C3",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Những lúc nhìn lại chặng đường đi qua",
+            "Con muốn dâng lên lời tạ ơn Ngài.",
+            "Những lúc nhìn lại đời mình đã qua",
+            "Với tháng ngày dài dù nhiều đắng cay",
+            "Nhưng ơn Cha hằng ngày dịu ngọt lòng con."
+          ],
+          "C2": [
+            "Tiếng Chúa dịu dàng thì thầm bên tai:",
+            "\"Ta ở bên con từng giờ trong đời\".",
+            "Dẫu bước đường trần còn nhiều khó nguy,",
+            "Có Chúa đồng hành lòng con xá chi",
+            "Vững bước theo Ngài nguyện trọn đời con."
+          ],
+          "C3": [
+            "Tháng tháng ngày ngày dần dần trôi qua",
+            "Bao lối quanh co, gập ghềnh trong đời",
+            "Đã giúp đời mình càng gần Chúa hơn",
+            "Biết nếm đoạn trường càng yêu Chúa luôn",
+            "Xin cảm ơn Ngài chăn dắt đời con."
+          ],
+          "ĐK": [
+            "Những chặng đường gian nan",
+            "Những chặng đường khốn khó",
+            "Chúa dắt đưa qua từng nẻo đàng.",
+            "",
+            "Những hoạn nạn chông gai",
+            "Những khúc quanh trong đời",
+            "Ngài đã dìu con trong ơn thương xót",
+            "Cao sâu tuyệt vời."
+          ]
+        }
+      }
     },
     {
       "n": 14,
@@ -127,7 +312,49 @@
       "label": "Thánh ca",
       "title": "Ngài Thành Tín Thay",
       "performer": "Ban Trung niên",
-      "person": "Ban Trung niên"
+      "person": "Ban Trung niên",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK",
+          "C3",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Con xin đến quỳ cung kính trước ngôi Ngài.",
+            "Lòng an nghỉ ở trong danh Ngài.",
+            "Ngập tràn bao nhiêu phước hạnh.",
+            "Nguyện thờ tôn, ca tôn danh Chúa",
+            "và chiêm ngưỡng chỉ duy Ngài.",
+            "Lòng sướng vui hoan ca vì con thuộc Ngài."
+          ],
+          "C2": [
+            "Ngài hằng nghe lời con khẩn thiết kêu cầu.",
+            "Lòng an thái giữa cơn ba đào,",
+            "vì Ngài luôn luôn ở cùng.",
+            "Lời Ngài ban cho con vui thỏa",
+            "rằng tay Chúa chở che hoài.",
+            "Lòng sướng vui hoan ca vì con thuộc Ngài."
+          ],
+          "C3": [
+            "Nguồn tình yêu bình an chỉ có trong Ngài.",
+            "Nguyện con đến đỡ nâng bao người.",
+            "Vì Ngài yêu con quá nhiều.",
+            "Còn bao nhiêu năm con trên đất,",
+            "nguyện con hát sướng cho Ngài.",
+            "Lòng sướng vui hoan ca vì con thuộc Ngài."
+          ],
+          "ĐK": [
+            "Chúa của con muôn đời y nguyên.",
+            "Lời Ngài không đổi dời.",
+            "Chúa của con muôn đời y nguyên.",
+            "Chúa ôi, Ngài thành tín thay."
+          ]
+        }
+      }
     },
     {
       "n": 15,
@@ -138,7 +365,30 @@
       "keyVerse": {
         "ref": "Thi Thiên 77:11",
         "text": "Tôi sẽ nhắc lại công việc của Đức Giê-hô-va, Nhớ đến các phép lạ của Ngài khi xưa;"
-      }
+      },
+      "verses": [
+        {
+          "n": 11,
+          "text": "Tôi sẽ nhắc lại công việc của Đức Giê-hô-va, Nhớ đến các phép lạ của Ngài khi xưa;"
+        },
+        {
+          "n": 12,
+          "text": "Cũng sẽ ngẫm nghĩ về mọi công tác Chúa, Suy gẫm những việc làm của Ngài"
+        },
+        {
+          "n": 13,
+          "text": "Hỡi Đức Chúa Trời, con đường Chúa ở trong nơi thánh. Có thần nào lớn bằng Đức Chúa Trời chăng?"
+        },
+        {
+          "n": 14,
+          "text": "Chúa là Đức Chúa Trời hay làm phép lạ, Đã tỏ cho biết quyền năng Chúa giữa các dân."
+        },
+        {
+          "n": 15,
+          "text": "Chúa dùng cánh tay mình mà chuộc dân sự Chúa, Tức là con trai của Gia-cốp và của Giô-sép. (Sê-la)"
+        }
+      ],
+      "version": "Bản Truyền Thống 1925"
     },
     {
       "n": 16,

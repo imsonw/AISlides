@@ -38,6 +38,19 @@ const names = (t, where) => {
 };
 const UP = (t) => (cfg.uppercaseTitles ? String(t).toLocaleUpperCase("vi") : t);
 
+// ---------- phong cách thiết kế (design mode) ----------
+// co-dien : căn giữa, thập tự trang trí, serif Playfair (mặc định cũ)
+// hien-dai: căn trái, thanh màu nhấn dọc, Montserrat — gọn, hiện đại
+// pha-cach: bố cục đổi luân phiên (số mục khổng lồ / neo đáy / khung mảnh), Cormorant nghiêng + Montserrat đậm,
+//           số câu bài hát in mờ cỡ lớn ở góc
+// Chọn: "design" trong program.json → cfg.design.mode → "co-dien". Ghi đè khi dựng: --design=<mode>
+const DESIGN_MODES = ["co-dien", "hien-dai", "pha-cach"];
+const argDesign = (process.argv.find((a) => String(a).startsWith("--design=")) || "").slice(9);
+const MODE = argDesign || prog.design || cfg.design?.mode || "co-dien";
+if (!DESIGN_MODES.includes(MODE)) throw new Error(`design "${MODE}" không hợp lệ — chọn: ${DESIGN_MODES.join(", ")}`);
+if (MODE === "hien-dai") F.heading = "Montserrat";
+const ACCENT_FONT = "Cormorant Garamond"; // chữ nghiêng nhấn của pha-cach
+
 // ---------- hình học ----------
 const W = 13.333, H = 7.5, MX = 0.6;
 const CW = W - 2 * MX; // bề rộng vùng nội dung
@@ -58,56 +71,144 @@ const wordW = (w, s) => (/^#\d+$/.test(w)
 const spaceW = (s) => Mz.width(" ", s.family, s.pt);
 const lineW = (words, s) => words.reduce((a, w) => a + wordW(w, s), 0) + spaceW(s) * Math.max(0, words.length - 1);
 
+// ---------- ngắt dòng ----------
+// "Cụm không tách" (glue): các từ phải nằm cùng dòng —
+//   • số câu Kinh Thánh "#11" + từ ngay sau nó (không để số câu treo cuối dòng);
+//   • chuỗi từ viết HOA liền nhau không có dấu câu xen giữa = danh xưng / tên riêng
+//     ("Đức Giê-hô-va", "Đức Chúa Trời", "Đấng Christ", "Thánh Linh", "Y-sơ-ra-ên"...).
+//     Bỏ qua khi cả câu viết HOA (tựa) — lúc đó từ nào cũng hoa.
+// Cụm rộng quá 90% dòng thì tách lại từng từ (tránh không xếp được).
+const isCap = (w) => /^[("“']?\p{Lu}/u.test(w);
+// chữ viết tắt chức danh / địa danh ("Cs.", "Ms.", "TP.") — dấu chấm KHÔNG phải hết câu, luôn dính với từ sau
+const ABBR = /^(Cs|Ms|MS|Ts|Bs|Ns|Th\.s|ThS|TS|BS|Mr|Mrs|Ô|B|TP|Tp|P|Q|St|Tr|Ps)\.$/;
+const ELL = "…"; // dấu nối khi 1 câu bị tách sang slide sau: "... cuối slide" / "… đầu slide kế"
+const endsPunct = (w) => !ABBR.test(w) && /[,;:.!?”")–-]$/.test(w);
+const low = (w) => w.toLocaleLowerCase("vi").replace(/^[("“']+|[,;:.!?”")]+$/g, "");
+// Từ ghép 2 âm tiết hay gặp trong thánh ca / Kinh Thánh / thông báo — không bao giờ tách đôi giữa 2 dòng.
+// Gặp từ ghép bị tách trong slide → thêm vào đây.
+const COMPOUNDS = new Set(`công tác|công việc|bênh vực|tay hữu|phước lành|ơn lành|thập tự|thánh khiết|nhân từ|nhân ái|cứu rỗi|cứu chuộc|
+đời đời|bình an|giúp đỡ|ngợi khen|tôn vinh|thờ phượng|cầu nguyện|cầu khẩn|cầu thay|cảm tạ|tạ ơn|kính sợ|nương náu|tin cậy|công bình|
+sự sống|sự chết|tội lỗi|ân điển|vinh hiển|vinh quang|quyền năng|phép lạ|nơi thánh|đất nước|thế gian|loài người|dân sự|hội thánh|
+kinh thánh|thánh ca|thánh danh|ca ngợi|ca tụng|tán mỹ|hoan ca|vui mừng|vui vẻ|vui thỏa|hân hoan|yêu thương|thương xót|tha thứ|
+gian nan|gian truân|khốn khó|hoạn nạn|chông gai|đắng cay|ngọt bùi|thành tín|y nguyên|đổi dời|chở che|dìu dắt|dẫn dắt|chăn dắt|
+đồng hành|trọn đời|suốt đời|mỗi ngày|hằng ngày|ngày mai|ngày nay|tháng ngày|năm tháng|giây phút|bước đường|con đường|lối đi|
+gánh nặng|mê mỏi|nhọc nhằn|cực nhọc|thảnh thơi|hồ nghi|tiêu tán|của cải|giàu sang|gia sản|kim ngôn|vô tận|đầy dư|tuôn tràn|
+ngạc nhiên|sóng gió|chung quanh|chương trình|thân hữu|tham dự|con cái|cao niên|đau bệnh|xây dựng|nhà thờ|điểm nhóm|hướng dẫn|
+chia sẻ|bồi linh|chi phái|thăm viếng|tiếp tân|quản nhiệm|chấp sự|mục sư|truyền giảng|chúa nhật|thứ hai|thứ ba|thứ tư|thứ năm|
+thứ sáu|thứ bảy|nghiêm trang|rộng rãi|lớn lao|thánh thiện|sức lực|bài ca|giơ cao|cả thể|ngọn lửa|đàn ong|tiếng vui|tiếng ca|
+hồng huyết|cây gỗ|dấu hiệu|rủa sả|đau đớn|chiến thắng|đắc thắng|âm ti|tội khiên|chết chóc|cải tử|hoàn sinh|mênh mông|yêu đương|
+phép tắc|nhưng không|ý nghĩa|bàn tay|khiêm nhu|giá trị|mỉm cười|ghi nhớ|đoạn trường|quanh co|gập ghềnh|dịu dàng|thì thầm|
+dịu ngọt|khó nguy|xá chi|vững bước|cung kính|an nghỉ|phước hạnh|chiêm ngưỡng|sướng vui|khẩn thiết|an thái|ba đào|đỡ nâng|
+tình yêu|bình tịnh|láng lai|hẹp hòi|theo kịp|tâm hồn|nặng nề|ủy lạo|hoan hân|gậy gìn|chí nhân|ngẫm nghĩ|suy gẫm|nhắc lại|việc làm|chỉ có|chúc cho`
+  .split(/\|\s*/).map((x) => x.trim()).filter(Boolean));
+function tokens(text, s) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const allCaps = text === text.toLocaleUpperCase("vi");
+  const groups = [];
+  for (let i = 0; i < words.length; i++) {
+    const prev = groups[groups.length - 1];
+    const pw = i > 0 ? words[i - 1] : null;
+    const glue = prev && (/^#\d+$/.test(pw) || ABBR.test(pw) || pw === ELL || words[i] === ELL
+      || (!endsPunct(pw) && !/^#/.test(words[i]) && (
+        (!allCaps && isCap(pw) && isCap(words[i]))            // danh xưng / tên riêng
+        || COMPOUNDS.has(`${low(pw)} ${low(words[i])}`))));    // từ ghép
+    if (glue) prev.push(words[i]); else groups.push([words[i]]);
+  }
+  const out = [];
+  for (const g of groups) {
+    if (g.length > 1 && lineW(g, s) > s.w * 0.9) g.forEach((w) => out.push([w]));
+    else out.push(g);
+  }
+  return out.map((g) => ({ words: g, w: lineW(g, s), last: g[g.length - 1], first: g[0] }));
+}
+
+// số dòng khi xếp tham lam (giống PowerPoint), tôn trọng cụm không tách
 function wrapCount(text, s) {
   let lines = 1, cur = 0;
   const sp = spaceW(s);
-  for (const w of text.split(/\s+/).filter(Boolean)) {
-    const wl = wordW(w, s);
-    if (cur === 0) cur = wl;
-    else if (cur + sp + wl <= s.w) cur += sp + wl;
-    else { lines++; cur = wl; }
-    if (wl > s.w) lines += Math.floor(wl / s.w);
+  for (const t of tokens(text, s)) {
+    if (cur === 0) cur = t.w;
+    else if (cur + sp + t.w <= s.w) cur += sp + t.w;
+    else { lines++; cur = t.w; }
+    if (t.w > s.w) lines += Math.floor(t.w / s.w);
   }
   return lines;
 }
 
-// Nếu 1 dòng sẽ bị xuống dòng, tự ngắt cân bằng (tránh chữ mồ côi), ưu tiên ngắt sau dấu câu.
-// Trả về chuỗi có "\n" ở chỗ ngắt.
+// Hư từ dẫn vào phần sau (giới từ, liên từ, từ chỉ lượng) — đứng CUỐI dòng là ngắt xấu ("của / Đức Giê-hô-va"),
+// còn ngắt NGAY TRƯỚC chúng là ngắt tự nhiên (đầu một cụm mới).
+const LEAD = new Set(["và", "của", "mà", "là", "cho", "với", "trong", "để", "những", "các", "một", "mọi", "nhưng", "vì", "thì",
+  "bởi", "nơi", "về", "như", "hỡi", "ở", "tại", "từ", "đến", "rằng", "nếu", "khi", "lúc", "hay", "hoặc", "tức", "chớ", "kẻ", "sự"]);
+// trợ từ / phó từ đứng trước động từ — cuối dòng hơi xấu
+const AUX = new Set(["sẽ", "đã", "đang", "có", "không", "chẳng", "được", "bị", "hãy", "xin", "đều", "vẫn", "luôn", "càng"]);
+
+// Ngắt dòng TỐI ƯU toàn đoạn (quy hoạch động), số dòng = ít nhất có thể. Chi phí mỗi chỗ ngắt (đơn vị: bề rộng ~1 ký tự):
+//   |độ dài dòng − trung bình|                       → các dòng đều nhau (không mồ côi)
+//   − 8  ngắt ngay sau dấu câu (ngắt theo ý)
+//   − 3  ngắt trước hư từ / trước danh xưng viết hoa (đầu cụm mới)
+//   + 12 dòng kết thúc bằng hư từ ("của", "và"...);  + 4 kết thúc bằng trợ từ ("sẽ", "đã"...)
+//   + 10 chữ "treo": dòng kết thúc bằng 1 từ đứng sau dấu câu ("lên, tay") hoặc bắt đầu bằng từ đuôi câu trước
+//   + 20 dòng mới bắt đầu bằng gạch ngang;  + 8 một dòng chỉ có 1 từ
+//   Từ ghép (COMPOUNDS) và danh xưng không bao giờ bị tách (xem tokens()).
+// Trả về chuỗi có "\n" ở chỗ ngắt; mỗi dòng ≤ bề rộng khả dụng nên PowerPoint không tự ngắt thêm.
 function balance(text, s) {
-  const n = wrapCount(text, s);
-  if (n <= 1) return text;
-  const words = text.split(/\s+/).filter(Boolean);
-  const ch = s.pt / 72 * 0.5; // ~ bề rộng 1 ký tự (inch) để quy đổi điểm thưởng/phạt
-  if (n === 2) {
-    let best = null;
-    for (let i = 1; i < words.length; i++) {
-      const a = words.slice(0, i), b = words.slice(i);
-      const wa = lineW(a, s), wb = lineW(b, s);
-      if (wa > s.w || wb > s.w) continue;
-      let score = Math.abs(wa - wb);                                        // chênh lệch độ dài
-      if (/[,;:.!?–-]$/.test(a[a.length - 1])) score -= 6 * ch;            // ngắt sau dấu câu/gạch: tốt
-      if (/^[–-]/.test(b[0])) score += 20 * ch;                             // dòng mới bắt đầu bằng gạch: xấu
-      if (!best || score < best.score) best = { score, i };
-    }
-    if (best) return words.slice(0, best.i).join(" ") + "\n" + words.slice(best.i).join(" ");
-    return text;
-  }
-  // ≥3 dòng: tìm bề rộng dòng nhỏ nhất vẫn xếp được trong n dòng → các dòng đều nhau
-  const pack = (cap) => {
-    const lines = []; let cur = [];
-    for (const w of words) {
-      if (cur.length && lineW([...cur, w], s) > cap) { lines.push(cur); cur = []; }
-      cur.push(w);
-    }
-    lines.push(cur);
-    return lines;
-  };
-  for (let cap = lineW(words, s) / n; cap <= s.w + 1e-6; cap += 0.05) {
-    const lines = pack(cap);
-    if (lines.length <= n) return lines.map((l) => l.join(" ")).join("\n");
+  const n0 = wrapCount(text, s);
+  if (n0 <= 1) return text;
+  const T = tokens(text, s);
+  const m = T.length, sp = spaceW(s), ch = s.pt / 72 * 0.5;
+  const width = (a, b) => T.slice(a, b).reduce((x, t) => x + t.w, 0) + sp * (b - a - 1);
+  for (let n = n0; n <= n0 + 1; n++) {
+    const mean = width(0, m) / n;
+    const lineCost = (a, b) => {
+      const w = width(a, b);
+      if (w > s.w + 1e-6) return Infinity;
+      let c = Math.abs(w - mean);
+      const allCaps = text === text.toLocaleUpperCase("vi");
+      if (b < m) {
+        const last = low(T[b - 1].last), next = T[b].first;
+        if (endsPunct(T[b - 1].last)) c -= 8 * ch;
+        else {
+          if (LEAD.has(last)) c += 12 * ch;
+          else if (AUX.has(last)) c += 4 * ch;
+          if (LEAD.has(low(next)) || (!allCaps && isCap(next))) c -= 3 * ch;
+          // chữ treo cuối dòng: "... lên, tay" / "...; sự nhân từ" — mẩu ngắn (< 40% dòng) sau dấu câu bị cắt ngang
+          for (let k = b - 2; k >= a; k--) if (endsPunct(T[k].last)) { if (width(k + 1, b) < 0.4 * s.w) c += 10 * ch; break; }
+        }
+      }
+      // chữ treo đầu dòng: "vực tôi, ..." — mẩu ngắn đầu dòng là đuôi của câu ở dòng trên
+      if (a > 0 && !endsPunct(T[a - 1].last))
+        for (let k = a; k <= b - 2; k++) if (endsPunct(T[k].last)) { if (width(a, k + 1) < 0.4 * s.w) c += 10 * ch; break; }
+      if (b - a === 1 && T[a].words.length === 1 && m > n + 1) c += 8 * ch;
+      return c;
+    };
+    // dp[k][j] = chi phí nhỏ nhất xếp j cụm đầu vào k dòng
+    const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity));
+    const from = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(-1));
+    dp[0][0] = 0;
+    for (let k = 1; k <= n; k++)
+      for (let j = k; j <= m; j++)
+        for (let i = k - 1; i < j; i++) {
+          if (dp[k - 1][i] === Infinity) continue;
+          const c = dp[k - 1][i] + lineCost(i, j);
+          if (c < dp[k][j]) { dp[k][j] = c; from[k][j] = i; }
+        }
+    if (dp[n][m] === Infinity) continue;
+    const cuts = []; let j = m;
+    for (let k = n; k > 0; k--) { cuts.unshift([from[k][j], j]); j = from[k][j]; }
+    return cuts.map(([a, b]) => T.slice(a, b).flatMap((t) => t.words).join(" ")).join("\n");
   }
   return text;
 }
+
+// Tựa có dấu gạch ("Thông báo – Cảm tạ – Cầu thay"): nếu phải xuống dòng thì ngắt ngay ở dấu gạch ĐẦU TIÊN
+// và bỏ dấu đó → "THÔNG BÁO" / "CẢM TẠ – CẦU THAY". Không có gạch → ngắt cân bằng như thường.
+function titleBreak(t, s) {
+  if (wrapCount(t, s) <= 1) return t;
+  const m = /^(.+?)\s+[–—-]\s+(.+)$/.exec(t);
+  if (m) return [m[1], m[2]].map((x) => balance(x, s)).join("\n");
+  return balance(t, s);
+}
+const titleLines = (t, s) => titleBreak(t, s).split("\n").length;
 
 // Chia các dòng thành nhóm (mỗi nhóm = 1 slide), cân bằng số dòng hiển thị, không vượt maxLines.
 function chunkLines(lines, perLine, maxLines) {
@@ -137,8 +238,17 @@ function splitProse(segments, perLine, maxLines) {
   // segments: [{n, text}] → slides: [[{n?, text}]]
   const clauses = [];
   for (const s of segments) {
-    const parts = s.text.match(/[^,;:.!?]+[,;:.!?]*\s*/g) || [s.text];
-    parts.forEach((t, i) => clauses.push({ n: i === 0 ? s.n : undefined, text: t.trim() }));
+    // che dấu chấm của chữ viết tắt ("Cs.") để không tách mệnh đề ở đó, rồi trả lại
+    const ABBR_G = new RegExp("(^|\\s)(" + ABBR.source.slice(2, -4) + ")\\.(?=\\s)", "g");
+    const masked = s.text.replace(ABBR_G, "$1$2\u2024");
+    const parts = (masked.match(/[^,;:.!?]+[,;:.!?)]*\s*/g) || [masked]).map((t) => t.trim().replace(/\u2024/g, ".")).filter(Boolean);
+    // "(Sê-la)", mảnh 1 từ → dính vào mệnh đề trước, không đứng riêng (tránh slide chỉ có 1 chữ)
+    const merged = [];
+    for (const p of parts) {
+      if (merged.length && (/^\(/.test(p) || p.split(/\s+/).length === 1)) merged[merged.length - 1] += " " + p;
+      else merged.push(p);
+    }
+    merged.forEach((t, i) => clauses.push({ n: i === 0 ? s.n : undefined, text: t }));
   }
   const fits = (arr) => wrapCount(arr.map((c) => (c.n ? `${c.n} ` : "") + c.text).join(" "), perLine) <= maxLines;
   const slides = []; let cur = [];
@@ -160,10 +270,39 @@ function splitProse(segments, perLine, maxLines) {
   return slides;
 }
 
+// quy cách dòng hẹp hơn một chút để còn chỗ thêm "… " ở đầu và " …" ở cuối mảnh bị tách
+const reserveEll = (s) => ({ ...s, w: s.w - 2 * (Mz.width(ELL, s.family, s.pt, { bold: s.bold }) + spaceW(s)) });
+// Cỡ chữ LỚN NHẤT trong [maxPt → minPt] để cả nhóm đoạn văn (items) nằm trọn trong vùng cao areaH (inch).
+// gapIn = khoảng cách giữa 2 đoạn, extraH = phần chiếm thêm (vd dòng tham chiếu). Ưu tiên giãn dòng 1.0 rồi 0.92.
+// Trả về {pt, ls} hoặc null nếu cả ở minPt vẫn không vừa.
+function fitBlock(items, widthIn, kind, maxPt, minPt, areaH, gapIn = 0, extraH = 0) {
+  for (let pt = maxPt; pt >= minPt; pt--) {
+    const n = items.reduce((a, t) => a + wrapCount(t, cpl(widthIn, pt, kind)), 0);
+    for (const ls of [1.0, 0.92])
+      if (n * Mz.lineHeight(F.body, pt, ls) + gapIn * (items.length - 1) + extraH <= areaH) return { pt, ls };
+  }
+  return null;
+}
+// Đoạn quá dài cho 1 slide ở minPt → tách ở dấu câu (đo ở minPt, chừa chỗ cho "…"), nối bằng "…"
+function splitLong(textIn, widthIn, kind, minPt, areaH) {
+  const per = reserveEll(cpl(widthIn, minPt, kind));
+  const maxL = Math.max(1, Math.floor(areaH / Mz.lineHeight(F.body, minPt, 0.92)));
+  return ellipsize(splitProse([{ text: textIn }], per, maxL).map((sl) => sl.map((c) => c.text).join(" ")));
+}
+
+// gắn dấu nối "…" giữa các mảnh của CÙNG một câu bị tách sang nhiều slide
+function ellipsize(texts) {
+  return texts.map((t, i) => (i > 0 ? ELL + " " : "") + t + (i < texts.length - 1 ? " " + ELL : ""));
+}
+
 // ---------- tiện ích vẽ ----------
 const shadow = () => ({ type: "outer", angle: 90, blur: 8, offset: 2, color: "000000", opacity: 0.6 });
 
 function ornament(pres, slide, cx, y, half, color) {
+  if (MODE === "hien-dai") { // thanh ngắn thay cho thập tự
+    slide.addShape(pres.shapes.RECTANGLE, { x: cx - 0.6, y: y - 0.03, w: 1.2, h: 0.06, fill: { color }, line: { type: "none" } });
+    return;
+  }
   const gap = 0.3;
   slide.addShape(pres.shapes.LINE, { x: cx - half, y, w: half - gap, h: 0, line: { color, width: 0.75 } });
   slide.addShape(pres.shapes.LINE, { x: cx + gap, y, w: half - gap, h: 0, line: { color, width: 0.75 } });
@@ -175,11 +314,35 @@ function text(slide, t, opts) {
   slide.addText(t, { isTextBox: true, margin: 0.1, fontFace: F.body, color: P.text, ...opts });
 }
 
+// Dòng nhãn nhỏ ở đầu slide nội dung (tên bài hát, tên bài đọc...) — theo phong cách
+function header(pres, s, label, { color, bold, x = MX, w = CW } = {}) {
+  if (MODE === "hien-dai") {
+    s.addShape(pres.shapes.RECTANGLE, { x, y: 0.36, w: 0.06, h: 0.3, fill: { color: P.accent }, line: { type: "none" } });
+    text(s, UP(label), { x: x + 0.15, y: 0.3, w: w - 0.15, h: 0.42, fontFace: "Montserrat", fontSize: 14, bold: true, color: color || P.muted, charSpacing: 3 });
+  } else if (MODE === "pha-cach") {
+    text(s, label, { x, y: 0.22, w, h: 0.5, fontFace: ACCENT_FONT, fontSize: 22, italic: true, color: color || P.accent });
+    s.addShape(pres.shapes.LINE, { x: x + 0.1, y: 0.74, w: 1.4, h: 0, line: { color: P.accent, width: 0.75 } });
+  } else {
+    text(s, label, { x, y: 0.3, w, h: 0.42, fontSize: 16, color: color || P.muted, bold, align: "center" });
+  }
+}
+
 // Thu nhỏ cỡ chữ tiêu đề cho đến khi vừa số dòng cho phép
 function fitSize(t, widthIn, startPt, maxLines, kind, minPt, family) {
   let pt = startPt;
-  while (pt > minPt && wrapCount(t, cpl(widthIn, pt, kind, family)) > maxLines) pt -= 2;
+  while (pt > minPt && titleLines(t, cpl(widthIn, pt, kind, family)) > maxLines) pt -= 2;
   return pt;
+}
+
+// Cỡ chữ tựa ưu tiên ÍT DÒNG: thử 1 dòng (cho thu nhỏ tới 80% cỡ gốc), rồi 2 dòng (tới 72%),
+// ... chỉ khi không được mới xuống thêm dòng. Tránh tựa vụn kiểu "QUANH / ĐÊM LUÔN / NGÀY".
+function fitTitle(t, widthIn, startPt, maxLines, kind, minPt, family) {
+  for (let L = 1; L <= maxLines; L++) {
+    const floor = L === maxLines ? minPt : Math.max(minPt, Math.round(startPt * (L === 1 ? 0.8 : 0.72)));
+    for (let pt = startPt; pt >= floor; pt -= 2)
+      if (titleLines(t, cpl(widthIn, pt, kind, family)) <= L) return pt;
+  }
+  return minPt;
 }
 
 function readLibrary(name) {
@@ -286,7 +449,6 @@ async function main() {
   pres.defineSlideMaster({ title: "OPENING", background: { path: bg.opening } });
   pres.defineSlideMaster({ title: "TITLE", background: { path: bg.title } });
   pres.defineSlideMaster({ title: "CONTENT", background: { path: bg.content } });
-  pres.defineSlideMaster({ title: "QUIET", background: { path: bg.quiet } });
   bgs.forEach((b, k) => b.crops.forEach((c, i) => {
     pres.defineSlideMaster({ title: `SONGTITLE_${k}_${i}`, background: { path: c.songTitle } });
     pres.defineSlideMaster({ title: `TITLE_${k}_${i}`, background: { path: c.title } });
@@ -311,6 +473,8 @@ async function main() {
   pres.addSection({ title: "Mở đầu" });
   {
     const s = pres.addSlide({ masterName: "OPENING", sectionTitle: "Mở đầu" });
+    if (MODE !== "co-dien") openingLeft(pres, s, logo);
+    else {
     const bx = 0.55, bw = W * 0.55 - 0.75, cx = bx + bw / 2;
     const O = S.opening;
     if (fs.existsSync(logo)) s.addImage({ path: logo, x: cx - 0.38, y: 0.32, w: 0.76, h: 0.76, altText: "Logo Hội Thánh" });
@@ -319,9 +483,9 @@ async function main() {
     ornament(pres, s, cx, 2.08, 2.1, P.accent);
     const title = prog.title || cfg.defaultTitles[type];
     const tSize = fitSize(title, bw, O.title, 2, "headingCaps", 18);
-    text(s, balance(title, cpl(bw, tSize, "headingCaps")), { x: bx, y: 2.38, w: bw, h: 0.95, fontFace: F.heading, fontSize: tSize, color: P.ivory, bold: true, align: "center", valign: "middle", shadow: shadow() });
+    text(s, titleBreak(title, cpl(bw, tSize, "headingCaps")), { x: bx, y: 2.38, w: bw, h: 0.95, fontFace: F.heading, fontSize: tSize, color: P.ivory, bold: true, align: "center", valign: "middle", shadow: shadow() });
     const theme0 = (prog.theme || "").toUpperCase();
-    const thSize = fitSize(theme0, bw, O.theme, 2, "headingCaps", 36);
+    const thSize = fitTitle(theme0, bw, O.theme, 2, "headingCaps", 36);
     const theme = balance(theme0, cpl(bw, thSize, "headingCaps"));
     text(s, theme, { x: bx, y: 3.45, w: bw, h: 1.95, fontFace: F.heading, fontSize: thSize, color: P.accent, bold: true, align: "center", valign: "middle", lineSpacingMultiple: 0.95, glow: { size: 12, opacity: 0.35, color: P.accent }, shadow: shadow() });
     if (prog.keyVerseRef) text(s, prog.keyVerseRef, { x: bx, y: 5.55, w: bw, h: 0.45, fontFace: F.heading, fontSize: O.keyVerse, color: P.ivory, italic: true, align: "center" });
@@ -329,6 +493,7 @@ async function main() {
     if (prog.speaker) people.push({ text: `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`, options: { breakLine: true } });
     if (prog.host) people.push({ text: `Hướng dẫn: ${prog.host}` });
     if (people.length) text(s, people, { x: bx, y: 6.15, w: bw, h: 0.95, fontSize: O.people, color: P.text, align: "center", valign: "top", paraSpaceAfter: 4 });
+    }
     s.addNotes(`SLIDE MỞ ĐẦU (chiếu trong lúc chờ)\nTIẾP THEO: ${items[0] ? label(items[0]) : ""}`);
   }
 
@@ -348,8 +513,6 @@ async function main() {
       case "closing": await closingSlide(pres, add, it, idx, notesFor, logo); break;
       default:
         await titleSlide(pres, add, it, idx, notesFor);
-        // giờ cầu nguyện: thêm slide tĩnh ngay sau slide tựa (tắt bằng "quiet": false)
-        if (it.quiet !== false && (it.quiet || bgCategory(it) === "cau-nguyen" || /^cầu nguyện/i.test(it.title))) quietSlide(add("QUIET"), it, idx, notesFor, logo);
     }
   }
 
@@ -366,32 +529,141 @@ async function main() {
   console.log("CÒN THIẾU:\n" + report);
 }
 
+// Slide mở đầu căn trái (hien-dai / pha-cach) — khối chữ ở 55% bên trái, nơi ảnh mở đầu đã được làm tối
+function openingLeft(pres, s, logo) {
+  const O = S.opening, bx = 0.85, bw = W * 0.55 - 1.0;
+  const bold = MODE === "pha-cach";
+  if (fs.existsSync(logo)) s.addImage({ path: logo, x: bx, y: 0.55, w: 0.7, h: 0.7, altText: "Logo Hội Thánh" });
+  text(s, cfg.church.denomination, { x: bx - 0.1, y: 1.42, w: bw, h: 0.34, fontFace: "Montserrat", fontSize: 14, bold: true, color: P.accent, charSpacing: 4 });
+  text(s, cfg.church.branch, bold
+    ? { x: bx - 0.1, y: 1.74, w: bw, h: 0.45, fontFace: ACCENT_FONT, fontSize: 24, italic: true, color: P.ivory }
+    : { x: bx - 0.1, y: 1.76, w: bw, h: 0.4, fontFace: "Montserrat", fontSize: 16, color: P.ivory, charSpacing: 2 });
+  s.addShape(pres.shapes.RECTANGLE, { x: bx, y: 2.38, w: bold ? 0.7 : 1.3, h: bold ? 0.03 : 0.07, fill: { color: P.accent }, line: { type: "none" } });
+  const title = UP(prog.title || cfg.defaultTitles[prog.type]);
+  const tf = "Montserrat";
+  const tSize = fitTitle(title, bw, O.title, 2, "headingCaps", 16, tf);
+  const tPer = cpl(bw, tSize, "headingCaps", tf);
+  let y = 2.55;
+  const tH = titleLines(title, tPer) * Mz.lineHeight(tf, tSize, 1.0) + 0.15;
+  text(s, titleBreak(title, tPer), { x: bx - 0.1, y, w: bw, h: tH, fontFace: tf, fontSize: tSize, bold: true, color: P.ivory, valign: "top", charSpacing: 1 });
+  y += tH + 0.2;
+  const theme0 = (prog.theme || "").toLocaleUpperCase("vi");
+  const thf = bold ? "Playfair Display" : "Montserrat";
+  // phần dưới chủ đề: câu gốc + khối tên — chủ đề tự thu nhỏ để cả khối vừa khung, không đè nhau
+  const nPeople = (prog.speaker ? 1 : 0) + (prog.host ? 1 : 0);
+  const below = 0.15 + (prog.keyVerseRef ? (bold ? 0.5 : 0.45) + 0.05 : 0) + (nPeople ? nPeople * 0.42 + 0.05 : 0);
+  let thSize = fitTitle(theme0, bw, bold ? 80 : 72, 2, "headingCaps", 40, thf), thPer, thH;
+  for (;;) {
+    thPer = cpl(bw, thSize, "headingCaps", thf);
+    thH = titleLines(theme0, thPer) * Mz.lineHeight(thf, thSize, 0.92) + 0.15;
+    if (y + thH + below <= H - 0.3 || thSize <= 40) break;
+    thSize -= 2;
+  }
+  text(s, titleBreak(theme0, thPer), { x: bx - 0.1, y, w: bw, h: thH, fontFace: thf, fontSize: thSize, bold: true, italic: bold, color: P.accent, valign: "top", lineSpacingMultiple: 0.92, shadow: shadow() });
+  y += thH + 0.15;
+  if (prog.keyVerseRef) {
+    const vh = bold ? 0.5 : 0.45;
+    text(s, prog.keyVerseRef, bold
+      ? { x: bx - 0.1, y, w: bw, h: vh, fontFace: ACCENT_FONT, fontSize: 28, italic: true, color: P.ivory }
+      : { x: bx - 0.1, y, w: bw, h: vh, fontFace: "Montserrat", fontSize: 20, color: P.ivory, charSpacing: 2 });
+    y += vh + 0.05;
+  }
+  const people = [];
+  if (prog.speaker) people.push({ text: `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`, options: { breakLine: true } });
+  if (prog.host) people.push({ text: `Hướng dẫn: ${prog.host}` });
+  // khối tên chạy nối tiếp (không đè lên câu gốc khi chủ đề 2 dòng cỡ lớn), nhưng không thấp hơn 6.2in
+  if (people.length) text(s, people, { x: bx - 0.1, y: Math.max(6.2, y), w: bw, h: 0.9, fontSize: O.people, color: P.text, valign: "top", paraSpaceAfter: 4 });
+}
+
 // Khối tựa dùng chung: [thập tự] · TỰA NHỎ · TỰA LỚN · dòng phụ — căn giữa theo chiều dọc,
 // đặt ở vùng trống của ảnh (side: left | right | center). st = phong cách riêng của ảnh nền (màu, font).
-function sideTitle(pres, s, { kicker, title, sub }, side = "center", st = {}) {
+// hien-dai / pha-cach có bố cục riêng (titleModern / titleBold).
+function sideTitle(pres, s, opts, side = "center", st = {}) {
+  if (MODE === "hien-dai") return titleModern(pres, s, opts, side, st);
+  if (MODE === "pha-cach") return titleBold(pres, s, opts, side, st);
+  const { kicker, title, sub } = opts;
   const p = { ...P, ...Object.fromEntries(Object.entries(st).filter(([, v]) => v)) };
   const hf = st.headingFont || F.heading;
   const bw = side === "center" ? CW - 0.6 : W * 0.52 - 0.8;
   const bx = side === "left" ? 0.6 : side === "right" ? W - 0.6 - bw : MX + 0.3;
   const cx = bx + bw / 2;
   const t = UP(title), kind = cfg.uppercaseTitles ? "headingCaps" : "heading";
-  const size = fitSize(t, bw, side === "center" ? S.itemTitle : 60, side === "center" ? 2 : 3, kind, 36, hf);
+  const size = fitTitle(t, bw, side === "center" ? S.itemTitle : 60, side === "center" ? 2 : 3, kind, 36, hf);
   const per = cpl(bw, size, kind, hf);
-  const th = wrapCount(t, per) * Mz.lineHeight(hf, size, 1.0) + 0.1;   // chiều cao thật của tựa (theo metrics font)
+  const th = titleLines(t, per) * Mz.lineHeight(hf, size, 1.0) + 0.1;   // chiều cao thật của tựa (theo metrics font)
   const kh = kicker ? 0.6 : 0, sh = sub ? 0.7 : 0;
   let y = Math.max(0.5, (H - (0.45 + kh + th + sh)) / 2);           // cả khối nằm giữa theo chiều dọc
   ornament(pres, s, cx, y + 0.17, side === "center" ? 1.6 : 1.5, p.accent); y += 0.45;
   if (kicker) { text(s, UP(kicker), { x: bx, y, w: bw, h: 0.5, fontFace: hf, fontSize: 24, color: p.accent, bold: true, align: "center", charSpacing: 4, shadow: shadow() }); y += kh; }
-  text(s, balance(t, per), { x: bx, y, w: bw, h: th, fontFace: hf, fontSize: size, color: p.ivory, bold: true, align: "center", valign: "top", lineSpacingMultiple: 1.0, shadow: shadow() });
+  text(s, titleBreak(t, per), { x: bx, y, w: bw, h: th, fontFace: hf, fontSize: size, color: p.ivory, bold: true, align: "center", valign: "top", lineSpacingMultiple: 1.0, shadow: shadow() });
   y += th;
   if (sub) text(s, sub, { x: bx, y: y + 0.1, w: bw, h: 0.6, fontSize: 28, color: p.accent, align: "center", italic: true, shadow: shadow() });
 }
 
-// Slide tĩnh (giờ cầu nguyện): nền chủ đề rất tối, logo nhỏ mờ + tên mục chữ nhỏ màu dịu — không làm phân tâm
-function quietSlide(s, it, idx, notesFor, logo) {
-  if (fs.existsSync(logo)) s.addImage({ path: logo, x: W / 2 - 0.45, y: H / 2 - 0.85, w: 0.9, h: 0.9, transparency: 55, altText: "Logo Hội Thánh" });
-  text(s, UP(it.title), { x: MX, y: H / 2 + 0.2, w: CW, h: 0.5, fontFace: F.heading, fontSize: 20, color: P.muted, align: "center", charSpacing: 4, transparency: 30 });
-  s.addNotes(`SLIDE TĨNH — chuyển sang khi bắt đầu cầu nguyện.\n` + notesFor(idx));
+// vùng đặt khối tựa theo phía trống của ảnh
+function titleBox(side, centerW) {
+  const bw = side === "center" ? centerW : W * 0.5 - 0.7;
+  const bx = side === "right" ? W - 0.7 - bw : side === "left" ? 0.8 : (W - bw) / 2;
+  return { bx, bw };
+}
+
+// hien-dai: căn trái, thanh màu nhấn dọc bên trái khối chữ, Montserrat
+function titleModern(pres, s, { kicker, title, sub }, side, st) {
+  const p = { ...P, ...Object.fromEntries(Object.entries(st).filter(([, v]) => v)) };
+  const hf = st.headingFont || "Montserrat";
+  const { bx, bw } = titleBox(side, W * 0.68);
+  const tx = bx + 0.4, tw = bw - 0.4;
+  const t = UP(title);
+  const size = fitTitle(t, tw, side === "center" ? 72 : 60, 3, "headingCaps", 36, hf);
+  const per = cpl(tw, size, "headingCaps", hf);
+  const th = titleLines(t, per) * Mz.lineHeight(hf, size, 0.95) + 0.1;
+  const kh = kicker ? 0.55 : 0, sh = sub ? 0.65 : 0;
+  let y = Math.max(0.5, (H - (kh + th + sh)) / 2);
+  s.addShape(pres.shapes.RECTANGLE, { x: bx, y: y + 0.08, w: 0.1, h: kh + th + sh - 0.16, fill: { color: p.accent }, line: { type: "none" } });
+  if (kicker) { text(s, UP(kicker), { x: tx, y, w: tw, h: 0.5, fontFace: "Montserrat", fontSize: 20, bold: true, color: p.accent, charSpacing: 6, shadow: shadow() }); y += kh; }
+  text(s, titleBreak(t, per), { x: tx, y, w: tw, h: th, fontFace: hf, fontSize: size, bold: true, color: p.ivory, valign: "top", lineSpacingMultiple: 0.95, shadow: shadow() });
+  y += th;
+  if (sub) text(s, sub, { x: tx, y: y + 0.05, w: tw, h: 0.55, fontFace: "Montserrat", fontSize: 24, color: p.ivory, shadow: shadow() });
+}
+
+// pha-cach: 3 bố cục luân phiên giữa các slide tựa (KHÔNG in số mục mờ khổng lồ — người dùng đã bỏ)
+//   0 "trái giữa" — khối căn trái, giữa theo chiều dọc, đường kẻ mảnh phía trên
+//   1 "neo đáy"   — cả khối dồn xuống góc dưới, đường kẻ mảnh phía trên
+//   2 "khung"   — khung viền mảnh quanh slide, tựa căn giữa, giãn chữ rộng
+let boldNo = 0;
+function titleBold(pres, s, { kicker, title, sub, num }, side, st) {
+  const p = { ...P, ...Object.fromEntries(Object.entries(st).filter(([, v]) => v)) };
+  const hf = st.headingFont || "Montserrat";
+  const v = boldNo++ % 3;
+  const t = UP(title);
+  const kick = kicker ? kicker.charAt(0).toLocaleUpperCase("vi") + kicker.slice(1) : null; // giữ hoa/thường gốc ("Đọc Kinh Thánh")
+  const kickOpt = { fontFace: ACCENT_FONT, fontSize: 36, italic: true, color: p.accent, shadow: shadow() };
+  if (v === 2) {
+    s.addShape(pres.shapes.RECTANGLE, { x: 0.35, y: 0.35, w: W - 0.7, h: H - 0.7, fill: { type: "none" }, line: { color: p.accent, width: 1, transparency: 30 } });
+    const { bx, bw } = titleBox(side, W - 2.4);
+    const size = fitTitle(t, bw / 1.08, side === "center" ? 66 : 56, 3, "headingCaps", 36, hf); // chừa chỗ cho giãn chữ
+    const per = cpl(bw / 1.08, size, "headingCaps", hf); // chừa chỗ cho giãn chữ
+    const th = titleLines(t, per) * Mz.lineHeight(hf, size, 1.0) + 0.1;
+    const kh = kick ? 0.75 : 0, sh = sub ? 0.65 : 0;
+    let y = Math.max(0.6, (H - (kh + th + sh)) / 2);
+    if (kick) { text(s, kick, { x: bx, y, w: bw, h: 0.7, align: "center", ...kickOpt }); y += kh; }
+    text(s, titleBreak(t, per), { x: bx, y, w: bw, h: th, fontFace: hf, fontSize: size, bold: true, color: p.ivory, align: "center", valign: "top", charSpacing: 3, shadow: shadow() });
+    y += th;
+    if (sub) text(s, sub, { x: bx, y: y + 0.05, w: bw, h: 0.55, fontFace: "Montserrat", fontSize: 22, color: p.ivory, align: "center", charSpacing: 2, shadow: shadow() });
+    return;
+  }
+  const { bx, bw } = titleBox(side, W * 0.66);
+  const size = fitTitle(t, bw, side === "center" ? 70 : 58, 3, "headingCaps", 36, hf);
+  const per = cpl(bw, size, "headingCaps", hf);
+  const th = titleLines(t, per) * Mz.lineHeight(hf, size, 0.95) + 0.1;
+  const kh = kick ? 0.75 : 0, sh = sub ? 0.65 : 0;
+  const total = kh + th + sh;
+  let y = v === 0 ? Math.max(0.8, (H - total) / 2) : Math.max(0.6, H - 0.85 - total);
+  s.addShape(pres.shapes.LINE, { x: bx + 0.1, y: y - 0.2, w: Math.min(bw, 3.2), h: 0, line: { color: p.accent, width: 1.25 } });
+  if (kick) { text(s, kick, { x: bx, y, w: bw, h: 0.7, ...kickOpt }); y += kh; }
+  text(s, titleBreak(t, per), { x: bx, y, w: bw, h: th, fontFace: hf, fontSize: size, bold: true, color: p.ivory, valign: "top", lineSpacingMultiple: 0.95, shadow: shadow() });
+  y += th;
+  if (sub) text(s, sub, { x: bx, y: y + 0.05, w: bw, h: 0.55, fontFace: "Montserrat", fontSize: 22, color: p.ivory, charSpacing: 2, shadow: shadow() });
 }
 
 // Slide tựa (mục thông thường) — dùng ảnh nền đặc trưng nếu có (assets/backgrounds), không thì nền chủ đề
@@ -401,7 +673,7 @@ async function titleSlide(pres, add, it, idx, notesFor, kicker) {
   const showPerson = it.showPerson ?? false;
   const who = it.performer ? `${it.performerRole ? it.performerRole + ": " : ""}${it.performer}` : it.person;
   const sub = showPerson && who && who.toLowerCase() !== (kicker || "").toLowerCase() ? who : null;
-  sideTitle(pres, s, { kicker, title: it.title, sub }, sp ? sp.side : "center", sp ? sp.st : {});
+  sideTitle(pres, s, { kicker, title: it.title, sub, num: it.n }, sp ? sp.side : "center", sp ? sp.st : {});
   s.addNotes(notesFor(idx));
 }
 
@@ -435,8 +707,9 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
   const M = (base) => (crop === null || crop === undefined ? base : `${base}_${crop}`);
   // slide tựa bài hát: chia đôi (chữ trái, ảnh rõ phải) khi có khung riêng; không thì căn giữa
   const s = add(crop === null || crop === undefined ? "TITLE" : M("SONGTITLE"));
-  sideTitle(pres, s, { kicker: songKicker(it), title: it.title, sub: songSub(it) }, crop === null || crop === undefined ? "center" : "left");
-  s.addNotes(notesFor(idx));
+  sideTitle(pres, s, { kicker: songKicker(it), title: it.title, sub: songSub(it), num: it.n }, crop === null || crop === undefined ? "center" : "left");
+  s.addNotes(notesFor(idx, it.titleOnly ? "chỉ slide tựa — Hội Thánh hát theo sách" : ""));
+  if (it.titleOnly) return; // bài hát thuộc lòng / hát theo sách: chỉ 1 slide tựa, không chiếu lời
 
   const per = cpl(CW, S.lyrics, "body");
   let groups = []; // [{lines, chorus}]
@@ -483,7 +756,7 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
   }
   groups.forEach((g, i) => {
     const s = add(M("CONTENT"));
-    text(s, label2(it), { x: MX, y: 0.3, w: CW, h: 0.42, fontSize: 16, color: P.muted, align: "center" });
+    header(pres, s, label2(it));
     const runs = [];
     g.lines.forEach((l, j) => {
       const bal = balance(l, per);
@@ -501,7 +774,9 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
 const label2 = (it) => (it.kind === "song" ? songKicker(it) + " · " : it.label ? it.label + " · " : "") + it.title;
 
 async function scriptureSlides(pres, add, it, idx, notesFor) {
-  const head = `${it.ref}${it.version ? "  (" + it.version + ")" : ""}`;
+  // tên bản dịch KHÔNG hiện trên slide (chỉ ghi trong speaker notes); bật lại bằng scripture.showVersion: true
+  const head = `${it.ref}${it.version && cfg.scripture?.showVersion ? "  (" + it.version + ")" : ""}`;
+  const verNote = it.version ? ` — ${it.version}` : "";
   // slide tham chiếu
   await titleSlide(pres, add, { ...it, title: it.ref, showPerson: false }, idx, notesFor, it.title || "Đọc Kinh Thánh");
 
@@ -514,25 +789,37 @@ async function scriptureSlides(pres, add, it, idx, notesFor) {
   } else {
     const verses = it.verses.map((v) => ({ ...v, text: names(v.text, `${it.ref} c.${v.n}`) }));
     // Kinh Thánh: lề hẹp hơn để mỗi dòng chứa nhiều chữ hơn
-    const SX = 0.35, SW = W - 2 * SX;
-    // Đoạn ngắn (vd 1 câu): thử giữ trọn trong 1 slide, cho phép giảm cỡ chữ tới sizes.scriptureMin, tối đa 5 dòng
-    const flatAll = verses.map((v) => `#${v.n} ${v.text}`).join(" ");
-    // Chiều cao dòng lấy từ metrics font (Be Vietnam Pro ≈ 1,53 em — chừa chỗ cho dấu tiếng Việt) × giãn dòng.
-    let pt = S.scripture, slides = null, ls = 1.05;
-    fit: for (let p = S.scripture; p >= (S.scriptureMin || S.scripture); p--) {
-      const n = wrapCount(flatAll, cpl(SW, p, "body"));
-      for (const l of [1.05, 0.9]) {
-        if (n <= 5 && n * Mz.lineHeight(F.body, p, l) <= 6.5) { pt = p; ls = l; slides = [verses.map((v) => ({ n: v.n, text: v.text }))]; break fit; }
+    const SX = 0.35, SW = W - 2 * SX, AREA_H = 6.5;
+    const SMAX = S.scriptureMax || 75, SMIN = S.scriptureMin || 65;
+    // cỡ chữ LỚN NHẤT (SMAX → SMIN) mà đoạn chữ vẫn nằm trọn trong vùng hiển thị; ưu tiên giãn dòng 1.0 rồi mới 0.92
+    const fitPt = (flat) => {
+      for (let p = SMAX; p >= SMIN; p--) {
+        const n = wrapCount(flat, cpl(SW, p, "body"));
+        for (const l of [1.0, 0.92]) if (n * Mz.lineHeight(F.body, p, l) <= AREA_H) return { pt: p, ls: l };
       }
+      return null;
+    };
+    // MỖI CÂU 1 SLIDE. Câu vừa 1 slide (ở cỡ nào đó trong SMAX…SMIN) → giữ trọn, chữ to nhất có thể.
+    // Không vừa cả ở SMIN → tách ở dấu câu (đo ở SMIN, chừa chỗ cho "…"), mỗi mảnh lại phóng to tối đa,
+    // các mảnh nối bằng "…" ở cuối slide trước / đầu slide sau.
+    const slides = [];
+    for (const v of verses) {
+      const full = `#${v.n} ${v.text}`;
+      const f = fitPt(full);
+      if (f) { slides.push({ flat: full, ...f, part: "" }); continue; }
+      const perMin = reserveEll(cpl(SW, SMIN, "body"));
+      const maxL = Math.max(1, Math.floor(AREA_H / Mz.lineHeight(F.body, SMIN, 0.92)));
+      const pieces = splitProse([{ n: v.n, text: v.text }], perMin, maxL).map((pc) => pc.map((c) => (c.n ? `#${c.n} ` : "") + c.text).join(" "));
+      ellipsize(pieces).forEach((flat, i) =>
+        slides.push({ flat, ...(fitPt(flat) || { pt: SMIN, ls: 0.92 }), part: ` (phần ${i + 1}/${pieces.length})` }));
     }
-    if (!slides) slides = splitProse(verses, cpl(SW, pt, "body"), cfg.maxLines.scripture);
-    const per = cpl(SW, pt, "body");
     slides.forEach((sl, i) => {
       const s = add("CONTENT");
-      text(s, head, { x: SX, y: 0.2, w: SW, h: 0.4, fontSize: 18, color: P.accent, align: "center", bold: true });
-      // ghép cả slide thành 1 chuỗi (số câu = token "#n"), ngắt dòng cân bằng, rồi tách lại thành runs
-      const flat = sl.map((c) => (c.n ? `#${c.n} ` : "") + c.text).join(" ");
-      const lines = balance(flat, per).split("\n");
+      if (MODE === "co-dien") text(s, head, { x: SX, y: 0.2, w: SW, h: 0.4, fontSize: 18, color: P.accent, align: "center", bold: true });
+      else header(pres, s, head, { color: P.accent, x: SX, w: SW });
+      // chuỗi của slide (số câu = token "#n"), ngắt dòng cân bằng ở đúng cỡ chữ của slide, rồi tách lại thành runs
+      const { flat, pt, ls } = sl;
+      const lines = balance(flat, cpl(SW, pt, "body")).split("\n");
       const runs = [];
       lines.forEach((line, li) => {
         const words = line.split(" ");
@@ -547,7 +834,7 @@ async function scriptureSlides(pres, add, it, idx, notesFor) {
         if (li < lines.length - 1 && runs.length) runs[runs.length - 1].options.breakLine = true;
       });
       text(s, runs, { x: SX, y: 0.7, w: SW, h: 6.6, fontSize: pt, align: "center", valign: "middle", lineSpacingMultiple: ls, shadow: shadow() });
-      s.addNotes(notesFor(idx, `câu ${i + 1}/${slides.length}`));
+      s.addNotes(notesFor(idx, `slide ${i + 1}/${slides.length}${sl.part}${verNote}`));
     });
   }
 
@@ -576,6 +863,7 @@ async function readingSlides(pres, add, it, idx, notesFor) {
   // có phụ đề (vd "An Tâm Do Xác Tín") → tựa nhỏ là tên mục, tựa lớn là phụ đề
   if (it.subtitle) await titleSlide(pres, add, { ...it, title: it.subtitle, showPerson: false }, idx, notesFor, it.title);
   else await titleSlide(pres, add, { ...it, showPerson: false }, idx, notesFor);
+  if (it.titleOnly) return; // Hội Thánh đọc thuộc lòng (vd Tín điều): chỉ 1 slide tựa
   let lines = it.lines;
   if (!lines && it.content) {
     const lib = readLibrary(it.content);
@@ -593,27 +881,46 @@ async function readingSlides(pres, add, it, idx, notesFor) {
   for (const raw of lines) {
     if (!raw.trim()) { if (block.length) parsed.push(block); block = []; continue; }
     const m = /^(HD|HT):\s*(.*)$/.exec(raw.trim());
-    block.push(m ? { role: m[1], text: names(m[2], it.title) } : { role: "", text: names(raw.trim(), it.title) });
+    // dòng tham chiếu "— Thi-thiên 118:1-21": không đọc, đi kèm slide cuối của đoạn (chữ nhỏ màu nhấn)
+    if (!m && /^[—–-]\s/.test(raw.trim())) block.push({ role: "REF", text: raw.trim() });
+    else block.push(m ? { role: m[1], text: names(m[2], it.title) } : { role: "", text: names(raw.trim(), it.title) });
   }
   if (block.length) parsed.push(block);
-  const per = cpl(CW, S.reading, "bodyBold");
-  const hasRoles = parsed.flat().some((l) => l.role);
+  // Phần Hội Thánh đọc = màu vàng + đậm (không có dòng chú thích "Hướng dẫn · Hội Thánh"). Lề hẹp như Kinh Thánh.
+  // Nguyên tắc giống Kinh Thánh — ưu tiên hiện TRỌN nội dung, không sang trang:
+  //   1) cả đoạn (cặp HD/HT giữa 2 dòng trống) vừa 1 slide ở cỡ chữ lớn nhất trong readingMax → readingMin
+  //   2) không vừa → mỗi câu đọc 1 slide, cỡ lớn nhất vừa trọn câu
+  //   3) câu vẫn không vừa ở readingMin → tách ở dấu câu, nối "…" cuối slide trước / đầu slide sau
+  // AREA_H chừa lề trong của khung chữ + khoảng 8pt sau đoạn cuối (khung cao 6.6in) — đo thực tế trên Keynote
+  const RX = 0.35, RW = W - 2 * RX, AREA_H = 6.15, GAP = 8 / 72, REF_H = 0.7;
+  const RMAX = S.readingMax || 75, RMIN = S.readingMin || 65;
+  const fit = (texts, extra = 0) => fitBlock(texts, RW, "bodyBold", RMAX, RMIN, AREA_H, GAP, extra);
   const slides = [];
-  for (const b of parsed) {
-    const groups = chunkLines(b.map((l) => l.text), per, cfg.maxLines.reading);
-    let k = 0;
-    for (const g of groups) { slides.push(b.slice(k, k + g.length)); k += g.length; }
+  for (const b0 of parsed) {
+    const refs = b0.filter((l) => l.role === "REF").map((l) => l.text);
+    const b = b0.filter((l) => l.role !== "REF");
+    if (!b.length) { if (refs.length && slides.length) slides[slides.length - 1].refs = refs; continue; }
+    const extra = refs.length ? REF_H : 0;
+    const whole = fit(b.map((l) => l.text), extra);
+    if (whole) { slides.push({ lines: b, ...whole, refs }); continue; }
+    b.forEach((l, li) => {
+      const ex = li === b.length - 1 ? extra : 0;
+      const f = fit([l.text], ex);
+      if (f) { slides.push({ lines: [l], ...f }); return; }
+      const parts = splitLong(l.text, RW, "bodyBold", RMIN, AREA_H - ex);
+      parts.forEach((t, pi) => slides.push({ lines: [{ role: l.role, text: t }], ...(fit([t], pi === parts.length - 1 ? ex : 0) || { pt: RMIN, ls: 0.92 }) }));
+    });
+    if (refs.length) slides[slides.length - 1].refs = refs;
   }
   slides.forEach((sl, i) => {
     const s = add("CONTENT");
-    text(s, (it.subtitle ? it.subtitle + " · " : "") + it.title, { x: MX, y: 0.3, w: CW - 3, h: 0.42, fontSize: 16, color: P.muted });
-    if (hasRoles) text(s, [
-      { text: "Hướng dẫn", options: { color: P.text } }, { text: "   ·   ", options: { color: P.muted } },
-      { text: "Hội Thánh", options: { color: P.response, bold: true } },
-    ], { x: W - MX - 3.2, y: 0.3, w: 3.2, h: 0.42, fontSize: 16, align: "right" });
-    const runs = sl.map((l, j) => ({ text: balance(l.text, per), options: { breakLine: j < sl.length - 1, color: l.role === "HT" ? P.response : P.text, bold: l.role === "HT" } }));
-    text(s, runs, { x: MX, y: 0.85, w: CW, h: 6.1, fontSize: S.reading, align: "center", valign: "middle", lineSpacingMultiple: 1.05, paraSpaceAfter: 8, shadow: shadow() });
-    s.addNotes(notesFor(idx, `${i + 1}/${slides.length}`));
+    header(pres, s, (it.subtitle ? it.subtitle + " · " : "") + it.title, { x: RX, w: RW });
+    const per = cpl(RW, sl.pt, "bodyBold");
+    const refs = sl.refs || [];
+    const runs = sl.lines.map((l, j) => ({ text: balance(l.text, per), options: { breakLine: j < sl.lines.length - 1 || refs.length > 0, color: l.role === "HT" ? P.response : P.text, bold: l.role === "HT" } }));
+    refs.forEach((r, j) => runs.push({ text: r, options: { fontSize: 32, color: P.accent, bold: false, breakLine: j < refs.length - 1 } }));
+    text(s, runs, { x: RX, y: 0.75, w: RW, h: 6.6, fontSize: sl.pt, align: "center", valign: "middle", lineSpacingMultiple: sl.ls, paraSpaceAfter: 8, shadow: shadow() });
+    s.addNotes(notesFor(idx, `${i + 1}/${slides.length} — ${sl.pt}pt`));
   });
 }
 
@@ -653,14 +960,77 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
   await titleSlide(pres, add, { ...it, showPerson: false }, idx, notesFor);
   const list = it.announcements || [];
   if (!list.length) { missing.push("Thông báo: chưa có nội dung"); return; }
-  const per = cpl(CW - 0.5, S.announcement, "body");
-  const groups = chunkLines(list, per, cfg.maxLines.announcement);
-  groups.forEach((g, i) => {
+  // Thiết kế: CANH TRÁI, mỗi thông báo 1 mục có chấm tròn màu nhấn làm đầu dòng.
+  //   Nhãn trước dấu ":" (mốc thời gian "19h30 thứ Năm 03/12/2026", "Bài đọc Kinh Thánh"…) → dòng riêng, màu nhấn, đậm;
+  //   nội dung ở các dòng dưới, thụt vào thẳng hàng với nhãn.
+  // Cỡ chữ: lớn nhất trong announcementMax → announcementMin (60 → 55pt) mà hiện TRỌN thông báo trên 1 slide.
+  // Các thông báo liền nhau vừa chung 1 slide ở cỡ lớn nhất → gộp (tối đa 3). Chỉ khi ở cỡ nhỏ nhất vẫn không vừa
+  // mới tách ở dấu câu, nối "…".
+  const AX = 0.6, DOT = 0.2, TX = AX + 0.5, TW = W - TX - 0.4;
+  const TOP = 0.95, AREA_H = 6.25, GAP = 0.42;
+  const AMAX = S.announcementMax || 60, AMIN = S.announcementMin || 55;
+  // tách nhãn: "<nhãn ngắn>: <nội dung>"
+  const parse = (t) => {
+    const m = /^([^:]{3,34}):\s+(.+)$/.exec(t);
+    return m ? { label: m[1] + ":", body: m[2] } : { label: null, body: t };
+  };
+  // nhãn luôn nằm trọn 1 dòng: thu nhỏ riêng nhãn (tới 40pt) nếu cần
+  const labelPt = (label, pt) => { let lp = pt; while (lp > 40 && wrapCount(label, cpl(TW, lp, "bodyBold")) > 1) lp--; return lp; };
+  const layout = (t, pt) => {
+    const { label, body } = parse(t);
+    const lp = label ? labelPt(label, pt) : pt;
+    const bod = balance(body, cpl(TW, pt, "body")).split("\n");
+    const h = (label ? Mz.lineHeight(F.body, lp, 1.0) : 0) + bod.length * Mz.lineHeight(F.body, pt, 1.0);
+    return { label, lp, bod, h };
+  };
+  // cỡ lớn nhất trong [hi, lo] để cả nhóm thông báo vừa vùng hiển thị
+  const fitItems = (items, hi, lo) => {
+    for (let pt = hi; pt >= lo; pt--) {
+      const h = items.reduce((acc, t) => acc + layout(t, pt).h, 0) + GAP * (items.length - 1);
+      if (h <= AREA_H) return pt;
+    }
+    return null;
+  };
+  const pages = [];
+  for (const a of list.map((x) => names(x, it.title))) {
+    const last = pages[pages.length - 1];
+    if (last && !last.split && last.items.length < 3 && fitItems([...last.items, a], AMAX, AMAX)) { last.items.push(a); continue; }
+    if (fitItems([a], AMAX, AMIN)) { pages.push({ items: [a] }); continue; }
+    // quá dài cả ở cỡ nhỏ nhất → tách ở dấu câu (giữ nhãn ở mảnh đầu)
+    const { label, body } = parse(a);
+    const lh = Mz.lineHeight(F.body, AMIN, 1.0);
+    // slide đầu có dòng nhãn → ít hơn 1 dòng nội dung; các slide sau dùng trọn vùng hiển thị
+    const full = Math.max(1, Math.floor(AREA_H / lh)), first = label ? full - 1 : full;
+    const per = reserveEll(cpl(TW, AMIN, "body"));
+    const join = (sl) => sl.map((c) => c.text).join(" ");
+    const head0 = splitProse([{ text: body }], per, first);
+    const rest = head0.slice(1).map(join).join(" ");
+    const raw = [join(head0[0]), ...(rest ? splitProse([{ text: rest }], per, full).map(join) : [])];
+    const parts = ellipsize(raw);
+    parts.forEach((t, i) => pages.push({ items: [i === 0 && label ? `${label} ${t}` : t], split: true }));
+  }
+  const head = UP(it.title).replace(/\s+[–—-]\s+/, "  ·  ");
+  pages.forEach((pg, i) => {
     const s = add("CONTENT");
-    text(s, UP(it.title) + (groups.length > 1 ? `  (${i + 1}/${groups.length})` : ""), { x: MX, y: 0.35, w: CW, h: 0.6, fontFace: F.heading, fontSize: 28, color: P.accent, bold: true, align: "center" });
-    const runs = g.map((l, j) => ({ text: l, options: { bullet: { code: "2022" }, breakLine: j < g.length - 1 } }));
-    text(s, runs, { x: MX + 0.2, y: 1.15, w: CW - 0.4, h: 5.9, fontSize: S.announcement, align: "left", valign: "middle", paraSpaceAfter: 10, shadow: shadow() });
-    s.addNotes(notesFor(idx, `thông báo ${i + 1}/${groups.length}`));
+    const label = head + (pages.length > 1 ? `  (${i + 1}/${pages.length})` : "");
+    if (MODE === "co-dien") text(s, label, { x: MX, y: 0.3, w: CW, h: 0.55, fontFace: F.heading, fontSize: 24, color: P.accent, bold: true, align: "center" });
+    else header(pres, s, label, { color: P.accent, x: AX - 0.25, w: W - 2 * (AX - 0.25) });
+    const pt = fitItems(pg.items, AMAX, AMIN) || AMIN;
+    const blocks = pg.items.map((t) => layout(t, pt));
+    const total = blocks.reduce((acc, b) => acc + b.h, 0) + GAP * (blocks.length - 1);
+    let y = TOP + Math.max(0, (AREA_H - total) / 2);
+    blocks.forEach((b) => {
+      // chấm đầu dòng: căn giữa theo dòng đầu tiên của mục
+      const firstH = Mz.lineHeight(F.body, b.label ? b.lp : pt, 1.0);
+      s.addShape(pres.shapes.OVAL, { x: AX, y: y + firstH * 0.5 - DOT / 2, w: DOT, h: DOT, fill: { color: P.accent }, line: { type: "none" } });
+      const runs = [
+        ...(b.label ? [{ text: b.label, options: { bold: true, color: P.accent, fontSize: b.lp, breakLine: true } }] : []),
+        ...b.bod.map((l, j) => ({ text: l, options: { breakLine: j < b.bod.length - 1 } })),
+      ];
+      text(s, runs, { x: TX, y, w: TW, h: b.h + 0.05, margin: 0, fontSize: pt, align: "left", valign: "top", lineSpacingMultiple: 1.0, shadow: shadow() });
+      y += b.h + GAP;
+    });
+    s.addNotes(notesFor(idx, `thông báo ${i + 1}/${pages.length} — ${pt}pt`));
   });
 }
 
@@ -726,4 +1096,5 @@ async function packageFonts(pptxFile, outDir) {
   return { zip: zipPath, files, families: [...families] };
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
+module.exports = { balance, titleBreak, wrapCount, cpl, splitProse, tokens };

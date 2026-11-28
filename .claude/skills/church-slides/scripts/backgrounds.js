@@ -110,12 +110,11 @@ async function makeVariants(srcPath, outDir, bgCfg, palette) {
   const T = bgCfg.targetLuminance || {};
   const f = (n) => path.join(outDir, n);
 
-  const out = { opening: f("bg-opening.jpg"), title: f("bg-title.jpg"), content: f("bg-content.jpg"), quiet: f("bg-quiet.jpg"), crops: [] };
+  const out = { opening: f("bg-opening.jpg"), title: f("bg-title.jpg"), content: f("bg-content.jpg"), crops: [] };
   await leftFade(base, out.opening, bgCfg);
   await blurDark(base, out.title, bgCfg.title, T.title ?? 0.18);
   await blurDark(base, out.content, bgCfg.content, T.content ?? 0.13);
   // slide tĩnh (giờ cầu nguyện): rất mờ, tối ~85% — chỉ còn thấp thoáng màu chủ đề
-  await blurDark(base, out.quiet, { blur: 40, darken: 0.85 }, 0.06);
 
   // khung riêng cho từng bài hát: songTitle (chia đôi: chữ trái, ảnh rõ phải), title, content
   for (const [i, c] of CROPS.entries()) {

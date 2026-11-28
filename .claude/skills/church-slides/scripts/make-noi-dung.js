@@ -38,6 +38,7 @@ out.push(
 
 const seenLib = new Set();
 for (const it of prog.items || []) {
+  if (it.titleOnly) continue; // chỉ slide tựa → không cần dán lời/nội dung
   if (it.kind === "song") {
     const h = `## ${it.label ? it.label + " - " : ""}${it.title}`;
     headings.push(h);

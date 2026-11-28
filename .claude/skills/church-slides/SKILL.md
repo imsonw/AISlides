@@ -49,6 +49,8 @@ programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
    - Ý tưởng hình ảnh (2–3 câu tiếng Việt) + đường dẫn `image-prompt.md`.
    - Danh sách cần bổ sung (lời bài hát, Kinh Thánh, nội dung thư viện).
    - Nhắc: vẽ ảnh bằng prompt, lưu thành `programs/<dir>/background.png`, rồi bảo "dựng slide".
+   - **HỎI phong cách thiết kế** (AskUserQuestion, luôn hỏi trước khi dựng — trừ khi `program.json` đã có `design` do người dùng chọn): xem [Phong cách thiết kế](#phong-cách-thiết-kế-design). Ghi lựa chọn vào `"design"` trong `program.json`. Người dùng muốn so sánh → dựng thử cả 3 bằng `--design=<mode>`, render, cho xem slide mở đầu + vài slide tựa/lời của mỗi bản.
+   - Hỏi luôn mục nào **chỉ cần slide tựa** (Hội Thánh hát theo sách / đọc thuộc lòng) → `titleOnly: true`.
 7. **Dừng.** Không dựng cho đến khi người dùng duyệt (hoặc nói rõ "dựng luôn với nền tạm").
 
 Khi người dùng đưa nội dung cố định mới (Tín điều, KT đối đáp số N, Chúc phước...) → lưu vào `library/noi-dung/<id>.md` (bỏ dòng `status:`), để lần sau tự dùng. Khi gặp mục lặp lại chưa có trong `muc-chuan.yaml` → thêm vào.
@@ -70,7 +72,7 @@ node .claude/skills/church-slides/scripts/build.js programs/<dir>
 
 - `build.js` in đường dẫn file và danh sách **CÒN THIẾU** (cũng ghi vào `output/thieu.txt`). Không có `background.png` → dùng nền tạm.
 - Đầu ra `output/`: `<dir>.pptx`, `fonts/` (chỉ font slide thật sự dùng, đọc từ XML), `CAI-FONT.txt` (hướng dẫn cài Windows/Mac), và **`<dir>.zip`** gói cả ba — đây là file đưa cho người dùng mang sang máy chiếu.
-- `render.sh` mở file bằng Keynote, xuất PNG từng slide và ghép `contact-N.jpg` (12 slide/ảnh); in thư mục kết quả. Lỗi `Connection is invalid (-609)` → `osascript -e 'tell application "Keynote" to quit'` rồi chạy lại.
+- `render.sh` thoát Keynote trước (tránh xuất nhầm tài liệu cũ còn mở), mở file, xuất PNG từng slide và ghép `contact-N.jpg` (12 slide/ảnh); in thư mục kết quả. Lỗi `Connection is invalid (-609)` → `osascript -e 'tell application "Keynote" to quit'` rồi chạy lại.
 - Xem **mọi** `contact-*.jpg`. Soát: chữ tràn/bị cắt, chữ mồ côi ở tựa, dấu tiếng Việt lỗi, chữ chồng lên nhau, độ tương phản trên ảnh nền thật. Sửa trong `program.json` (nội dung) hoặc `config/hoi-thanh.yaml` (cỡ chữ, màu, độ tối nền) rồi dựng lại. Chỉ sửa `build.js` khi lỗi là do bố cục chung.
 - Báo cho người dùng: đường dẫn .pptx, số slide, danh sách còn thiếu, điều đáng lưu ý.
 
@@ -91,16 +93,18 @@ node .claude/skills/church-slides/scripts/build.js programs/<dir>
 }
 ```
 
-Trường chung của mỗi item: `kind`, `title`, `n` (số thứ tự nếu chương trình có đánh số), `person` (người phụ trách → speaker notes), `showPerson` (ghi đè), `notes` (ghi chú thêm cho người bấm slide).
+Trường chung của mỗi item: `kind`, `title`, `n` (số thứ tự nếu chương trình có đánh số), `person` (người phụ trách → speaker notes), `showPerson` (ghi đè), `notes` (ghi chú thêm cho người bấm slide), `titleOnly` (`song`/`reading`: chỉ 1 slide tựa, không chiếu lời, không báo thiếu — vd thánh ca mở đầu Hội Thánh hát theo sách, **Bài Tín Điều Các Sứ Đồ** (Hội Thánh đọc thuộc lòng — mặc định `titleOnly: true`)).
+
+Trường cấp chương trình: `"design": "co-dien" | "hien-dai" | "pha-cach"` — phong cách thiết kế (xem dưới).
 
 | kind | Trường riêng | Sinh ra |
 |---|---|---|
 | `item` | — | 1 slide tựa |
 | `song` | `label` ("Thánh ca 26", "Đơn ca", "Hát kêu gọi"...), `performer`, `performerRole`, và **một trong**: `lyrics: {order: ["C1","ĐK","C2","ĐK"], sections: {"C1": [dòng...], "ĐK": [...]}}` hoặc `pptx: "bai-hat/x.pptx"` | slide tựa + slide lời (ĐK in nghiêng). Dòng `""` trong section = gợi ý ngắt slide. File pptx: giữ cách chia slide gốc, bỏ slide tựa nếu trùng tên bài |
-| `scripture` | `ref`, `version`, `verses: [{n: 19, text}]`, `keyVerse: {ref, text}` | slide tham chiếu + slide nội dung (tự tách ở dấu câu) + slide câu gốc |
-| `reading` | `subtitle`, `content` (id trong library) hoặc `lines: ["HD: ...", "HT: ...", ""]` | slide tựa + slide đối đáp (HT màu vàng đậm) |
+| `scripture` | `ref`, `version`, `verses: [{n: 19, text}]`, `keyVerse: {ref, text}` | slide tham chiếu + **mỗi câu 1 slide** + slide câu gốc. Cỡ chữ tự chọn **lớn nhất trong 75→65pt** (`sizes.scriptureMax/Min`) mà vẫn hiện trọn câu; câu dài hơn cả ở 65pt → tách ở dấu câu, mỗi mảnh lại phóng to tối đa, nối bằng "…" cuối/đầu slide. Tên bản dịch **không hiện trên slide** (chỉ ở speaker notes; bật lại: `scripture.showVersion: true` trong config) |
+| `reading` | `subtitle`, `content` (id trong library) hoặc `lines: ["HD: ...", "HT: ...", ""]` | slide tựa + slide đối đáp (HT màu vàng đậm — **không** có dòng chú thích "Hướng dẫn · Hội Thánh"). **Ưu tiên hiện trọn, không sang trang**: cả đoạn (cặp HD/HT giữa 2 dòng trống) 1 slide ở cỡ lớn nhất trong 75→65pt (`sizes.readingMax/Min`) → không vừa thì mỗi câu đọc 1 slide, cỡ lớn nhất vừa trọn → câu vẫn không vừa ở 65pt mới tách ở dấu câu — **một câu đọc bị tách sang slide mới thì có "…" ở cuối slide trước và đầu slide sau**; dòng "— Thi-thiên 118:1-21" đi kèm slide cuối (chữ nhỏ màu nhấn) |
 | `sermon` | `kicker` ("Giảng lời Chúa"/"Giảng Tin Lành"), `ref`, `keyVerseText`, `keyVerseRef`, `points: [{marker: "I", text, ref}]` | slide tựa bài giảng (+ slide dàn ý nếu có `points`) |
-| `announcements` | `announcements: [câu...]` (mỗi ý một câu gọn, viết lại từ bản tin) | slide tựa + các slide thông báo |
+| `announcements` | `announcements: [câu...]` (mỗi ý một câu gọn, viết lại từ bản tin) | slide tựa + các slide thông báo **canh trái, chấm tròn màu nhấn làm đầu dòng**; nhãn trước dấu ":" (mốc thời gian, "Bài đọc Kinh Thánh"…) nằm riêng 1 dòng màu nhấn đậm (tự thu nhỏ riêng nhãn để vừa 1 dòng), nội dung ở dòng dưới. **Mỗi thông báo hiện trọn trên 1 slide**: cỡ chữ lớn nhất trong 60→55pt (`sizes.announcementMax/Min`); tối đa 3 thông báo liền nhau vừa chung ở 60pt thì gộp; chỉ khi ở 55pt vẫn không vừa mới tách ở dấu câu (slide đầu chừa dòng nhãn), nối "…". Viết `announcements` dạng "<mốc>: <nội dung>" để có nhãn |
 | `closing` | `content` (id library) hoặc `text` | slide kết có logo |
 
 Mục con không đánh số (vd 2 thánh ca dưới "Giới thiệu và tôn vinh Chúa") → item riêng, không có `n`.
@@ -123,15 +127,29 @@ Chọn `palette.accent` (màu chữ nhấn) hợp với ảnh: nền ấm/vàng 
 
 ## Điều chỉnh thường gặp
 
-- Cỡ chữ, số dòng/slide, độ mờ/tối nền, viết hoa tựa: `config/hoi-thanh.yaml` (người dùng chốt: lời bài hát/Kinh Thánh **70pt**, tối đa 4 dòng/slide; **mọi tựa viết HOA** — `uppercaseTitles: true`). Trong `program.json` cứ ghi tựa bình thường, script tự viết hoa.
+- Cỡ chữ, số dòng/slide, độ mờ/tối nền, viết hoa tựa: `config/hoi-thanh.yaml` (người dùng chốt: lời bài hát **70pt** tối đa 4 dòng/slide; Kinh Thánh & đối đáp **75→65pt**, thông báo **60→55pt** — tự chọn cỡ lớn nhất mà hiện trọn nội dung, xem `fitBlock()`; vùng chữ tính có chừa lề + khoảng sau đoạn, đã đo thực tế trên Keynote; **mọi tựa viết HOA** — `uppercaseTitles: true`). Trong `program.json` cứ ghi tựa bình thường, script tự viết hoa.
 - Font: Playfair Display (tiêu đề) + Be Vietnam Pro (nội dung); slide đặc trưng có thể dùng Cormorant Garamond / Montserrat. File ở `assets/fonts/` — **phải cài trên máy chiếu**. **Chỉ dùng font TĨNH** (mỗi độ đậm 1 file, vd `Montserrat-Bold.ttf`), không dùng file `[wght]` (variable) — hệ điều hành đăng ký sai tên họ → PowerPoint/Keynote thay font khác. Thêm font mới: tải bản tĩnh (Google Fonts CSS API với UA cũ trả về .ttf tĩnh), kiểm tra đủ dấu tiếng Việt, thêm vào `measure.js` (FILES) và `config fonts.available`.
+- **Ngắt dòng** (`balance()` trong build.js) là quy hoạch động trên toàn đoạn, số dòng ít nhất, chọn chỗ ngắt có chi phí nhỏ nhất: các dòng đều nhau; thưởng ngắt sau dấu câu / trước hư từ / trước danh xưng viết hoa; phạt hư từ cuối dòng ("của", "và"…), mẩu ngắn treo sau dấu câu ("lên, tay"), dòng 1 chữ. **Không bao giờ tách**: danh xưng/tên riêng viết hoa liền nhau ("Đức Giê-hô-va", "Đức Chúa Trời"), số câu với chữ sau nó, và từ ghép trong `COMPOUNDS` ("công tác", "bênh vực", "tay hữu"…). Thấy từ ghép bị tách trong slide → thêm vào `COMPOUNDS` rồi dựng lại. "(Sê-la)" và mẩu 1 chữ tự dính vào mệnh đề trước khi chia slide Kinh Thánh.
 - Ngắt dòng/chia slide dùng **bề rộng thật của chữ** đo từ file font (`measure.js`, opentype.js) và chiều cao dòng theo metrics font — không đếm ký tự. Keynote đôi khi giữ cache font cũ sau khi thay font (hiện font thay thế dù file đúng): kiểm chứng bằng `qlmanage -t -s 1600 -o <dir> file.pptx` (Quick Look render slide 1); khởi động lại máy là hết.
 - **Tựa bài hát**: trên = "THÁNH CA <số>" (số lấy từ dòng "Thánh Ca 179 - ..." trong noi-dung.md hoặc từ `label`; không có số → "THÁNH CA"; ghi đè bằng `kicker`), dưới = **hình thức trình bày** + tên: Đơn ca / Song ca / Tam ca / Tứ ca / Tốp ca / Hợp ca / Ban… (lấy từ `label` hoặc `performerRole` nếu đó là hình thức; không có thì suy theo số người trong `performer`: 1 → Đơn ca, 2 → Song ca…). **Chức năng** tiết mục ("Hát kêu gọi", "Tôn vinh", "Dâng hiến") KHÔNG ghi `performerRole` — chỉ để ở `label` (hiện trong speaker notes). Vd "Hát kêu gọi: Ngọc Khánh" → slide ghi "Đơn ca: Ngọc Khánh".
 - **3 ảnh chủ đề thay phiên**: `background.png` (ảnh chính: mở đầu, mục thường, bài giảng) + `background-2/3`; bài hát thứ i dùng ảnh i mod số_ảnh và khung cắt i mod 5. Có 1 ảnh vẫn chạy (báo "mới có 1/3").
-- **Slide tĩnh giờ cầu nguyện**: sau slide tựa mỗi mục cầu nguyện (nhóm `cau-nguyen` hoặc tựa bắt đầu "Cầu nguyện") tự thêm slide nền chủ đề rất tối (~85%), logo nhỏ mờ, tên mục chữ nhỏ màu dịu. Tắt: `"quiet": false`; thêm cho mục khác: `"quiet": true`.
+- **Mục cầu nguyện chỉ có 1 slide tựa** (người dùng đã bỏ slide tĩnh nền đen sau tựa — không thêm lại).
+- **Tựa có dấu gạch** ("Thông báo – Cảm tạ – Cầu thay", "Cầu nguyện chung - Hát tôn vinh"): khi phải xuống dòng, script ngắt ở dấu gạch ĐẦU TIÊN và bỏ dấu đó → "THÔNG BÁO" / "CẢM TẠ – CẦU THAY". Tựa ưu tiên ít dòng (thu nhỏ tới 80% trước khi xuống thêm dòng).
 - **Thư mục ảnh đặc trưng còn trống**: mỗi nhóm có `assets/backgrounds/<nhóm>/prompt.md` (3 prompt gợi ý) — nhắc người dùng khi slide đặc trưng đang dùng nền chủ đề.
 - **Mục "Thư viện" trong noi-dung.md** (`## Thư viện: <id> (Tên)`): `import-noi-dung.js` lưu vào `library/noi-dung/<id>.md` để các tuần sau tự dùng.
-- **Kinh Thánh ngắn** (vd 1 câu): cố gắng trọn 1 slide — giảm cỡ chữ tới `sizes.scriptureMin` (67pt), tối đa 5 dòng, giãn dòng 0,9 nếu cần; lề Kinh Thánh hẹp (0,35in). Dài hơn thì tự chia slide ở dấu câu.
+- **Kinh Thánh**: thứ tự ưu tiên = (1) mỗi câu 1 slide → (2) chữ to nhất có thể (75pt) → (3) thu nhỏ dần tới 65pt (giãn dòng 1.0, rồi 0.92) để câu khỏi sang trang → (4) chỉ khi 65pt vẫn không vừa mới tách câu ở dấu câu, nối "…". Lề Kinh Thánh hẹp (0,35in).
+
+## Phong cách thiết kế (design)
+
+Chọn bằng `"design"` trong program.json (mặc định `config design.mode`); dựng thử: `build.js programs/<dir> --design=<mode>`. Lời bài hát / Kinh Thánh luôn căn giữa, cùng cỡ chữ ở mọi phong cách — chỉ phần tựa, nhãn, slide mở đầu thay đổi.
+
+| mode | Tinh thần | Tựa mục / bài hát | Nhãn đầu slide nội dung | Mở đầu |
+|---|---|---|---|---|
+| `co-dien` | trang nghiêm, truyền thống | căn giữa, thập tự trang trí, Playfair Display | chữ nhỏ căn giữa | khối căn giữa bên trái |
+| `hien-dai` | gọn, hiện đại | căn trái, thanh màu nhấn dọc, Montserrat | chữ HOA giãn rộng + vạch nhấn | căn trái, Montserrat |
+| `pha-cach` | sáng tạo, nhiều nhịp | 3 bố cục luân phiên: trái giữa + đường kẻ / neo đáy + đường kẻ / khung viền mảnh; nhãn Cormorant nghiêng + tựa Montserrat đậm | Cormorant nghiêng + gạch mảnh | chủ đề Playfair nghiêng cỡ lớn |
+
+**Không dùng chữ/số in mờ cỡ lớn làm nền** (số thứ tự mục sau tựa, số câu / "ĐK" ở góc slide lời) — người dùng đã thử và bỏ, không thêm lại ở phong cách nào. Thêm phong cách mới: thêm vào `DESIGN_MODES`, viết hàm tựa riêng (như `titleModern`/`titleBold`), nhánh trong `header()` và `openingLeft()`.
 
 ## Ảnh nền slide đặc trưng (assets/backgrounds/)
 

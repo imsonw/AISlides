@@ -298,9 +298,9 @@
         ],
         "sections": {
           "C1": [
-            "Này anh thấy không, nơi toà Phi-lát,",
+            "Này anh thấy không, nơi tòa Phi-lát,",
             "Jê-sus đứng yên dẫu quân thù kêu.",
-            "Họ mưu với nhau, xin Ngài quan án",
+            "Họ mưu với nhau, xin cùng quan án",
             "đừng tha Jê-sus, đóng đinh người đi.",
             "Nầy anh thấy không?",
             "Kìa anh thấy không?",
@@ -309,7 +309,7 @@
             "Anh, anh, anh ơi!",
             "Kìa anh thấy không nào?",
             "Chúa vác thánh giá bước lên đồi kia kìa.",
-            "Nơi đó quân thù đóng đinh Jê-sus!",
+            "Nơi đó quân thù đóng đinh Jê-sus.",
             "Chúa mang hình thay cho tôi với anh.",
             "Anh, anh, anh ơi!",
             "Kìa thân Chúa trên đồi.",
@@ -357,5 +357,6 @@
       "title": "Thông công",
       "text": "Cảm ơn quý vị đã đến với chương trình.\nKính mời quý vị ở lại cùng thông công."
     }
-  ]
+  ],
+  "design": "pha-cach"
 }

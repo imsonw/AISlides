@@ -194,16 +194,16 @@ tôi nghe dòng suối tuôn tràn trong lòng.
 ## Hát kêu gọi - Này Anh Thấy Không
 Thánh Ca 588 - NẦY ANH THẤY KHÔNG?
 Câu 1:
-Này anh thấy không, nơi toà Phi-lát, 
+Này anh thấy không, nơi tòa Phi-lát, 
 Jê-sus đứng yên dẫu quân thù kêu. 
-Họ mưu với nhau, xin Ngài quan án 
+Họ mưu với nhau, xin cùng quan án 
 đừng tha Jê-sus, đóng đinh người đi. 
 Nầy anh thấy không? Kìa anh thấy không? 
 Anh thấy họ tát má Jê-sus kìa. 
 Họ cho mão gai bảo Vua đội đi. 
 Anh, anh, anh ơi! Kìa anh thấy không nào? 
 Chúa vác thánh giá bước lên đồi kia kìa. 
-Nơi đó quân thù đóng đinh Jê-sus! 
+Nơi đó quân thù đóng đinh Jê-sus. 
 Chúa mang hình thay cho tôi với anh. 
 Anh, anh, anh ơi! Kìa thân Chúa trên đồi. 
 Huyết Chúa thấm ướt đồi Gô-gô-tha, 

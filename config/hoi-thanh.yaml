@@ -1,7 +1,7 @@
 # Thông tin cố định của Hội Thánh — dùng cho mọi chương trình.
 church:
   denomination: "HỘI THÁNH TIN LÀNH VIỆT NAM"
-  branch: "Chi Hội Hải Châu"
+  branch: "CHI HỘI HẢI CHÂU"
   address: "308/12 Hoàng Diệu, P. Hải Châu, TP. Đà Nẵng"
   logo: "assets/logo.png"
 
@@ -19,6 +19,17 @@ fonts:
     "Cormorant Garamond": { style: "serif mảnh, thanh lịch, tĩnh lặng (cầu nguyện, chúc phước)" }
     "Montserrat":         { style: "sans hiện đại, trẻ trung (chào mừng, thông báo)" }
 
+# Phong cách thiết kế mặc định — Claude HỎI người dùng trước mỗi lần dựng và ghi "design" vào program.json.
+#   co-dien : căn giữa, thập tự trang trí, Playfair Display — trang nghiêm, truyền thống
+#   hien-dai: căn trái, thanh màu nhấn dọc, Montserrat — gọn, hiện đại
+#   pha-cach: bố cục luân phiên (số mục khổng lồ / neo đáy / khung mảnh), Cormorant nghiêng + Montserrat đậm
+design:
+  mode: co-dien
+
+# Kinh Thánh: hiện tên bản dịch cạnh tham chiếu? (false = chỉ ghi trong speaker notes)
+scripture:
+  showVersion: false
+
 # Viết HOA toàn bộ tựa (tựa mục, tựa bài hát, tựa Kinh Thánh, slide kết, tiêu đề thông báo)
 uppercaseTitles: true
 
@@ -30,10 +41,13 @@ songs:
 sizes:
   lyrics: 70
   scripture: 70
-  scriptureMin: 67    # 1 câu Kinh Thánh ngắn: cho phép giảm tới cỡ này để gọn trong 1 slide
-  reading: 54         # Tín điều / Kinh Thánh đối đáp
+  scriptureMax: 75    # Kinh Thánh: MỖI CÂU 1 SLIDE, cỡ chữ tự chọn trong [scriptureMin, scriptureMax] — lớn nhất mà vẫn hiện trọn câu
+  scriptureMin: 65    # câu không vừa cả ở cỡ này → tách ở dấu câu, nối bằng "…"
+  readingMax: 75      # Kinh Thánh đối đáp: cỡ chữ tự chọn lớn nhất trong [readingMin, readingMax] để hiện trọn đoạn/câu
+  readingMin: 65
   sermonPoint: 54
-  announcement: 36
+  announcementMax: 60 # thông báo: cỡ chữ lớn nhất trong [announcementMin, announcementMax] mà hiện trọn 1 thông báo/slide
+  announcementMin: 55
   itemTitle: 66       # tựa mục thông thường / tựa bài hát
   opening:
     denomination: 16
@@ -48,7 +62,7 @@ maxLines:
   lyrics: 4
   scripture: 4
   reading: 4
-  announcement: 6
+  announcement: 4
 
 # Bảng màu mặc định (hex không có #). Mỗi chương trình có thể ghi đè bằng "palette" trong program.json
 palette:

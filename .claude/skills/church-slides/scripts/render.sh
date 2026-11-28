@@ -7,6 +7,9 @@ set -e
 pptx="${1:A}"
 out="${2:A}/render-$(date +%H%M%S)"
 mkdir -p "$out"
+# thoát Keynote trước: nếu còn tài liệu cũ đang mở, "front document" có thể là bản cũ → xuất nhầm
+osascript -e 'tell application "Keynote" to quit' >/dev/null 2>&1 || true
+sleep 2
 osascript >/dev/null <<EOF
 tell application "Keynote"
   activate
