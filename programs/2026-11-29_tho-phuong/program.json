@@ -1,0 +1,177 @@
+{
+  "type": "tho-phuong",
+  "date": "2026-11-29",
+  "title": "LỄ THỜ PHƯỢNG CHÚA – LỄ CẢM TẠ",
+  "theme": "Tạ ơn Chúa",
+  "keyVerseRef": "Thi Thiên 77:11",
+  "speakerLabel": "Giảng lời Chúa",
+  "speaker": "Mục sư Trần Văn Hoàng",
+  "host": "Chấp sự Nguyễn Hữu Nghĩa",
+  "palette": {
+    "accent": "F2C46D",
+    "base": "2A1A10"
+  },
+  "items": [
+    {
+      "n": 1,
+      "kind": "item",
+      "title": "Lời mời thờ phượng",
+      "person": "Hướng dẫn"
+    },
+    {
+      "n": 2,
+      "kind": "song",
+      "label": "Thánh ca 26",
+      "title": "Chúc Cho Đấng Ngồi Trên Ngôi",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 3,
+      "kind": "reading",
+      "title": "Xác quyết niềm tin",
+      "subtitle": "Bài Tín Điều Các Sứ Đồ",
+      "content": "tin-dieu-cac-su-do",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 4,
+      "kind": "item",
+      "title": "Cầu nguyện khai lễ",
+      "person": "Mục sư Quản nhiệm"
+    },
+    {
+      "n": 5,
+      "kind": "item",
+      "title": "Giới thiệu và tôn vinh Chúa",
+      "person": "Hướng dẫn"
+    },
+    {
+      "n": 6,
+      "kind": "song",
+      "label": "Thánh ca 52",
+      "title": "Quanh Đêm Luôn Ngày",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 7,
+      "kind": "song",
+      "label": "Thánh ca",
+      "title": "Sống Với Chúa",
+      "performer": "Ban Thiếu nhi ấu",
+      "person": "Ban Thiếu nhi ấu"
+    },
+    {
+      "n": 8,
+      "kind": "song",
+      "label": "Thánh ca 11",
+      "title": "Ngợi Khen Cứu Chúa",
+      "performer": "Ban Cao niên",
+      "person": "Ban Cao niên"
+    },
+    {
+      "n": 9,
+      "kind": "reading",
+      "title": "Kinh Thánh đối đáp số 12",
+      "subtitle": "Sự Cảm Tạ",
+      "content": "kinh-thanh-doi-dap-12",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 10,
+      "kind": "item",
+      "title": "Đại diện Hội Thánh cảm tạ Chúa",
+      "person": "Cs. Nguyễn Trung Đạt – TKHT"
+    },
+    {
+      "n": 11,
+      "kind": "song",
+      "label": "Thánh ca 674",
+      "title": "Hãy Đếm Các Ơn Phước Chúa Ban",
+      "performer": "Ban Phụ nữ",
+      "person": "Ban Phụ nữ"
+    },
+    {
+      "n": 12,
+      "kind": "announcements",
+      "title": "Thông báo – Cảm tạ – Cầu thay",
+      "person": "Hướng dẫn",
+      "announcements": [
+        "Cảm tạ Chúa chương trình Truyền giảng tối qua có ... thân hữu đến tham dự.",
+        "Cảm tạ Chúa gìn giữ con cái Chúa được bình an.",
+        "Cầu thay cho những người cao niên, đau bệnh.",
+        "Cầu nguyện kế hoạch xây dựng mới lại nhà thờ.",
+        "Cầu nguyện việc xin phép mở điểm nhóm Hòa Xuân.",
+        "15h00 Chúa nhật 29/11/2026: điểm nhóm Hòa Xuân thờ phượng Chúa. Anh Nguyễn Thế Anh hướng dẫn, thầy Lê Văn Hải Quang chia sẻ lời Chúa.",
+        "19h30 thứ Năm 03/12/2026: Hội Thánh nhóm bồi linh cầu nguyện. Cô Vương Hoàng Ngân hướng dẫn, chi phái Phi-e-rơ tôn vinh Chúa, Cs. Nguyễn Hữu Nghĩa chia sẻ lời Chúa.",
+        "14h00 thứ Bảy 05/12/2026: ban Thăm viếng thăm chi phái Phi-e-rơ.",
+        "8g00 Chúa nhật 06/12/2026: Hội Thánh thờ phượng Chúa. Cs. Lê Nhật Ny hướng dẫn, Mục sư Quản nhiệm giảng lời Chúa. Cs. Nguyễn Trung Đạt và Cs. Huỳnh Quý Hùng tiếp tân.",
+        "Bài đọc Kinh Thánh: Bài 127 — Ma-thi-ơ 8-14."
+      ]
+    },
+    {
+      "n": 13,
+      "kind": "item",
+      "title": "Dâng hiến",
+      "person": "Hội Thánh"
+    },
+    {
+      "kind": "song",
+      "label": "Thánh ca",
+      "title": "Nhìn Lại Chặng Đường Đã Qua",
+      "performer": "Ông Nguyễn Sỹ",
+      "person": "Ông Nguyễn Sỹ"
+    },
+    {
+      "n": 14,
+      "kind": "song",
+      "label": "Thánh ca",
+      "title": "Ngài Thành Tín Thay",
+      "performer": "Ban Trung niên",
+      "person": "Ban Trung niên"
+    },
+    {
+      "n": 15,
+      "kind": "scripture",
+      "title": "Đọc Kinh Thánh",
+      "ref": "Thi Thiên 77:11-15",
+      "person": "Hướng dẫn",
+      "keyVerse": {
+        "ref": "Thi Thiên 77:11",
+        "text": "Tôi sẽ nhắc lại công việc của Đức Giê-hô-va, Nhớ đến các phép lạ của Ngài khi xưa;"
+      }
+    },
+    {
+      "n": 16,
+      "kind": "sermon",
+      "title": "Tạ ơn Chúa",
+      "kicker": "Giảng lời Chúa",
+      "ref": "Thi Thiên 77:11-15",
+      "keyVerseText": "Tôi sẽ nhắc lại công việc của Đức Giê-hô-va, Nhớ đến các phép lạ của Ngài khi xưa;",
+      "keyVerseRef": "Thi Thiên 77:11",
+      "person": "Mục sư Trần Văn Hoàng"
+    },
+    {
+      "n": 17,
+      "kind": "item",
+      "title": "Cầu nguyện đáp ứng lời Chúa",
+      "person": "1 tín hữu"
+    },
+    {
+      "n": 18,
+      "kind": "item",
+      "title": "Cầu nguyện chung - Hát tôn vinh",
+      "person": "Hội Thánh"
+    },
+    {
+      "n": 19,
+      "kind": "closing",
+      "title": "Chúc phước",
+      "content": "chuc-phuoc",
+      "person": "Mục sư Quản nhiệm"
+    },
+    {
+      "kind": "item",
+      "title": "Lễ chung"
+    }
+  ]
+}
