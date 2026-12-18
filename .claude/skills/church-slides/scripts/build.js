@@ -426,8 +426,18 @@ async function main() {
   // Ưu tiên thư mục chương trình; nếu người dùng lỡ đặt trong output/ hoặc output/_bg/ thì vẫn nhận (kèm nhắc).
   const EXT = ["png", "jpg", "jpeg", "webp"];
   const findBg = (dir, stem) => EXT.map((e) => path.join(dir, `${stem}.${e}`)).find((f) => fs.existsSync(f));
+  const stemOrder = (stem) => (stem === "background" ? 1 : parseInt(stem.slice("background-".length), 10));
+  const stems = new Set(["background", "background-2", "background-3"]);
+  const stemRe = new RegExp(`^(background(?:-(\\d+))?)\\.(${EXT.join("|")})$`, "i");
+  for (const dir of [progDir, outDir, path.join(outDir, "_bg")]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir)) {
+      const m = stemRe.exec(file);
+      if (m && (!m[2] || parseInt(m[2], 10) >= 2)) stems.add(m[1].toLowerCase());
+    }
+  }
   const bgSrcs = [];
-  for (const stem of ["background", "background-2", "background-3"]) {
+  for (const stem of [...stems].sort((a, b) => stemOrder(a) - stemOrder(b))) {
     let f = findBg(progDir, stem);
     if (!f && (f = findBg(outDir, stem) || findBg(path.join(outDir, "_bg"), stem)))
       console.log(`LƯU Ý: dùng ảnh nền ở ${path.relative(progDir, f)} — nên đặt ở ${path.basename(progDir)}/${path.basename(f)}`);
@@ -449,7 +459,8 @@ async function main() {
   pres.layout = "LAYOUT_WIDE";
   pres.title = prog.theme || prog.title || "Chương trình";
   pres.author = cfg.church.branch;
-  pres.defineSlideMaster({ title: "OPENING", background: { path: bg.opening } });
+  const openingBgPath = prog.openingHasText && !bg.usingPlaceholder && bg.openingRaw ? bg.openingRaw : bg.opening;
+  pres.defineSlideMaster({ title: "OPENING", background: { path: openingBgPath } });
   pres.defineSlideMaster({ title: "TITLE", background: { path: bg.title } });
   pres.defineSlideMaster({ title: "CONTENT", background: { path: bg.content } });
   bgs.forEach((b, k) => b.crops.forEach((c, i) => {
@@ -476,30 +487,32 @@ async function main() {
   pres.addSection({ title: "Mở đầu" });
   {
     const s = pres.addSlide({ masterName: "OPENING", sectionTitle: "Mở đầu" });
-    if (MODE !== "co-dien") openingLeft(pres, s, logo);
-    else {
-    const bx = 0.55, bw = W * 0.55 - 0.75, cx = bx + bw / 2;
-    const O = S.opening;
-    if (fs.existsSync(logo)) s.addImage({ path: logo, x: cx - 0.38, y: 0.32, w: 0.76, h: 0.76, altText: "Logo Hội Thánh" });
-    text(s, cfg.church.denomination, { x: bx, y: 1.15, w: bw, h: 0.34, fontFace: F.heading, fontSize: O.denomination, color: P.accent, align: "center", charSpacing: 3, bold: true });
-    text(s, cfg.church.branch, { x: bx, y: 1.46, w: bw, h: 0.4, fontFace: F.heading, fontSize: O.branch, color: P.accent, align: "center", italic: true });
-    ornament(pres, s, cx, 2.08, 2.1, P.accent);
-    const title = prog.title || cfg.defaultTitles[type];
-    const tSize = fitSize(title, bw, O.title, 2, "headingCaps", 18);
-    text(s, titleBreak(title, cpl(bw, tSize, "headingCaps")), { x: bx, y: 2.38, w: bw, h: 0.95, fontFace: F.heading, fontSize: tSize, color: P.ivory, bold: true, align: "center", valign: "middle", shadow: shadow() });
-    const theme0 = (prog.theme || "").toUpperCase();
-    const thSize = fitTitle(theme0, bw, O.theme, 2, "headingCaps", 36);
-    const theme = balance(theme0, cpl(bw, thSize, "headingCaps"));
-    text(s, theme, { x: bx, y: 3.45, w: bw, h: 1.95, fontFace: F.heading, fontSize: thSize, color: P.accent, bold: true, align: "center", valign: "middle", lineSpacingMultiple: 0.95, glow: { size: 12, opacity: 0.35, color: P.accent }, shadow: shadow() });
-    if (prog.keyVerseRef) text(s, prog.keyVerseRef, { x: bx, y: 5.55, w: bw, h: 0.45, fontFace: F.heading, fontSize: O.keyVerse, color: P.ivory, italic: true, align: "center" });
-    const people = [];
-    if (prog.speaker) people.push({ text: `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`, options: { breakLine: true } });
-    if (prog.host) people.push({ text: `Hướng dẫn: ${prog.host}` });
-    // tên dài ("Mục sư Phan Thanh Quốc - QNHT"): thu nhỏ chữ (tối thiểu 16pt) cho vừa 1 hàng, để khỏi rơi chữ lẻ xuống đáy slide
-    let pplPt = O.people;
-    const pplLine = [prog.speaker ? `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}` : "", prog.host ? `Hướng dẫn: ${prog.host}` : ""].filter(Boolean);
-    while (pplPt > 16 && pplLine.some((t) => Mz.width(t, F.body, pplPt) > bw - 0.25)) pplPt -= 1;
-    if (people.length) text(s, people, { x: bx, y: 6.15, w: bw, h: 0.95, fontSize: pplPt, color: P.text, align: "center", valign: "top", paraSpaceAfter: 4 });
+    if (!(prog.openingHasText && !bg.usingPlaceholder)) {
+      if (MODE !== "co-dien") openingLeft(pres, s, logo);
+      else {
+      const bx = 0.55, bw = W * 0.55 - 0.75, cx = bx + bw / 2;
+      const O = S.opening;
+      if (fs.existsSync(logo)) s.addImage({ path: logo, x: cx - 0.38, y: 0.32, w: 0.76, h: 0.76, altText: "Logo Hội Thánh" });
+      text(s, cfg.church.denomination, { x: bx, y: 1.15, w: bw, h: 0.34, fontFace: F.heading, fontSize: O.denomination, color: P.accent, align: "center", charSpacing: 3, bold: true });
+      text(s, cfg.church.branch, { x: bx, y: 1.46, w: bw, h: 0.4, fontFace: F.heading, fontSize: O.branch, color: P.accent, align: "center", italic: true });
+      ornament(pres, s, cx, 2.08, 2.1, P.accent);
+      const title = prog.title || cfg.defaultTitles[type];
+      const tSize = fitSize(title, bw, O.title, 2, "headingCaps", 18);
+      text(s, titleBreak(title, cpl(bw, tSize, "headingCaps")), { x: bx, y: 2.38, w: bw, h: 0.95, fontFace: F.heading, fontSize: tSize, color: P.ivory, bold: true, align: "center", valign: "middle", shadow: shadow() });
+      const theme0 = (prog.theme || "").toUpperCase();
+      const thSize = fitTitle(theme0, bw, O.theme, 2, "headingCaps", 36);
+      const theme = balance(theme0, cpl(bw, thSize, "headingCaps"));
+      text(s, theme, { x: bx, y: 3.45, w: bw, h: 1.95, fontFace: F.heading, fontSize: thSize, color: P.accent, bold: true, align: "center", valign: "middle", lineSpacingMultiple: 0.95, glow: { size: 12, opacity: 0.35, color: P.accent }, shadow: shadow() });
+      if (prog.keyVerseRef) text(s, prog.keyVerseRef, { x: bx, y: 5.55, w: bw, h: 0.45, fontFace: F.heading, fontSize: O.keyVerse, color: P.ivory, italic: true, align: "center" });
+      const people = [];
+      if (prog.speaker) people.push({ text: `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`, options: { breakLine: true } });
+      if (prog.host) people.push({ text: `Hướng dẫn: ${prog.host}` });
+      // tên dài ("Mục sư Phan Thanh Quốc - QNHT"): thu nhỏ chữ (tối thiểu 16pt) cho vừa 1 hàng, để khỏi rơi chữ lẻ xuống đáy slide
+      let pplPt = O.people;
+      const pplLine = [prog.speaker ? `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}` : "", prog.host ? `Hướng dẫn: ${prog.host}` : ""].filter(Boolean);
+      while (pplPt > 16 && pplLine.some((t) => Mz.width(t, F.body, pplPt) > bw - 0.25)) pplPt -= 1;
+      if (people.length) text(s, people, { x: bx, y: 6.15, w: bw, h: 0.95, fontSize: pplPt, color: P.text, align: "center", valign: "top", paraSpaceAfter: 4 });
+      }
     }
     s.addNotes(`SLIDE MỞ ĐẦU (chiếu trong lúc chờ)\nTIẾP THEO: ${items[0] ? label(items[0]) : ""}`);
   }

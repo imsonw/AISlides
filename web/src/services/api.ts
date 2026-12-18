@@ -1,0 +1,289 @@
+import {
+  DEFAULT_CHURCH,
+  DEFAULT_STANDARD_ITEMS,
+} from "../data/defaults";
+import type {
+  BackgroundPromptResult,
+  LibraryBackground,
+  LibraryItem,
+  LogEntry,
+  Program,
+  ProgramDetail,
+  ProgramJob,
+  SlideDesign,
+  SystemHealth,
+} from "../types";
+
+const LS_ACCESS_CODE_KEY = "autoslides_access_code";
+
+export function getSavedAccessCode(): string {
+  return localStorage.getItem(LS_ACCESS_CODE_KEY) || "";
+}
+
+export function setSavedAccessCode(code: string) {
+  if (code) localStorage.setItem(LS_ACCESS_CODE_KEY, code);
+  else localStorage.removeItem(LS_ACCESS_CODE_KEY);
+}
+
+export function withAccessCodeUrl(url: string): string {
+  const code = getSavedAccessCode();
+  if (!code) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}code=${encodeURIComponent(code)}`;
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const code = getSavedAccessCode();
+  const res = await fetch(url, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(code ? { "X-Access-Code": code } : {}),
+      ...(init?.headers || {}),
+    },
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || data.report || data.logs || `Lỗi HTTP ${res.status}`);
+  }
+  return data as T;
+}
+
+export async function checkHealth(): Promise<SystemHealth> {
+  try {
+    const res = await fetch("/api/health", { signal: AbortSignal.timeout(2500) });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.mode === "local") {
+        return {
+          mode: "local",
+          requiresAccessCode: Boolean(data.requiresAccessCode),
+          limits: data.limits,
+          ollamaInfo: data.ai || data.ollama,
+          checks: {
+            db: Boolean(data.checks?.db),
+            ffmpeg: Boolean(data.checks?.ffmpeg),
+            keynote: Boolean(data.checks?.keynote),
+            claude: Boolean(data.checks?.claude),
+            sqlite3: Boolean(data.checks?.sqlite3),
+            ollama: Boolean(data.checks?.ollama),
+          },
+          church: data.config?.church || DEFAULT_CHURCH,
+          standardItems: data.standardItems || DEFAULT_STANDARD_ITEMS,
+        };
+      }
+    }
+  } catch {
+    // Offline / static browser mode
+  }
+  return {
+    mode: "cloud",
+    checks: { db: false, ffmpeg: false, keynote: false, claude: false, sqlite3: false, ollama: false },
+    church: DEFAULT_CHURCH,
+    standardItems: DEFAULT_STANDARD_ITEMS,
+  };
+}
+
+export async function verifyAccessCode(code: string): Promise<boolean> {
+  const res = await fetch("/api/auth/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  if (res.ok) {
+    setSavedAccessCode(code);
+    return true;
+  }
+  return false;
+}
+
+export async function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Không đọc được tệp đã chọn."));
+    reader.readAsDataURL(file);
+  });
+}
+
+// ---- Stage 1: Submit Program Intake Job ----
+export async function submitProgramJob(payload: {
+  inputType: "text" | "pdf" | "image";
+  text?: string;
+  fileName?: string;
+  base64?: string;
+  design: SlideDesign;
+}): Promise<ProgramJob> {
+  const data = await fetchJson<{ job: ProgramJob }>("/api/program-jobs", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return data.job;
+}
+
+export function subscribeProgramJobEvents(
+  jobId: string,
+  onJob: (job: ProgramJob) => void,
+  onError?: () => void
+): () => void {
+  const es = new EventSource(withAccessCodeUrl(`/api/program-jobs/${encodeURIComponent(jobId)}/events`));
+  es.onmessage = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.data) as ProgramJob;
+      onJob(parsed);
+      if (parsed.status === "done" || parsed.status === "error") {
+        es.close();
+      }
+    } catch {
+      // ignore malformed event
+    }
+  };
+  es.onerror = () => {
+    es.close();
+    if (onError) onError();
+  };
+  return () => es.close();
+}
+
+export function subscribeJobLogs(
+  jobId: string,
+  onEntry: (entry: LogEntry) => void
+): () => void {
+  const es = new EventSource(withAccessCodeUrl(`/api/program-jobs/${encodeURIComponent(jobId)}/logs?stream=1`));
+  es.onmessage = (ev) => {
+    try {
+      onEntry(JSON.parse(ev.data) as LogEntry);
+    } catch {
+      // ignore
+    }
+  };
+  return () => es.close();
+}
+
+export function subscribeProgramLogs(
+  programId: string,
+  onEntry: (entry: LogEntry) => void
+): () => void {
+  const es = new EventSource(withAccessCodeUrl(`/api/programs/${encodeURIComponent(programId)}/logs?stream=1`));
+  es.onmessage = (ev) => {
+    try {
+      onEntry(JSON.parse(ev.data) as LogEntry);
+    } catch {
+      // ignore
+    }
+  };
+  return () => es.close();
+}
+
+export async function getProgramLogs(programId: string): Promise<{ entries: LogEntry[]; text: string }> {
+  return fetchJson<{ entries: LogEntry[]; text: string }>(
+    `/api/programs/${encodeURIComponent(programId)}/logs`
+  );
+}
+
+// ---- Stage 2: Program edits, CSDL lookup, Backgrounds, Rebuild ----
+export async function saveProgram(id: string, program: Program): Promise<ProgramDetail> {
+  return fetchJson<ProgramDetail>(`/api/programs/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ program }),
+  });
+}
+
+export async function lookupDbForProgram(
+  id: string,
+  opts: { only?: string; so?: number; ban?: string; override?: boolean; autoImport?: boolean } = {}
+) {
+  return fetchJson<{ ok: boolean; report: string; importReport: string | null; detail: ProgramDetail }>(
+    `/api/programs/${encodeURIComponent(id)}/lookup-db`,
+    { method: "POST", body: JSON.stringify({ autoImport: true, ...opts }) }
+  );
+}
+
+export async function searchDb(type: "song" | "doidap" | "bible-versions", q: string) {
+  return fetchJson<{ results: Array<Record<string, unknown>>; error?: string }>(
+    `/api/db/search?type=${encodeURIComponent(type)}&q=${encodeURIComponent(q)}`
+  );
+}
+
+export async function getLibrary(): Promise<LibraryItem[]> {
+  const data = await fetchJson<{ items: LibraryItem[] }>("/api/library");
+  return data.items;
+}
+
+export async function uploadProgramBackground(
+  id: string,
+  slot: string,
+  dataUrl: string,
+  fileName?: string
+): Promise<ProgramDetail> {
+  return fetchJson<ProgramDetail>(`/api/programs/${encodeURIComponent(id)}/backgrounds`, {
+    method: "POST",
+    body: JSON.stringify({ slot, dataUrl, fileName }),
+  });
+}
+
+export async function applyLibraryBackground(
+  id: string,
+  slot: string,
+  libraryRelKey: string
+): Promise<ProgramDetail> {
+  return fetchJson<ProgramDetail>(`/api/programs/${encodeURIComponent(id)}/backgrounds`, {
+    method: "POST",
+    body: JSON.stringify({ slot, libraryRelKey }),
+  });
+}
+
+export async function removeProgramBackground(id: string, slot: string): Promise<ProgramDetail> {
+  return fetchJson<ProgramDetail>(
+    `/api/programs/${encodeURIComponent(id)}/backgrounds?slot=${encodeURIComponent(slot)}`,
+    { method: "DELETE" }
+  );
+}
+
+export async function recommendBackgrounds(params: {
+  theme: string;
+  slotIndex: number;
+  programId?: string;
+  limit?: number;
+}): Promise<LibraryBackground[]> {
+  const data = await fetchJson<{ items: LibraryBackground[] }>("/api/backgrounds/recommend", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+  return data.items;
+}
+
+export async function saveBackgroundToLibrary(params: {
+  programId: string;
+  slot: string;
+  theme?: string;
+}): Promise<LibraryBackground> {
+  const data = await fetchJson<{ item: LibraryBackground }>("/api/backgrounds/save", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+  return data.item;
+}
+
+export async function generateBackgroundPrompt(params: {
+  program: Program;
+  programId?: string;
+  slotIndex: number;
+  openingHasText?: boolean;
+}): Promise<BackgroundPromptResult> {
+  return fetchJson<BackgroundPromptResult>("/api/backgrounds/prompt", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export async function rebuildProgram(
+  id: string,
+  program: Program,
+  design?: SlideDesign
+): Promise<{ ok: boolean; logs: string; detail: ProgramDetail }> {
+  return fetchJson<{ ok: boolean; logs: string; detail: ProgramDetail }>(
+    `/api/programs/${encodeURIComponent(id)}/rebuild`,
+    { method: "POST", body: JSON.stringify({ program, design }) }
+  );
+}

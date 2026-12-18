@@ -1,0 +1,323 @@
+{
+  "type": "tho-phuong",
+  "date": "2026-12-18",
+  "title": "LỄ THỜ PHƯỢNG CHÚA",
+  "theme": "MỌI CÁCH CHO MỌI NGƯỜI",
+  "keyVerseRef": "I Cô-rinh-tô 9:22",
+  "speakerLabel": "Giảng lời Chúa",
+  "speaker": "Mục sư Phan Thanh Quốc",
+  "host": "Chấp sự Hoàng Vũ Gia Bảo",
+  "design": "pha-cach",
+  "items": [
+    {
+      "n": 1,
+      "kind": "item",
+      "title": "Lời mời thờ phượng Thi Thiên 100"
+    },
+    {
+      "n": 2,
+      "kind": "song",
+      "title": "Thánh ca 26 Chúc Cho Đấng Ngồi Trên Ngôi",
+      "number": "26",
+      "lyrics": {
+        "order": [
+          "C1"
+        ],
+        "sections": {
+          "C1": [
+            "Chúc cho Đấng ngồi trên ngôi,",
+            "Cùng Chiên Con,",
+            "Được ngợi khen, tôn quý, vinh hiển, và quyền phép,",
+            "Cho đến đời đời,",
+            "Cho đến đời đời.",
+            "A-men, A-men, A-men!"
+          ]
+        }
+      },
+      "titleOnly": true
+    },
+    {
+      "n": 3,
+      "kind": "reading",
+      "title": "Bài Tín Điều Các Sứ Đồ",
+      "content": "tin-dieu-cac-su-do",
+      "subtitle": "Bài Tín Điều Các Sứ Đồ",
+      "titleOnly": true
+    },
+    {
+      "n": 4,
+      "kind": "item",
+      "title": "Cầu nguyện khai lễ"
+    },
+    {
+      "n": 5,
+      "kind": "item",
+      "title": "Giới thiệu và tôn vinh Chúa"
+    },
+    {
+      "n": 6,
+      "kind": "song",
+      "title": "Thánh ca 530 Danh Chúa Diệu Kỳ",
+      "number": "522",
+      "lyrics": {
+        "order": [
+          "C1",
+          "C2"
+        ],
+        "sections": {
+          "C1": [
+            "Từ ngàn xưa Chúa Trời dựng nên vũ trụ tuyệt vời,",
+            "Ngàn vì sao sáng ngời hằng đêm chiếu rọi khung trời,",
+            "Ngài dựng nên núi đồi, vực sâu, biển xanh, sông lớn,",
+            "Chúa làm nên thế gian bằng tình yêu thương vô biên.",
+            "Chúa lắng nghe thầm tiếng bé thơ khẩn thiết cầu xin,",
+            "Chúa nắm tay dìu bước những ai đặt vững niềm tin,",
+            "Chúa đoái thương tội nhân dù đi lạc lối xa nhà,",
+            "Mà lòng khoan nhân Chúa thứ tha."
+          ],
+          "C2": [
+            "Ngài ngự nơi sáng ngời quyền uy lẫy lừng bầu trời,",
+            "Vì lòng thương xót người lầm than đắm chìm trong đời,",
+            "Mà đành cam xuống trần chịu bao nhục nhằn đau đớn,",
+            "chốn đồi cao Chúa mang tội tình thay cho nhân gian.",
+            "Những tháng năm mờ tối quyết tâm nhờ Chúa lìa xa,",
+            "Hỡi những ai lạc lối đến đây tội lỗi được tha,",
+            "Hỡi những ai sầu đau buồn lo nặng trĩu bên lòng,",
+            "Người ơi mau mau đến Chúa Cha.",
+            "Đến cùng Cha."
+          ]
+        }
+      }
+    },
+    {
+      "n": 7,
+      "kind": "song",
+      "title": "Thánh ca 802 Bên Tôi Là Chúa Jêsus",
+      "number": "522",
+      "lyrics": {
+        "order": [
+          "C1",
+          "C2"
+        ],
+        "sections": {
+          "C1": [
+            "Từ ngàn xưa Chúa Trời dựng nên vũ trụ tuyệt vời,",
+            "Ngàn vì sao sáng ngời hằng đêm chiếu rọi khung trời,",
+            "Ngài dựng nên núi đồi, vực sâu, biển xanh, sông lớn,",
+            "Chúa làm nên thế gian bằng tình yêu thương vô biên.",
+            "Chúa lắng nghe thầm tiếng bé thơ khẩn thiết cầu xin,",
+            "Chúa nắm tay dìu bước những ai đặt vững niềm tin,",
+            "Chúa đoái thương tội nhân dù đi lạc lối xa nhà,",
+            "Mà lòng khoan nhân Chúa thứ tha."
+          ],
+          "C2": [
+            "Ngài ngự nơi sáng ngời quyền uy lẫy lừng bầu trời,",
+            "Vì lòng thương xót người lầm than đắm chìm trong đời,",
+            "Mà đành cam xuống trần chịu bao nhục nhằn đau đớn,",
+            "chốn đồi cao Chúa mang tội tình thay cho nhân gian.",
+            "Những tháng năm mờ tối quyết tâm nhờ Chúa lìa xa,",
+            "Hỡi những ai lạc lối đến đây tội lỗi được tha,",
+            "Hỡi những ai sầu đau buồn lo nặng trĩu bên lòng,",
+            "Người ơi mau mau đến Chúa Cha.",
+            "Đến cùng Cha."
+          ]
+        }
+      }
+    },
+    {
+      "n": 8,
+      "kind": "reading",
+      "title": "Kinh Thánh đối đáp số 25",
+      "content": "kinh-thanh-doi-dap-25"
+    },
+    {
+      "n": 9,
+      "kind": "song",
+      "title": "Thánh ca 616 Xin Thánh Linh Cảm Thúc Tôi",
+      "number": "616",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Bên đường huyên náo ấy, tôi dừng chân bỗng thấy",
+            "bao người xao xuyến với đớn đau ngược xuôi.",
+            "Tôi nguyện năng lực Ngài dẫy đầy trong lòng này,",
+            "xin tình yêu từ trời tràn tuôn nơi nơi.",
+            "Cho dù tôi yếu đuối nhưng Ngài ban sức mới",
+            "Khi bàn chân bước tới đức tin cậy trông.",
+            "Đêm ngày tôi nguyện cầu Thánh Linh Chúa Jê-sus",
+            "khiến tôi ích lợi cho bao người kia."
+          ],
+          "ĐK": [
+            "Nhanh, qua nhanh ôi biết bao cơ hội nay đã qua rồi;",
+            "chần chờ mãi chẳng ai cứu nguy họ thoát nơi khổ hình!",
+            "Dẫu nhân gian coi tôi hèn khinh, mỉa mai tôi, tôi không ngại chi.",
+            "Đường khiêm nhu cùng Jê-sus tôi bước đi theo Ngài rao ra tình yêu."
+          ],
+          "C2": [
+            "Nông trường hay xưởng máy đô thành hay núi thẳm,",
+            "Tin Lành loan khắp chốn Chúa yêu tội nhân.",
+            "Tôi truyền danh Jê-sus hy vọng cho mọi người,",
+            "cứu ân đến từ trời bình an vui tươi.",
+            "Không nề chi khốn khó, không sợ chi áp bức,",
+            "vui mừng đem ánh sáng đến cho mọi nơi.",
+            "Đêm ngày tôi nguyện cầu Thánh Linh Chúa Jê-sus",
+            "khiến tôi ích lợi cho bao người kia."
+          ]
+        }
+      }
+    },
+    {
+      "n": 10,
+      "kind": "song",
+      "title": "Thánh ca Tạ Ơn Cha Yêu Thương",
+      "lyrics": {
+        "order": [
+          "C1",
+          "ĐK",
+          "C2",
+          "ĐK"
+        ],
+        "sections": {
+          "C1": [
+            "Nơi Gô-tha Chúa chết thay vì con,",
+            "ban ơn thiêng tha thứ bao tội con.",
+            "Từ ngôi cao sang Ngài đã xuống dương trần",
+            "tìm con, cứu con, yêu con."
+          ],
+          "ĐK": [
+            "Cha nhân ái, sống trong Ngài ngập tràn thỏa vui",
+            "Chúa đưa con, Ngài hằng đắt con",
+            "về miền an thái, Ngài luôn dẫn lối,",
+            "dẫu đường đời còn nhiều khó khăn,",
+            "bước theo Ngài lòng càng vững tin nơi Cha toàn năng."
+          ],
+          "C2": [
+            "Cha yêu thương luôn đỡ nâng đời con,",
+            "ban cho con sức mới trong Ngài luôn.",
+            "Lòng con yêu Chúa, lòng con mãi yêu Ngài",
+            "vì Ngài đã yêu thương con."
+          ]
+        }
+      }
+    },
+    {
+      "n": 12,
+      "kind": "item",
+      "title": "Dâng hiến"
+    },
+    {
+      "n": 13,
+      "kind": "song",
+      "title": "Thánh ca Ơn Chúa Lòng Ghi Sâu",
+      "number": "522",
+      "lyrics": {
+        "order": [
+          "C1",
+          "C2"
+        ],
+        "sections": {
+          "C1": [
+            "Từ ngàn xưa Chúa Trời dựng nên vũ trụ tuyệt vời,",
+            "Ngàn vì sao sáng ngời hằng đêm chiếu rọi khung trời,",
+            "Ngài dựng nên núi đồi, vực sâu, biển xanh, sông lớn,",
+            "Chúa làm nên thế gian bằng tình yêu thương vô biên.",
+            "Chúa lắng nghe thầm tiếng bé thơ khẩn thiết cầu xin,",
+            "Chúa nắm tay dìu bước những ai đặt vững niềm tin,",
+            "Chúa đoái thương tội nhân dù đi lạc lối xa nhà,",
+            "Mà lòng khoan nhân Chúa thứ tha."
+          ],
+          "C2": [
+            "Ngài ngự nơi sáng ngời quyền uy lẫy lừng bầu trời,",
+            "Vì lòng thương xót người lầm than đắm chìm trong đời,",
+            "Mà đành cam xuống trần chịu bao nhục nhằn đau đớn,",
+            "chốn đồi cao Chúa mang tội tình thay cho nhân gian.",
+            "Những tháng năm mờ tối quyết tâm nhờ Chúa lìa xa,",
+            "Hỡi những ai lạc lối đến đây tội lỗi được tha,",
+            "Hỡi những ai sầu đau buồn lo nặng trĩu bên lòng,",
+            "Người ơi mau mau đến Chúa Cha.",
+            "Đến cùng Cha."
+          ]
+        }
+      }
+    },
+    {
+      "n": 14,
+      "kind": "scripture",
+      "title": "Đọc Kinh Thánh",
+      "ref": "I Cô-rinh-tô 9:19-27",
+      "version": "Bản Truyền Thống 1925",
+      "verses": [
+        {
+          "n": 19,
+          "text": "Vả, tôi đối với ai vẫn cũng là được tự do, mà tôi đành phục mọi người, hầu cho tôi được nhiều người hơn."
+        },
+        {
+          "n": 20,
+          "text": "Với người Giu-đa, tôi ở như một người Giu-đa, hầu được những người Giu-đa; với những người dưới quyền luật pháp, (dầu chính tôi chẳng ở dưới quyền luật pháp), tôi cũng ở như kẻ dưới quyền luật pháp, hầu được những người dưới quyền luật pháp;"
+        },
+        {
+          "n": 21,
+          "text": "với những người không luật pháp, (dầu đối với Đức Chúa Trời tôi không phải là không luật pháp, vì tôi ở dưới luật pháp của Đấng Christ), song tôi cũng ở như người không luật pháp, hầu được những người không luật pháp."
+        },
+        {
+          "n": 22,
+          "text": "Tôi ở yếu đuối với những người yếu đuối, hầu được những người yếu đuối; tôi đã trở nên mọi cách cho mọi người, để cứu chuộc được một vài người không cứ cách nào."
+        },
+        {
+          "n": 23,
+          "text": "Mọi điều tôi làm, thì làm vì cớ Tin lành, hầu cho tôi cũng có phần trong đó."
+        },
+        {
+          "n": 24,
+          "text": "Anh em há chẳng biết rằng trong cuộc chạy thi nơi trường đua, hết thảy đều chạy, nhưng chỉ một người được thưởng sao? Vậy, anh em hãy chạy cách nào cho được thưởng."
+        },
+        {
+          "n": 25,
+          "text": "Hết thảy những người đua tranh, tự mình chịu lấy mọi sự kiêng kỵ, họ chịu vậy để được mão triều thiên hay hư nát. Nhưng chúng ta chịu vậy để được mão triền thiên không hay hư nát."
+        },
+        {
+          "n": 26,
+          "text": "Vậy thì, tôi chạy, chẳng phải là chạy bá vơ; tôi đánh, chẳng phải là đánh gió;"
+        },
+        {
+          "n": 27,
+          "text": "song tôi đãi thân thể tôi cách nghiêm khắc, bắt nó phải phục, e rằng sau khi tôi đã giảng dạy kẻ khác, mà chính mình phải bị bỏ chăng."
+        }
+      ]
+    },
+    {
+      "n": 15,
+      "kind": "sermon",
+      "title": "MỌI CÁCH CHO MỌI NGƯỜI",
+      "kicker": "Giảng lời Chúa",
+      "ref": "I Cô-rinh-tô 9:19-27",
+      "person": "Mục sư Phan Thanh Quốc"
+    },
+    {
+      "n": 16,
+      "kind": "item",
+      "title": "Cầu nguyện đáp ứng lời Chúa"
+    },
+    {
+      "n": 17,
+      "kind": "item",
+      "title": "Cầu nguyện chung - Hát tôn vinh"
+    },
+    {
+      "n": 18,
+      "kind": "item",
+      "title": "Chúc phước",
+      "content": "chuc-phuoc"
+    }
+  ],
+  "palette": {
+    "accent": "E9C46A",
+    "base": "14213D"
+  }
+}

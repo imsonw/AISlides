@@ -7,7 +7,11 @@
     "test": "node --test tests/*.test.js",
     "check": "node --test tests/*.test.js",
     "lint-db": "node .claude/skills/church-slides/scripts/lint-db.js",
-    "extract-db": "bash .claude/skills/church-slides/scripts/extract-db.sh"
+    "extract-db": "bash .claude/skills/church-slides/scripts/extract-db.sh",
+    "server": "node server/index.js",
+    "web:dev": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
+    "start": "npm run web:build && node server/index.js"
   },
   "keywords": [],
   "author": "",
@@ -17,6 +21,7 @@
     "js-yaml": "^5.5.0",
     "jszip": "^3.10.2",
     "opentype.js": "^2.0.0",
+    "pdfjs-dist": "^6.5.438",
     "pptxgenjs": "^4.0.1",
     "sharp": "^0.35.5"
   }

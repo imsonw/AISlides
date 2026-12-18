@@ -1,0 +1,275 @@
+/**
+ * Background image library manager across 3 sources:
+ * 1) assets/backgrounds/chu-de/
+ * 2) assets/backgrounds/<group>/
+ * 3) programs/<saved-program>/background*.png|jpg|jpeg|webp
+ * Reads library-index.json + catalog.yaml, supports saving new images and AI recommendation.
+ */
+const fs = require("fs");
+const path = require("path");
+const yaml = require("js-yaml");
+const sharp = require("sharp");
+
+const ROOT = path.resolve(__dirname, "..");
+const BG_DIR = path.join(ROOT, "assets/backgrounds");
+const CHU_DE_DIR = path.join(BG_DIR, "chu-de");
+const PROGRAMS_DIR = path.join(ROOT, "programs");
+const INDEX_PATH = path.join(BG_DIR, "library-index.json");
+const CATALOG_PATH = path.join(BG_DIR, "catalog.yaml");
+const IMG_EXT_RE = /\.(png|jpe?g|webp)$/i;
+
+function readLibraryIndex() {
+  try {
+    if (fs.existsSync(INDEX_PATH)) {
+      const raw = JSON.parse(fs.readFileSync(INDEX_PATH, "utf8"));
+      return raw && typeof raw === "object" ? raw : {};
+    }
+  } catch {
+    // ignore malformed index
+  }
+  return {};
+}
+
+function writeLibraryIndex(index) {
+  fs.mkdirSync(BG_DIR, { recursive: true });
+  fs.writeFileSync(INDEX_PATH, JSON.stringify(index, null, 2) + "\n", "utf8");
+}
+
+function readCatalogYaml() {
+  try {
+    if (fs.existsSync(CATALOG_PATH)) {
+      return yaml.load(fs.readFileSync(CATALOG_PATH, "utf8")) || {};
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function slugify(s) {
+  return (
+    String(s || "bg")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[đĐ]/g, "d")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "bg"
+  );
+}
+
+function makeFileUrl(relKey) {
+  return `/api/backgrounds/file/${relKey.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+function listLibraryImages() {
+  const index = readLibraryIndex();
+  const catalog = readCatalogYaml();
+  const items = [];
+
+  // 1 & 2: assets/backgrounds/<dir>/
+  if (fs.existsSync(BG_DIR)) {
+    for (const entry of fs.readdirSync(BG_DIR, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const category = entry.name;
+      const subDir = path.join(BG_DIR, category);
+      for (const file of fs.readdirSync(subDir).sort()) {
+        if (!IMG_EXT_RE.test(file)) continue;
+        const relKey = `${category}/${file}`;
+        const idxMeta = index[relKey] || {};
+        const catMeta = catalog[relKey] || {};
+        const tags = Array.isArray(idxMeta.tags) ? idxMeta.tags : [];
+        const mood = idxMeta.mood || catMeta.mood || "";
+        const side = idxMeta.side || catMeta.side || "left";
+        const palette = idxMeta.palette || (catMeta.accent ? { accent: catMeta.accent, base: "14213D" } : null);
+        items.push({
+          id: relKey,
+          relKey,
+          name: file,
+          source: category === "chu-de" ? "chu-de" : "group",
+          category,
+          url: makeFileUrl(relKey),
+          tags,
+          mood,
+          side,
+          palette,
+          sourceTheme: idxMeta.sourceTheme || "",
+        });
+      }
+    }
+  }
+
+  // 3: programs/<saved-program>/background*.png|jpg|jpeg|webp
+  if (fs.existsSync(PROGRAMS_DIR)) {
+    for (const entry of fs.readdirSync(PROGRAMS_DIR, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith("_") || entry.name.startsWith(".")) continue;
+      const pDir = path.join(PROGRAMS_DIR, entry.name);
+      let progTheme = "";
+      try {
+        const pj = path.join(pDir, "program.json");
+        if (fs.existsSync(pj)) {
+          progTheme = JSON.parse(fs.readFileSync(pj, "utf8")).theme || "";
+        }
+      } catch {
+        // ignore
+      }
+      for (const file of fs.readdirSync(pDir).sort()) {
+        if (!/^background(?:-\d+)?\.(png|jpe?g|webp)$/i.test(file)) continue;
+        const relKey = `programs/${entry.name}/${file}`;
+        const idxMeta = index[relKey] || {};
+        const catMeta = catalog[relKey] || {};
+        items.push({
+          id: relKey,
+          relKey,
+          name: `${entry.name} · ${file}`,
+          source: "program",
+          category: entry.name,
+          url: makeFileUrl(relKey),
+          tags: Array.isArray(idxMeta.tags) ? idxMeta.tags : ["chu-de", entry.name],
+          mood: idxMeta.mood || catMeta.mood || (progTheme ? `Chủ đề: ${progTheme}` : "Ảnh chương trình cũ"),
+          side: idxMeta.side || catMeta.side || "left",
+          palette: idxMeta.palette || null,
+          sourceTheme: idxMeta.sourceTheme || progTheme,
+        });
+      }
+    }
+  }
+
+  return items;
+}
+
+function resolveLibraryFile(relKey) {
+  const clean = String(relKey || "").replace(/^\/+/, "");
+  if (!clean || clean.includes("..")) return null;
+  if (clean.startsWith("programs/")) {
+    const rest = clean.slice("programs/".length);
+    const full = path.resolve(PROGRAMS_DIR, rest);
+    if (!full.startsWith(PROGRAMS_DIR + path.sep) || !fs.existsSync(full)) return null;
+    return full;
+  }
+  const full = path.resolve(BG_DIR, clean);
+  if (!full.startsWith(BG_DIR + path.sep) || !fs.existsSync(full)) return null;
+  return full;
+}
+
+async function saveUploadedToLibrary({ buffer, filename, theme, tags, mood, side, palette, tagFn, logger }) {
+  fs.mkdirSync(CHU_DE_DIR, { recursive: true });
+  const baseSlug = slugify(theme || path.basename(filename || "background", path.extname(filename || "")));
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  let fileName = `${stamp}-${baseSlug}.png`;
+  let n = 2;
+  while (fs.existsSync(path.join(CHU_DE_DIR, fileName))) {
+    fileName = `${stamp}-${baseSlug}-${n++}.png`;
+  }
+
+  const outPath = path.join(CHU_DE_DIR, fileName);
+  const pngBuffer = await sharp(buffer)
+    .rotate()
+    .resize(1920, 1080, { fit: "cover" })
+    .png()
+    .toBuffer();
+  fs.writeFileSync(outPath, pngBuffer);
+
+  let autoMeta = {};
+  if (typeof tagFn === "function") {
+    try {
+      autoMeta = (await tagFn(pngBuffer.toString("base64"), theme)) || {};
+    } catch (err) {
+      logger?.warn(`Không tự gắn thẻ ảnh thư viện được: ${err.message}`);
+    }
+  }
+
+  const relKey = `chu-de/${fileName}`;
+  const index = readLibraryIndex();
+  index[relKey] = {
+    tags: Array.isArray(tags) && tags.length ? tags : Array.isArray(autoMeta.tags) ? autoMeta.tags : [baseSlug],
+    mood: mood || autoMeta.mood || (theme ? `Hợp chủ đề ${theme}` : "Trang nghiêm, ấm áp"),
+    side: side || autoMeta.side || "left",
+    palette: palette || autoMeta.palette || { accent: "F2C46D", base: "14213D" },
+    sourceTheme: theme || "",
+    addedAt: new Date().toISOString(),
+  };
+  writeLibraryIndex(index);
+  logger?.info(`Đã lưu ảnh mới vào thư viện: ${relKey}`);
+
+  return listLibraryImages().find((x) => x.relKey === relKey);
+}
+
+function normSearch(s) {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase();
+}
+
+function fallbackRecommend(allImages, theme = "", limit = 6) {
+  const words = normSearch(theme)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 2);
+
+  const scored = allImages.map((img) => {
+    const hay = normSearch([img.name, img.category, img.mood, img.sourceTheme, ...(img.tags || [])].join(" "));
+    let score = img.source === "chu-de" ? 4 : img.source === "program" ? 3 : 1;
+    let hits = 0;
+    for (const w of words) {
+      if (hay.includes(w)) {
+        score += 5;
+        hits++;
+      }
+    }
+    const reason =
+      hits > 0
+        ? `Khớp chủ đề "${theme}" (${img.mood || img.sourceTheme || img.category}).`
+        : img.sourceTheme
+          ? `Ảnh chủ đề "${img.sourceTheme}", tông màu trang nghiêm dễ đọc chữ.`
+          : `Ảnh nền sẵn có (${img.category}), phù hợp trình chiếu Hội Thánh.`;
+    return {
+      ...img,
+      score,
+      reason,
+      suggestedPalette: img.palette || { accent: "F2C46D", base: "14213D" },
+    };
+  });
+
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+async function recommendLibraryImages({ theme = "", slotIndex = 0, limit = 6, rankFn, logger }) {
+  const all = listLibraryImages();
+  if (all.length === 0) return [];
+
+  if (typeof rankFn === "function") {
+    try {
+      const ranked = await rankFn(all, { theme, slotIndex, limit });
+      if (Array.isArray(ranked) && ranked.length > 0) {
+        const byId = new Map(all.map((img) => [img.relKey, img]));
+        const out = [];
+        for (const r of ranked) {
+          const item = byId.get(r.relKey);
+          if (!item) continue;
+          out.push({
+            ...item,
+            reason: r.reason || `Phù hợp chủ đề "${theme}".`,
+            suggestedPalette: r.palette || item.palette || { accent: "F2C46D", base: "14213D" },
+          });
+        }
+        if (out.length > 0) return out.slice(0, limit);
+      }
+    } catch (err) {
+      logger?.warn(`AI đề xuất thư viện lỗi, chuyển sang xếp hạng theo từ khóa: ${err.message}`);
+    }
+  }
+
+  return fallbackRecommend(all, theme, limit);
+}
+
+module.exports = {
+  BG_DIR,
+  CHU_DE_DIR,
+  listLibraryImages,
+  resolveLibraryFile,
+  saveUploadedToLibrary,
+  recommendLibraryImages,
+};

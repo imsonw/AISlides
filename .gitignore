@@ -1,6 +1,10 @@
 node_modules/
+web/node_modules/
+web/dist/
+server/.tmp-jobs/
 .DS_Store
 programs/*/output/
+programs/*/output-web/
 .claude/settings.local.json
 data/
 programs/*/video/

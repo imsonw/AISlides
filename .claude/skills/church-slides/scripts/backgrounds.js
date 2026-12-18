@@ -110,7 +110,11 @@ async function makeVariants(srcPath, outDir, bgCfg, palette) {
   const T = bgCfg.targetLuminance || {};
   const f = (n) => path.join(outDir, n);
 
-  const out = { opening: f("bg-opening.jpg"), title: f("bg-title.jpg"), content: f("bg-content.jpg"), crops: [] };
+  const out = { opening: f("bg-opening.jpg"), openingRaw: null, title: f("bg-title.jpg"), content: f("bg-content.jpg"), crops: [] };
+  if (!usingPlaceholder) {
+    out.openingRaw = f("bg-opening-raw.jpg");
+    await sharp(base).jpeg({ quality: 94 }).toFile(out.openingRaw);
+  }
   await leftFade(base, out.opening, bgCfg);
   await blurDark(base, out.title, bgCfg.title, T.title ?? 0.18);
   await blurDark(base, out.content, bgCfg.content, T.content ?? 0.13);

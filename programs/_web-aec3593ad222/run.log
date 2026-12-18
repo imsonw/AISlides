@@ -1,0 +1,4 @@
+[22:24:13] [INFO] Bắt đầu phiên _web-aec3593ad222 (đầu vào: image, style: pha-cach)
+[22:24:13] [INFO] Đã chuẩn hóa ảnh (Screenshot 2026-12-18 at 10.05.12 PM.png) -> PNG (55 KB)
+[22:24:13] [INFO] Gọi model gemma4:12b (vision=true, ctx=8192)...
+[22:27:13] [ERROR] The operation was aborted due to timeout

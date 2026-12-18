@@ -1,0 +1,74 @@
+[21:53:25] [INFO] Bắt đầu phiên _web-8df654ceccdf (đầu vào: pdf, style: pha-cach)
+[21:53:25] [INFO] Trích xuất PDF: ThoPhuong.pdf
+[21:53:25] [INFO] Đã đọc 2 trang PDF (3136 ký tự).
+[21:53:25] [INFO] Gọi model qwen2.5-coder:14b (vision=false, ctx=6144)...
+[21:55:08] [INFO] Đã xuất program.json (17 mục, chủ đề: "MỌI CÁCH CHO MỌI NGƯỜI").
+[21:55:08] [INFO] Chạy script: make-noi-dung.js _web-8df654ceccdf
+[21:55:08] [INFO]   ĐÃ TẠO: programs/_web-8df654ceccdf/noi-dung.md (10 mục cần dán)
+[21:55:08] [INFO] Chạy script: lookup-db.js _web-8df654ceccdf
+[21:55:08] [INFO]   Kết quả tra CSDL cho programs/_web-8df654ceccdf:
+[21:55:08] [INFO]   ⚠️ Thánh ca 26 Chúc Cho Đấng Ngồi Trên Ngôi → Thánh Ca 26 "CHÚC CHO ĐẤNG NGỒI TRÊN NGÔI" — 1 câu, 0 điệp khúc, 7 dòng. Mở đầu: "Chúc cho Đấng ngồi trên ngôi,"  [tựa gần đúng; còn bài trùng tựa: Lê Anh Đông 27, Trần Hiếu Toàn 12]
+[21:55:08] [INFO]   ⚠️ Thánh ca 530 Danh Chúa Diệu Kỳ → Thánh Ca 522 "CHÚA" — 2 câu, 0 điệp khúc, 18 dòng. Mở đầu: "Từ ngàn xưa Chúa Trời dựng nên vũ trụ tuyệt vời,"  [tựa gần đúng; còn bài trùng tựa: Thánh Ca 530]
+[21:55:08] [INFO]   ⚠️ Thánh ca 802 Bên Tôi Là Chúa Jêsus → Thánh Ca 522 "CHÚA" — 2 câu, 0 điệp khúc, 18 dòng. Mở đầu: "Từ ngàn xưa Chúa Trời dựng nên vũ trụ tuyệt vời,"  [tựa gần đúng; còn bài trùng tựa: Thánh Ca 802, Tôn Vinh Chúa Hằng Hữu 175, Tiến Nguyễn 33]
+[21:55:08] [INFO]   ✅ Kinh Thánh đối đáp số 25 → Kinh Thánh Đối Đáp số 25 "An Tâm Do Xác Tín" — 6 cặp HD/HT. Mở đầu: "HD: Vì hết thảy kẻ nào được Thánh Linh của Đức Chúa Trời dắt dẫn, đều là con củ…"
+[21:55:08] [INFO]   ⚠️ Thánh ca 616 Xin Thánh Linh Cảm Thúc Tôi → Thánh Ca 616 "XIN THÁNH LINH CẢM THÚC TÔI" — 2 câu, 2 điệp khúc, 28 dòng. Mở đầu: "Bên đường huyên náo ấy, tôi dừng chân bỗng thấy"  [tựa gần đúng]
+[21:55:08] [INFO]   ⚠️ Thánh ca Tạ Ơn Cha Yêu Thương → Tôn Vinh Chúa Hằng Hữu 333 "CHA YÊU THƯƠNG" — 2 câu, 2 điệp khúc, 22 dòng. Mở đầu: "Nơi Gô-tha Chúa chết thay vì con,"  [tựa gần đúng; còn bài trùng tựa: Tôn Vinh Chúa Hằng Hữu 356, David Đông 236, Bùi Trung Nhơn 34; Tôn Vinh Chúa Hằng Hữu (không phải Thánh Ca 903, slide tựa sẽ không ghi số)]
+[21:55:08] [INFO]   ⚠️ Thánh ca Ơn Chúa Lòng Ghi Sâu → Thánh Ca 522 "CHÚA" — 2 câu, 0 điệp khúc, 18 dòng. Mở đầu: "Từ ngàn xưa Chúa Trời dựng nên vũ trụ tuyệt vời,"  [tựa gần đúng; còn bài trùng tựa: Thánh Ca 682, Tôn Vinh Chúa Hằng Hữu 231]
+[21:55:08] [INFO]   ✅ Kinh Thánh I Cô-rinh-tô 9:19-27 → I Cô-rinh-tô 9:19-27 — Bản Truyền Thống 1925: 9 câu. Câu đầu: "19 Vả, tôi đối với ai vẫn cũng là được tự do, mà tôi đành phục mọi người, hầu cho tôi đượ…"
+[21:55:08] [INFO]   ✅ 2 điền được · ⚠️ 6 cần xem lại · • 0 giữ nguyên/bỏ qua
+[21:55:08] [INFO]   Đã ghi vào programs/_web-8df654ceccdf/noi-dung.md (mục từ CSDL có dòng <!-- csdl:... -->). CHỜ NGƯỜI DÙNG XÁC NHẬN rồi mới chạy import-noi-dung.js.
+[21:55:08] [INFO] Chạy script: import-noi-dung.js _web-8df654ceccdf
+[21:55:08] [INFO]   ✅ Thánh ca 26 Chúc Cho Đấng Ngồi Trên Ngôi (TC 26): 1 đoạn, 6 dòng, thứ tự C1
+[21:55:08] [INFO]   ✅ Thánh ca 530 Danh Chúa Diệu Kỳ (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[21:55:08] [INFO]   ✅ Thánh ca 802 Bên Tôi Là Chúa Jêsus (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[21:55:08] [INFO]   ✅ Thư viện kinh-thanh-doi-dap-25: đã lưu 12 dòng vào library/noi-dung/kinh-thanh-doi-dap-25.md
+[21:55:08] [INFO]   ✅ Thánh ca 616 Xin Thánh Linh Cảm Thúc Tôi (TC 616): 3 đoạn, 20 dòng, thứ tự C1 → ĐK → C2 → ĐK
+[21:55:08] [INFO]   ✅ Thánh ca Tạ Ơn Cha Yêu Thương: 3 đoạn, 13 dòng, thứ tự C1 → ĐK → C2 → ĐK
+[21:55:08] [INFO]   ✅ Thánh ca Ơn Chúa Lòng Ghi Sâu (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[21:55:08] [INFO]   ✅ I Cô-rinh-tô 9:19-27: 9 câu (Bản Truyền Thống 1925)
+[21:55:08] [INFO]   ·  Thư viện chuc-phuoc: trống (giữ nguyên)
+[21:55:08] [INFO] Hoàn tất Chặng 1: sẵn sàng xác nhận khung Chương trình.
+[22:00:25] [INFO] Chạy script: make-noi-dung.js _web-8df654ceccdf
+[22:00:25] [INFO]   noi-dung.md đã có đủ các mục.
+[22:00:25] [INFO] Chạy script: lookup-db.js _web-8df654ceccdf
+[22:00:25] [INFO]   Kết quả tra CSDL cho programs/_web-8df654ceccdf:
+[22:00:25] [INFO]   • Thánh ca 530 Danh Chúa Diệu Kỳ: đã có lời trong program.json, bỏ qua
+[22:00:25] [INFO]   • Thánh ca 802 Bên Tôi Là Chúa Jêsus: đã có lời trong program.json, bỏ qua
+[22:00:25] [INFO]   • Kinh Thánh đối đáp số 25: đã có trong thư viện (library/noi-dung/kinh-thanh-doi-dap-25.md), bỏ qua
+[22:00:25] [INFO]   • Thánh ca 616 Xin Thánh Linh Cảm Thúc Tôi: đã có lời trong program.json, bỏ qua
+[22:00:25] [INFO]   • Thánh ca Tạ Ơn Cha Yêu Thương: đã có lời trong program.json, bỏ qua
+[22:00:25] [INFO]   • Thánh ca Ơn Chúa Lòng Ghi Sâu: đã có lời trong program.json, bỏ qua
+[22:00:25] [INFO]   • Kinh Thánh I Cô-rinh-tô 9:19-27: đã có nội dung trong program.json, bỏ qua
+[22:00:25] [INFO]   ✅ 0 điền được · ⚠️ 0 cần xem lại · • 7 giữ nguyên/bỏ qua
+[22:00:25] [INFO] Chạy script: import-noi-dung.js _web-8df654ceccdf
+[22:00:25] [INFO]   ✅ Thánh ca 26 Chúc Cho Đấng Ngồi Trên Ngôi (TC 26): 1 đoạn, 6 dòng, thứ tự C1
+[22:00:25] [INFO]   ✅ Thánh ca 530 Danh Chúa Diệu Kỳ (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[22:00:25] [INFO]   ✅ Thánh ca 802 Bên Tôi Là Chúa Jêsus (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[22:00:25] [INFO]   ·  Thư viện kinh-thanh-doi-dap-25: đã có, nội dung giống hệt (không đổi)
+[22:00:25] [INFO]   ✅ Thánh ca 616 Xin Thánh Linh Cảm Thúc Tôi (TC 616): 3 đoạn, 20 dòng, thứ tự C1 → ĐK → C2 → ĐK
+[22:00:25] [INFO]   ✅ Thánh ca Tạ Ơn Cha Yêu Thương: 3 đoạn, 13 dòng, thứ tự C1 → ĐK → C2 → ĐK
+[22:00:25] [INFO]   ✅ Thánh ca Ơn Chúa Lòng Ghi Sâu (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[22:00:25] [INFO]   ✅ I Cô-rinh-tô 9:19-27: 9 câu (Bản Truyền Thống 1925)
+[22:00:25] [INFO]   ·  Thư viện chuc-phuoc: trống (giữ nguyên)
+[22:00:27] [INFO] Chạy script: make-noi-dung.js _web-8df654ceccdf
+[22:00:27] [INFO]   noi-dung.md đã có đủ các mục.
+[22:00:27] [INFO] Chạy script: lookup-db.js _web-8df654ceccdf
+[22:00:27] [INFO]   Kết quả tra CSDL cho programs/_web-8df654ceccdf:
+[22:00:27] [INFO]   • Thánh ca 530 Danh Chúa Diệu Kỳ: đã có lời trong program.json, bỏ qua
+[22:00:27] [INFO]   • Thánh ca 802 Bên Tôi Là Chúa Jêsus: đã có lời trong program.json, bỏ qua
+[22:00:27] [INFO]   • Kinh Thánh đối đáp số 25: đã có trong thư viện (library/noi-dung/kinh-thanh-doi-dap-25.md), bỏ qua
+[22:00:27] [INFO]   • Thánh ca 616 Xin Thánh Linh Cảm Thúc Tôi: đã có lời trong program.json, bỏ qua
+[22:00:27] [INFO]   • Thánh ca Tạ Ơn Cha Yêu Thương: đã có lời trong program.json, bỏ qua
+[22:00:27] [INFO]   • Thánh ca Ơn Chúa Lòng Ghi Sâu: đã có lời trong program.json, bỏ qua
+[22:00:27] [INFO]   • Kinh Thánh I Cô-rinh-tô 9:19-27: đã có nội dung trong program.json, bỏ qua
+[22:00:27] [INFO]   ✅ 0 điền được · ⚠️ 0 cần xem lại · • 7 giữ nguyên/bỏ qua
+[22:00:27] [INFO] Chạy script: import-noi-dung.js _web-8df654ceccdf
+[22:00:27] [INFO]   ✅ Thánh ca 26 Chúc Cho Đấng Ngồi Trên Ngôi (TC 26): 1 đoạn, 6 dòng, thứ tự C1
+[22:00:27] [INFO]   ✅ Thánh ca 530 Danh Chúa Diệu Kỳ (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[22:00:27] [INFO]   ✅ Thánh ca 802 Bên Tôi Là Chúa Jêsus (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[22:00:27] [INFO]   ·  Thư viện kinh-thanh-doi-dap-25: đã có, nội dung giống hệt (không đổi)
+[22:00:27] [INFO]   ✅ Thánh ca 616 Xin Thánh Linh Cảm Thúc Tôi (TC 616): 3 đoạn, 20 dòng, thứ tự C1 → ĐK → C2 → ĐK
+[22:00:27] [INFO]   ✅ Thánh ca Tạ Ơn Cha Yêu Thương: 3 đoạn, 13 dòng, thứ tự C1 → ĐK → C2 → ĐK
+[22:00:27] [INFO]   ✅ Thánh ca Ơn Chúa Lòng Ghi Sâu (TC 522): 2 đoạn, 17 dòng, thứ tự C1 → C2
+[22:00:27] [INFO]   ✅ I Cô-rinh-tô 9:19-27: 9 câu (Bản Truyền Thống 1925)
+[22:00:27] [INFO]   ·  Thư viện chuc-phuoc: trống (giữ nguyên)
