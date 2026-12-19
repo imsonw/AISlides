@@ -132,6 +132,10 @@ export interface StandardItemRule {
   content?: string;
   bg?: string;
   showPerson?: boolean;
+  /** Không dựng slide tựa, chỉ giữ các bài hát ngay dưới mục. */
+  songsOnly?: boolean;
+  /** Mặc định chỉ 1 slide tựa (không chiếu lời). */
+  titleOnly?: boolean;
 }
 
 export interface AiProfileInfo {
@@ -259,4 +263,15 @@ export interface PdfJob {
     layoutWarnings: number;
     layoutErrors: number;
   } | null;
+}
+
+/** Một kết quả tìm bài trong CSDL (server/song-search.js). */
+export interface DbSongHit {
+  ID: number;
+  So: number;
+  Ten: string;
+  cat: number;
+  TheLoai: string;
+  match: "so" | "ten" | "dau" | "chua" | "loi";
+  Lines: string[];
 }

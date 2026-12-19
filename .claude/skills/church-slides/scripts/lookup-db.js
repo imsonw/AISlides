@@ -46,7 +46,7 @@ const q = (sql) => {
   return out.trim() ? JSON.parse(out) : [];
 };
 const esc = (s) => String(s).replace(/'/g, "''");
-const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐÐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+const norm = C.norm;
 const tokens = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐÐ]/g, "d").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const similar = (a, b) => {
   const A = new Set(tokens(a)), B = new Set(tokens(b));

@@ -1,35 +1,23 @@
-import { useState, useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  BookmarkPlus,
-  Check,
-  CheckCircle2,
-  ChevronDown,
   ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Database,
   Download,
-  Edit3,
   Hammer,
-  ImagePlus,
-  Library,
   Loader2,
-  Package,
+  Moon,
+  Pencil,
   Plus,
-  Search,
+  Settings2,
   Sparkles,
-  Trash2,
-  Upload,
-  Wand2,
+  Sun,
   X,
 } from "lucide-react";
-import { VI } from "../i18n/vi";
-import { DEFAULT_PALETTE, PALETTE_PRESETS } from "../data/defaults";
+import { VI, fmt } from "../i18n/vi";
+import { DEFAULT_PALETTE } from "../data/defaults";
 import type {
   BackgroundPromptResult,
+  DbSongHit,
   ItemKind,
   LibraryBackground,
   LibraryItem,
@@ -39,10 +27,10 @@ import type {
   ProgramType,
   ScriptureVerse,
   SermonPoint,
-  SlideDesign,
+  StandardItemRule,
 } from "../types";
 import {
-  estimateItemSlides,
+  normText,
   fixDivineNames,
   getItemSourceStatus,
   lyricsToEditableText,
@@ -51,28 +39,32 @@ import {
   versesToEditableText,
 } from "../utils/parser";
 import { buildPreviewSlides } from "../utils/slideModel";
+import { keyVerseText } from "../utils/keyVerse";
 import * as api from "../services/api";
-import { SlideCanvas } from "./SlideCanvas";
-import { DebugLogPanel } from "./DebugLogPanel";
 import { LibraryRecommendModal, PromptModal } from "./BackgroundModals";
+import { ItemRow } from "./stage2/ItemRow";
+import { ThemePanel } from "./stage2/ThemePanel";
+import { PreviewPanel, groupSlides } from "./stage2/PreviewPanel";
+import { CheckPanel } from "./stage2/CheckPanel";
+import { AddItemPanel } from "./stage2/AddItemPanel";
+import { hitLabel } from "./stage2/SongSearch";
 
 interface Props {
   detail: ProgramDetail;
   program: Program;
   libraryItems: LibraryItem[];
+  standardItems?: StandardItemRule[];
   church: { denomination: string; branch: string; address: string };
   hasDb: boolean;
   logText: string;
+  dark: boolean;
   onChangeProgram: (next: Program) => void;
   onUpdateDetail: (next: ProgramDetail) => void;
+  onBack: () => void;
+  onOpenSystem: () => void;
+  onToggleDark: () => void;
+  onLibraryChanged: () => void;
 }
-
-const BIBLE_VERSIONS = [
-  "Bản Truyền Thống 1925",
-  "Bản Truyền Thống Hiệu Đính",
-  "Bản Dịch Mới",
-  "Bản Phổ Thông",
-];
 
 function slotNameAt(index: number): string {
   return index === 0 ? "background.png" : `background-${index + 1}.png`;
@@ -84,18 +76,42 @@ function slotIndexFromName(name: string): number {
   return m ? Math.max(1, parseInt(m[1], 10) - 1) : 0;
 }
 
+function formatDateShort(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  return m ? `CN ${m[3]}/${m[2]}/${m[1]}` : iso || "";
+}
+
+const FIELD_LABEL = "mb-1 block text-[11.5px] font-semibold text-[var(--text-muted)]";
+const FIELD_INPUT =
+  "w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-white)] px-3 py-2 text-sm focus:border-[var(--gold-primary)] focus:outline-none";
+
 export function Stage2Workspace({
   detail,
   program,
   libraryItems,
+  standardItems = [],
   church,
   hasDb,
   logText,
+  dark,
   onChangeProgram,
   onUpdateDetail,
+  onBack,
+  onOpenSystem,
+  onToggleDark,
+  onLibraryChanged,
 }: Props) {
-  // Khối A state
+  const W = VI.ws;
+
+  // Bố cục
+  const [tab, setTab] = useState<"program" | "theme">("program");
+  const [filter, setFilter] = useState<"all" | "missing">("all");
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [showMeta, setShowMeta] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+
+  // Sửa nội dung
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [draftText, setDraftText] = useState("");
   const [draftRef, setDraftRef] = useState("");
@@ -103,21 +119,21 @@ export function Stage2Workspace({
   const [draftLabel, setDraftLabel] = useState("");
   const [draftPerformer, setDraftPerformer] = useState("");
 
-  const [dbModalIdx, setDbModalIdx] = useState<number | null>(null);
-  const [dbQuery, setDbQuery] = useState("");
-  const [dbResults, setDbResults] = useState<Array<Record<string, unknown>>>([]);
-  const [dbLoading, setDbLoading] = useState(false);
+  // Thêm mục: vị trí chèn (program.items.length = cuối danh sách), null = đóng
+  const [addAt, setAddAt] = useState<number | null>(null);
+  const [addBusy, setAddBusy] = useState(false);
+  const [addError, setAddError] = useState("");
   const [busyLookup, setBusyLookup] = useState(false);
 
-  // Khối B state: dynamic background slots
+  // Ảnh nền
   const initialMaxIdx = Math.max(
     1,
     ...(detail.bgFiles || []).map((f) => slotIndexFromName(f))
   );
-  const [extraCount, setExtraCount] = useState(initialMaxIdx); // index 0 = main, 1..extraCount = extra
+  const [extraCount, setExtraCount] = useState(initialMaxIdx); // 0 = nền chủ đề, 1..extraCount = nền phụ
   const [bgBust, setBgBust] = useState(0);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
-  const [savedSlotNotice, setSavedSlotNotice] = useState<string | null>(null);
+  const [savedSlotNotice, setSavedSlotNotice] = useState<{ slot: string; ok: boolean; text: string } | null>(null);
 
   const [libModalSlot, setLibModalSlot] = useState<string | null>(null);
   const [libModalLoading, setLibModalLoading] = useState(false);
@@ -127,17 +143,17 @@ export function Stage2Workspace({
   const [promptModalLoading, setPromptModalLoading] = useState(false);
   const [promptModalData, setPromptModalData] = useState<BackgroundPromptResult | null>(null);
 
-  // Khối C state: build, preview, swipe
+  // Dựng & xem trước
   const [busyBuild, setBusyBuild] = useState(false);
   const [buildError, setBuildError] = useState("");
   const [selectedSlideIdx, setSelectedSlideIdx] = useState(0);
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   const statuses = useMemo(
     () => program.items.map((it) => getItemSourceStatus(it, libraryItems)),
     [program.items, libraryItems]
   );
-  const missingCount = statuses.filter((s) => s.source === "missing").length;
+  const missingIdx = statuses.flatMap((s, i) => (s.source === "missing" ? [i] : []));
+  const missingCount = missingIdx.length;
 
   const slotNames = useMemo(
     () => Array.from({ length: extraCount + 1 }, (_, i) => slotNameAt(i)),
@@ -163,11 +179,67 @@ export function Stage2Workspace({
     () => buildPreviewSlides(program, libraryItems, availableBgUrls, church),
     [program, libraryItems, availableBgUrls, church]
   );
-  const activeSlide = slides[Math.min(selectedSlideIdx, Math.max(0, slides.length - 1))];
+  const groups = useMemo(() => groupSlides(slides), [slides]);
+  const slideCountByItem = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const g of groups) m.set(g.itemIdx, (m.get(g.itemIdx) || 0) + g.count);
+    return m;
+  }, [groups]);
+  const activeIdx = Math.min(selectedSlideIdx, Math.max(0, slides.length - 1));
+
+  const itemName = (i: number) => fmt(W.itemLabel, { n: program.items[i]?.n ?? i + 1 });
+
+  // Đánh lại số Mục khi danh sách đang đánh số liền 1..N (giữ nguyên nếu chương trình gốc đánh số khác).
+  const commitItems = (items: ProgramItem[], base: Program = program) => {
+    const sequential = base.items.every((it, i) => it.n === i + 1);
+    const next = { ...base, items: sequential ? items.map((it, i) => ({ ...it, n: i + 1 })) : items };
+    onChangeProgram(next);
+    return next;
+  };
+
+  const duplicateItem = (idx: number) => {
+    const items = [...program.items];
+    items.splice(idx + 1, 0, structuredClone(program.items[idx]));
+    commitItems(items);
+    setOpenIdx(idx + 1);
+  };
+
+  const moveItemTo = (from: number, to: number) => {
+    if (from === to) return;
+    const items = [...program.items];
+    const [picked] = items.splice(from, 1);
+    items.splice(to, 0, picked);
+    commitItems(items);
+    setOpenIdx(null);
+  };
+
+  const toggleItem = (idx: number) => {
+    if (openIdx === idx) {
+      setOpenIdx(null);
+      return;
+    }
+    setOpenIdx(idx);
+    const g = groups.find((x) => x.itemIdx === idx);
+    if (g) setSelectedSlideIdx(g.first);
+  };
+
+  const showMissing = () => {
+    setTab("program");
+    setFilter("missing");
+    if (missingIdx.length) toggleItem(missingIdx[0]);
+  };
 
   // ---- Khối A helpers ----
   const updateItem = (idx: number, patch: Partial<ProgramItem>) => {
-    const items = program.items.map((it, i) => (i === idx ? { ...it, ...patch } : it));
+    const items = program.items.map((it, i) => {
+      if (i !== idx) return it;
+      const next = { ...it, ...patch };
+      // câu gốc theo các câu của phần đọc: đổi phần đọc / lời câu thì cập nhật lời câu gốc
+      if (next.kind === "scripture" && next.keyVerse?.ref && ("verses" in patch || "ref" in patch)) {
+        next.keyVerse = { ...next.keyVerse, text: keyVerseText(next, next.keyVerse.ref) };
+      }
+      return next;
+    });
     onChangeProgram({ ...program, items });
   };
 
@@ -177,19 +249,128 @@ export function Stage2Workspace({
     const items = [...program.items];
     const [picked] = items.splice(idx, 1);
     items.splice(target, 0, picked);
-    onChangeProgram({ ...program, items });
+    commitItems(items);
+    if (openIdx === idx) setOpenIdx(target);
   };
 
   const removeItem = (idx: number) => {
-    onChangeProgram({ ...program, items: program.items.filter((_, i) => i !== idx) });
+    commitItems(program.items.filter((_, i) => i !== idx));
+    setOpenIdx(null);
   };
 
-  const addItem = () => {
-    const nextN = program.items.reduce((m, it) => (it.n && it.n > m ? it.n : m), 0) + 1;
-    onChangeProgram({
-      ...program,
-      items: [...program.items, { n: nextN, kind: "item", title: "Mục mới" }],
-    });
+  // ---- Thêm mục & tra CSDL ----
+  const openAddPanel = (at: number) => {
+    setAddAt(at);
+    setAddError("");
+    setFilter("all");
+    setOpenIdx(null);
+  };
+
+  /** Chèn mục ở addAt, mở mục đó, trả về chương trình mới. */
+  const insertItem = (item: ProgramItem): { next: Program; at: number } => {
+    const at = addAt ?? program.items.length;
+    const items = [...program.items];
+    items.splice(at, 0, item);
+    const next = commitItems(items);
+    setOpenIdx(at);
+    return { next, at };
+  };
+
+  const titleFromDb = (t: string) =>
+    fixDivineNames(t.toLocaleLowerCase("vi").replace(/(^|\s)(\p{L})/gu, (_m, a: string, b: string) => a + b.toLocaleUpperCase("vi")));
+
+  /** Mục bài hát từ một kết quả tìm CSDL (lời đã làm sạch ở server qua db-clean). */
+  // bài hát có quy tắc "chỉ slide tựa" trong muc-chuan.yaml (vd Chúc Cho Đấng Ngồi Trên Ngôi)
+  const songTitleOnly = (title: string) => {
+    const t = normText(title);
+    return standardItems.some(
+      (r) => r.kind === "song" && r.titleOnly && [r.name, ...(r.aliases || [])].some((c) => t.startsWith(normText(c)))
+    );
+  };
+
+  const songPatchFromHit = (hit: DbSongHit): Partial<ProgramItem> => ({
+    kind: "song",
+    title: titleFromDb(hit.Ten),
+    label: hit.cat === 1 ? `Thánh ca ${hit.So}` : undefined,
+    number: hit.cat === 1 ? String(hit.So).padStart(3, "0") : undefined,
+    lyrics: parseSongText(hit.Lines.join("\n")).lyrics,
+    titleOnly: songTitleOnly(titleFromDb(hit.Ten)),
+    _source: "db",
+    _dbInfo: hitLabel(hit),
+  });
+
+  /** Lưu chương trình rồi chạy lookup-db.js cho một mục (--only), nhập kết quả về. */
+  const lookupOne = async (
+    next: Program,
+    only: string,
+    opts: { ban?: string; override?: boolean } = {},
+    scriptureIdx?: number
+  ) => {
+    await api.saveProgram(detail.id, next);
+    const res = await api.lookupDbForProgram(detail.id, { only, autoImport: true, ...opts });
+    let prog = res.detail.program;
+    // Câu Kinh Thánh vừa tra (ghi đè) từ CSDL: gắn nhãn nguồn "Từ CSDL" cho đúng.
+    if (scriptureIdx !== undefined && prog.items[scriptureIdx]?.verses?.length) {
+      prog = {
+        ...prog,
+        items: prog.items.map((it, i) => (i === scriptureIdx ? { ...it, _source: "db" as const } : it)),
+      };
+      await api.saveProgram(detail.id, prog);
+    }
+    onUpdateDetail(res.detail);
+    onChangeProgram(prog);
+    onLibraryChanged();
+    return prog;
+  };
+
+  const handleAddSong = (hit: DbSongHit) => {
+    insertItem(songPatchFromHit(hit) as ProgramItem);
+    setAddAt(null);
+  };
+
+  const handleAddPlain = (kind: ItemKind, title: string) => {
+    insertItem({ kind, title });
+    setAddAt(null);
+  };
+
+  const handleAddScripture = async (ref: string, version: string) => {
+    const { next, at } = insertItem({ kind: "scripture", title: W.add.scriptureTitle, ref, version });
+    if (!hasDb) return setAddAt(null);
+    setAddBusy(true);
+    try {
+      const after = await lookupOne(next, ref, { ban: version, override: true }, at);
+      if (after.items[at]?.verses?.length) setAddAt(null);
+      else {
+        setAddError(W.add.lookupFail);
+        setAddAt(at + 1);
+      }
+    } catch {
+      setAddError(W.add.lookupFail);
+      setAddAt(at + 1);
+    } finally {
+      setAddBusy(false);
+    }
+  };
+
+  const handleAddReading = async (n: number) => {
+    const content = `kinh-thanh-doi-dap-${n}`;
+    const { next, at } = insertItem({ kind: "reading", title: fmt(W.add.readingTitle, { n }), content });
+    if (!hasDb) return setAddAt(null);
+    setAddBusy(true);
+    try {
+      await lookupOne(next, content);
+      const lib = await api.getLibrary();
+      if (lib.some((l) => l.id === content && !l.isMissing)) setAddAt(null);
+      else {
+        setAddError(W.add.lookupFail);
+        setAddAt(at + 1);
+      }
+    } catch {
+      setAddError(W.add.lookupFail);
+      setAddAt(at + 1);
+    } finally {
+      setAddBusy(false);
+    }
   };
 
   const openEditor = (idx: number) => {
@@ -279,70 +460,23 @@ export function Stage2Workspace({
       const res = await api.lookupDbForProgram(detail.id, { autoImport: true });
       onUpdateDetail(res.detail);
       onChangeProgram(res.detail.program);
+      onLibraryChanged();
     } finally {
       setBusyLookup(false);
     }
   };
 
-  const handleQuickBibleVersion = async (idx: number, version: string) => {
-    const it = program.items[idx];
-    const nextItems = program.items.map((x, i) => (i === idx ? { ...x, version } : x));
-    const nextProg = { ...program, items: nextItems };
-    onChangeProgram(nextProg);
-
-    if (hasDb && it.ref) {
-      setBusyLookup(true);
-      try {
-        await api.saveProgram(detail.id, nextProg);
-        const res = await api.lookupDbForProgram(detail.id, {
-          only: it.ref,
-          ban: version,
-          override: true,
-          autoImport: true,
-        });
-        onUpdateDetail(res.detail);
-        onChangeProgram(res.detail.program);
-      } finally {
-        setBusyLookup(false);
-      }
-    }
-  };
-
-  const openDbSearch = async (idx: number) => {
-    const it = program.items[idx];
-    const q = it.kind === "reading" ? "12" : it.number || it.title || "";
-    setDbModalIdx(idx);
-    setDbQuery(q);
-    await runDbSearch(it.kind === "reading" ? "doidap" : "song", q);
-  };
-
-  const runDbSearch = async (type: "song" | "doidap", q: string) => {
-    setDbLoading(true);
+  const handleScriptureLookup = async (idx: number, ref: string, version: string) => {
+    const items = program.items.map((x, i) => (i === idx ? { ...x, ref, version } : x));
+    const next = { ...program, items };
+    onChangeProgram(next);
+    if (!hasDb || !ref) return;
+    setBusyLookup(true);
     try {
-      const res = await api.searchDb(type, q);
-      setDbResults(res.results || []);
+      await lookupOne(next, ref, { ban: version, override: true }, idx);
     } finally {
-      setDbLoading(false);
+      setBusyLookup(false);
     }
-  };
-
-  const applyDbRow = (row: Record<string, unknown>) => {
-    if (dbModalIdx === null) return;
-    const it = program.items[dbModalIdx];
-    if (it.kind === "song") {
-      const parsed = parseSongText(String(row.Loi || ""));
-      const so = Number(row.So || 0);
-      const cat = Number(row.cat || 1);
-      updateItem(dbModalIdx, {
-        title: String(row.Ten || it.title),
-        label: cat === 1 && so ? `Thánh ca ${so}` : it.label,
-        ...(cat === 1 && so ? { number: String(so).padStart(3, "0") } : {}),
-        lyrics: parsed.lyrics,
-        _source: "db",
-        _dbInfo: `${String(row.TheLoai || "Thánh ca")} ${so}`,
-      });
-    }
-    setDbModalIdx(null);
   };
 
   // ---- Khối B helpers ----
@@ -365,18 +499,33 @@ export function Stage2Workspace({
     setBgBust((b) => b + 1);
   };
 
+  // thư viện: xếp theo từ khoá chủ đề, không gọi AI
+  const loadLibrary = () =>
+    api.recommendBackgrounds({
+      theme: program.theme || program.title || "",
+      slotIndex: 0,
+      programId: detail.id,
+      limit: 300,
+      ai: false,
+    });
+
+  const handleAddToLibrary = async (file: File, category: string): Promise<string | null> => {
+    try {
+      const dataUrl = await api.fileToBase64(file);
+      await api.saveBackgroundToLibrary({ dataUrl, fileName: file.name, category, theme: program.theme || "" });
+      setLibModalItems(await loadLibrary());
+      return null;
+    } catch (err) {
+      return (err as Error).message;
+    }
+  };
+
   const handleOpenLibraryAi = async (slot: string) => {
     setLibModalSlot(slot);
     setLibModalLoading(true);
     setLibModalItems([]);
     try {
-      const items = await api.recommendBackgrounds({
-        theme: program.theme || program.title || "",
-        slotIndex: slotIndexFromName(slot),
-        programId: detail.id,
-        limit: 6,
-      });
-      setLibModalItems(items);
+      setLibModalItems(await loadLibrary());
     } finally {
       setLibModalLoading(false);
     }
@@ -431,11 +580,15 @@ export function Stage2Workspace({
         programId: detail.id,
         slot,
         theme: program.theme || program.title,
+        openingHasText: Boolean(program.openingHasText),
       });
-      setSavedSlotNotice(slot);
-      setTimeout(() => setSavedSlotNotice(null), 2500);
+      setSavedSlotNotice({ slot, ok: true, text: W.savedToLibrary });
+    } catch (err) {
+      // ảnh có chữ in sẵn / đã có trong thư viện → server từ chối, báo ngay dưới ô
+      setSavedSlotNotice({ slot, ok: false, text: (err as Error).message });
     } finally {
       setUploadingSlot(null);
+      setTimeout(() => setSavedSlotNotice(null), 5000);
     }
   };
 
@@ -447,7 +600,8 @@ export function Stage2Workspace({
       const res = await api.rebuildProgram(detail.id, program, program.design);
       onUpdateDetail(res.detail);
       if (!res.ok) {
-        setBuildError("Kiểm tra bố cục phát hiện lỗi — xem Nhật ký xử lý hoặc thieu.txt bên dưới.");
+        setBuildError(W.buildError);
+        setLogOpen(true);
       }
     } catch (err) {
       setBuildError((err as Error).message);
@@ -457,712 +611,328 @@ export function Stage2Workspace({
   };
 
   const editingItem = editingIdx !== null ? program.items[editingIdx] : null;
-  const dbTargetItem = dbModalIdx !== null ? program.items[dbModalIdx] : null;
   const pal = { ...DEFAULT_PALETTE, ...(program.palette || {}) };
 
-  return (
-    <div className="space-y-6">
-      {/* KHỐI A: Khung Chương trình chuẩn */}
-      <section className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-paper)] p-4 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-heading-classic text-xl font-bold sm:text-2xl">
-              {VI.stage2.blockATitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-              {VI.stage2.blockASub}
-            </p>
-          </div>
+  const fileUrl = (name?: string | null) =>
+    name
+      ? api.withAccessCodeUrl(
+          `/api/programs/${encodeURIComponent(detail.id)}/files/${encodeURIComponent(name)}?download=1`
+        )
+      : undefined;
+  const pptxUrl = fileUrl(detail.pptxFile);
+  const zipUrl = fileUrl(detail.zipFile);
 
-          <div className="flex flex-wrap items-center gap-2">
-            {hasDb && (
-              <button
-                type="button"
-                disabled={busyLookup}
-                onClick={handleReLookupAll}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--gold-primary)] bg-[var(--gold-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--gold-primary)] hover:opacity-90 disabled:opacity-50"
-              >
-                {busyLookup ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />}
-                {VI.stage2.reLookupAll}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={addItem}
-              className="inline-flex items-center gap-1 rounded-xl bg-[var(--gold-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--gold-hover)]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {VI.stage2.addItem}
-            </button>
-          </div>
+  const metaBits = [program.keyVerseRef, program.speaker, formatDateShort(program.date)].filter(Boolean);
+  const visibleRows = program.items
+    .map((it, idx) => ({ it, idx }))
+    .filter(({ idx }) => filter === "all" || statuses[idx].source === "missing");
+
+  const pillBtn = (on: boolean, warn = false) =>
+    `h-8 rounded-full border px-3 text-[12.5px] font-semibold ${
+      warn
+        ? on
+          ? "border-[#E2B65C] bg-[var(--warn-bg)] text-[var(--warn-text)]"
+          : "border-[var(--border-strong)] bg-[var(--bg-paper)] text-[var(--warn-text)]"
+        : on
+          ? "border-[var(--ring-gold)] bg-[#FFF1D6] text-[var(--text-body)] dark:bg-[var(--gold-soft)]"
+          : "border-[var(--border-strong)] bg-[var(--bg-paper)] text-[var(--text-body)]"
+    }`;
+  const tabBtn = (on: boolean) =>
+    `h-12 border-b-2 px-2.5 text-sm font-semibold ${
+      on ? "border-[var(--gold-primary)] text-[var(--text-ink)]" : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]"
+    }`;
+  const iconBtn =
+    "grid h-11 w-11 place-items-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-paper)] text-[var(--text-body)] hover:border-[var(--gold-primary)]";
+
+  const addPanel =
+    addAt === null ? null : (
+      <AddItemPanel
+        key={addAt}
+        heading={addAt >= program.items.length ? W.add.titleAtEnd : fmt(W.add.titleBelow, { n: program.items[addAt - 1]?.n ?? addAt })}
+        hasDb={hasDb}
+        busy={addBusy}
+        error={addError}
+        onAddSong={handleAddSong}
+        onAddPlain={handleAddPlain}
+        onAddScripture={(ref, v) => void handleAddScripture(ref, v)}
+        onAddReading={(n) => void handleAddReading(n)}
+        onCancel={() => setAddAt(null)}
+      />
+    );
+
+  return (
+    <div className="min-h-screen">
+      {/* Thanh trên cùng */}
+      <header className="top-0 z-30 flex flex-wrap items-center gap-x-4 sm:sticky gap-y-3 border-b border-[var(--border-warm)] bg-[var(--bg-paper)]/95 px-4 py-3 backdrop-blur-md sm:px-6">
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex h-10 items-center gap-1.5 rounded-[10px] border border-[var(--border-strong)] px-3 text-[13px] font-medium text-[var(--text-body)] hover:border-[var(--gold-primary)]"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span className="hidden sm:inline">{VI.nav.backToStage1}</span>
+        </button>
+        <div className="flex flex-col">
+          <span className="font-heading-classic text-[21px] leading-[1.15] font-bold">{VI.appName}</span>
+          <span className="text-xs text-[var(--text-muted)]">{VI.nav.stage2Label}</span>
         </div>
 
-        {/* Ceremony Metadata bar (collapsible for clean mobile view) */}
-        <div className="rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)]">
-          <button
-            type="button"
-            onClick={() => setShowMeta((s) => !s)}
-            className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold"
-          >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-[var(--gold-primary)]">{VI.stage2.metaToggle}:</span>
-              <span className="font-bold">{program.theme || program.title}</span>
-              {program.keyVerseRef && <span className="text-[var(--text-muted)]">· {program.keyVerseRef}</span>}
-              {program.speaker && <span className="text-[var(--text-muted)]">· {program.speaker}</span>}
-            </div>
-            {showMeta ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
-          </button>
+        <button
+          type="button"
+          onClick={() => setShowMeta(true)}
+          className="flex min-h-11 flex-[1_1_320px] flex-wrap items-center gap-2.5 rounded-[10px] border border-[var(--border-warm)] bg-[var(--bg-tint)] px-3.5 py-1.5 text-left text-[13px] text-[var(--text-body)] hover:border-[var(--ring-gold)]"
+        >
+          <strong className="font-semibold">{program.theme || program.title}</strong>
+          {metaBits.length > 0 && <span className="text-[var(--text-muted)]">{metaBits.join(" · ")}</span>}
+          <span className="ml-auto flex items-center gap-1 font-medium text-[var(--gold-primary)]">
+            <Pencil className="h-3.5 w-3.5" />
+            {W.editMeta}
+          </span>
+        </button>
 
-          {showMeta && (
-            <div className="grid gap-3 border-t border-[var(--border-warm)] p-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex h-8 items-center rounded-full bg-[var(--neutral-bg)] px-3 text-[12.5px] font-semibold text-[var(--neutral-text)]">
+            {fmt(W.statText, { items: program.items.length, slides: slides.length })}
+          </span>
+          {missingCount > 0 && (
+            <button
+              type="button"
+              onClick={showMissing}
+              className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 text-[12.5px] font-semibold text-[var(--warn-text)]"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {fmt(W.needFix, { n: missingCount })}
+            </button>
+          )}
+
+          {pptxUrl ? (
+            <>
+              <button
+                type="button"
+                disabled={busyBuild}
+                onClick={handleRebuild}
+                className="flex h-11 items-center gap-2 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-paper)] px-3.5 text-[13px] font-medium text-[var(--text-body)] hover:border-[var(--gold-primary)] disabled:opacity-60"
+              >
+                {busyBuild && <Loader2 className="h-4 w-4 animate-spin" />}
+                {busyBuild ? W.building : W.rebuild}
+              </button>
+              <a
+                href={pptxUrl}
+                className="flex h-11 items-center gap-2 rounded-[10px] bg-[var(--gold-primary)] px-[18px] text-sm font-semibold text-[var(--on-gold)] hover:bg-[var(--gold-hover)]"
+              >
+                <Download className="h-4 w-4" />
+                {VI.stage2.downloadPptx}
+              </a>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={busyBuild}
+              onClick={handleRebuild}
+              className="flex h-11 items-center gap-2 rounded-[10px] bg-[var(--gold-primary)] px-[18px] text-sm font-semibold text-[var(--on-gold)] hover:bg-[var(--gold-hover)] disabled:opacity-60"
+            >
+              {busyBuild ? <Loader2 className="h-4 w-4 animate-spin" /> : <Hammer className="h-4 w-4" />}
+              {busyBuild ? W.building : W.build}
+            </button>
+          )}
+
+          <button type="button" aria-label={W.systemAria} title={W.systemAria} onClick={onOpenSystem} className={iconBtn}>
+            <Settings2 className="h-[18px] w-[18px]" />
+          </button>
+          <button type="button" aria-label={W.darkAria} title={W.darkAria} onClick={onToggleDark} className={iconBtn}>
+            {dark ? <Sun className="h-[18px] w-[18px] text-[var(--gold-primary)]" /> : <Moon className="h-[18px] w-[18px]" />}
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto box-border flex max-w-[1480px] flex-wrap items-start gap-5 px-3 pt-5 pb-8 sm:px-6">
+        {/* Cột trái: Chương trình / Giao diện */}
+        <section className="min-w-0 flex-[1_1_440px] overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-paper)]">
+          <div role="tablist" className="flex gap-1 border-b border-[var(--border-soft)] px-4">
+            <button type="button" role="tab" aria-selected={tab === "program"} onClick={() => setTab("program")} className={tabBtn(tab === "program")}>
+              {W.tabProgram}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "theme"} onClick={() => setTab("theme")} className={tabBtn(tab === "theme")}>
+              {W.tabTheme}
+            </button>
+          </div>
+
+          {tab === "program" ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+                <button type="button" onClick={() => setFilter("all")} className={pillBtn(filter === "all")}>
+                  {fmt(W.filterAll, { n: program.items.length })}
+                </button>
+                <button type="button" onClick={showMissing} className={pillBtn(filter === "missing", true)}>
+                  {fmt(W.filterMissing, { n: missingCount })}
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-1.5 px-3 pb-3">
+                {visibleRows.map(({ it, idx }) => (
+                  <Fragment key={idx}>
+                  <ItemRow
+                    item={it}
+                    idx={idx}
+                    total={program.items.length}
+                    source={statuses[idx].source}
+                    summary={statuses[idx].summary}
+                    slideCount={slideCountByItem.get(idx) || 0}
+                    open={openIdx === idx}
+                    hasDb={hasDb}
+                    busyLookup={busyLookup}
+                    dragging={dragIdx === idx}
+                    onToggle={() => toggleItem(idx)}
+                    onChange={(patch) => updateItem(idx, patch)}
+                    onMove={(d) => moveItem(idx, d)}
+                    onDuplicate={() => duplicateItem(idx)}
+                    onRemove={() => removeItem(idx)}
+                    onEditContent={() => openEditor(idx)}
+                    onPickSong={(hit) => updateItem(idx, songPatchFromHit(hit))}
+                    onScriptureLookup={(ref, v) => void handleScriptureLookup(idx, ref, v)}
+                    onInsertBelow={() => openAddPanel(idx + 1)}
+                    onDragStart={() => setDragIdx(idx)}
+                    onDragEnd={() => setDragIdx(null)}
+                    onDrop={() => {
+                      if (dragIdx !== null) moveItemTo(dragIdx, idx);
+                      setDragIdx(null);
+                    }}
+                  />
+                  {addAt === idx + 1 && addAt < program.items.length && addPanel}
+                  </Fragment>
+                ))}
+                {visibleRows.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-[var(--border-strong)] p-3 text-center text-[12.5px] text-[var(--text-muted)]">
+                    {W.noMissing}
+                  </div>
+                )}
+                {addAt === program.items.length ? (
+                  addPanel
+                ) : (
+                  filter === "all" && (
+                    <button
+                      type="button"
+                      onClick={() => openAddPanel(program.items.length)}
+                      className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#D9C6A2] text-[13px] font-semibold text-[var(--gold-primary)] hover:bg-[var(--bg-tint)]"
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={2.4} />
+                      {W.add.button}
+                    </button>
+                  )
+                )}
+              </div>
+            </>
+          ) : (
+            <ThemePanel
+              program={program}
+              pal={pal}
+              onChangeProgram={onChangeProgram}
+              slotNames={slotNames}
+              bgUrlMap={bgUrlMap}
+              uploadingSlot={uploadingSlot}
+              savedSlotNotice={savedSlotNotice}
+              onFile={(slot, file) => void handleFileForSlot(slot, file)}
+              onLibrary={(slot) => void handleOpenLibraryAi(slot)}
+              onPrompt={(slot) => void handleOpenPromptAi(slot)}
+              onSaveToLibrary={(slot) => void handleSaveToLibrary(slot)}
+              onClear={(slot) => void handleClearSlot(slot)}
+              onAddSlot={() => setExtraCount((c) => c + 1)}
+              onRemoveLastSlot={() => setExtraCount((c) => Math.max(1, c - 1))}
+            />
+          )}
+        </section>
+
+        {/* Cột phải: Xem trước + Kiểm tra */}
+        <section className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+          <PreviewPanel
+            program={program}
+            slides={slides}
+            groups={groups}
+            activeIdx={activeIdx}
+            onSelect={setSelectedSlideIdx}
+          />
+          <CheckPanel
+            itemCount={program.items.length}
+            missingNames={missingIdx.map(itemName)}
+            hasAnyBg={availableBgUrls.length > 0}
+            buildError={buildError}
+            pptxUrl={pptxUrl}
+            zipUrl={zipUrl}
+            missingReport={detail.missingReport}
+            logText={logText}
+            logOpen={logOpen}
+            onToggleLog={() => setLogOpen((o) => !o)}
+            onFixMissing={showMissing}
+            onRelookup={hasDb ? () => void handleReLookupAll() : undefined}
+            busyLookup={busyLookup}
+            onPickBg={() => setTab("theme")}
+          />
+        </section>
+      </main>
+
+      {/* Thông tin buổi lễ */}
+      {showMeta && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs sm:items-center sm:p-4">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-t-2xl border border-[var(--border-warm)] bg-[var(--bg-paper)] p-4 shadow-2xl sm:rounded-2xl sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-heading-classic text-lg font-bold sm:text-xl">{W.metaModalTitle}</h3>
+              <button type="button" onClick={() => setShowMeta(false)} className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mt-4 grid gap-3 overflow-y-auto sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                  {VI.stage2.fieldType}
-                </label>
+                <label className={FIELD_LABEL}>{VI.stage2.fieldType}</label>
                 <select
                   value={program.type}
                   onChange={(e) => onChangeProgram({ ...program, type: e.target.value as ProgramType })}
-                  className="w-full rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs"
+                  className={FIELD_INPUT}
                 >
                   <option value="tho-phuong">{VI.stage2.typeWorship}</option>
                   <option value="truyen-giang">{VI.stage2.typeEvangelism}</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                  Style thiết kế
-                </label>
-                <select
-                  value={program.design || "co-dien"}
-                  onChange={(e) => onChangeProgram({ ...program, design: e.target.value as SlideDesign })}
-                  className="w-full rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs"
-                >
-                  <option value="co-dien">Cổ điển</option>
-                  <option value="hien-dai">Hiện đại</option>
-                  <option value="pha-cach">Phá cách</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                  {VI.stage2.fieldDate}
-                </label>
+                <label className={FIELD_LABEL}>{VI.stage2.fieldDate}</label>
                 <input
                   type="date"
                   value={program.date || ""}
                   onChange={(e) => onChangeProgram({ ...program, date: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs"
+                  className={FIELD_INPUT}
                 />
               </div>
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                  {VI.stage2.fieldTitle}
-                </label>
-                <input
-                  type="text"
-                  value={program.title || ""}
-                  onChange={(e) => onChangeProgram({ ...program, title: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                  {VI.stage2.fieldKeyVerse}
-                </label>
-                <input
-                  type="text"
-                  value={program.keyVerseRef || ""}
-                  onChange={(e) => onChangeProgram({ ...program, keyVerseRef: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                  {VI.stage2.fieldTheme}
-                </label>
-                <input
-                  type="text"
-                  value={program.theme || ""}
-                  onChange={(e) => onChangeProgram({ ...program, theme: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                  {VI.stage2.fieldSpeaker}
-                </label>
-                <input
-                  type="text"
-                  value={program.speaker || ""}
-                  onChange={(e) => onChangeProgram({ ...program, speaker: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
-                  {VI.stage2.fieldHost}
-                </label>
-                <input
-                  type="text"
-                  value={program.host || ""}
-                  onChange={(e) => onChangeProgram({ ...program, host: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs"
-                />
-              </div>
+              {(
+                [
+                  ["title", VI.stage2.fieldTitle],
+                  ["theme", VI.stage2.fieldTheme],
+                  ["keyVerseRef", VI.stage2.fieldKeyVerse],
+                  ["speaker", VI.stage2.fieldSpeaker],
+                  ["host", VI.stage2.fieldHost],
+                ] as const
+              ).map(([key, label]) => (
+                <div key={key} className={key === "title" ? "sm:col-span-2" : ""}>
+                  <label className={FIELD_LABEL}>{label}</label>
+                  <input
+                    type="text"
+                    value={program[key] || ""}
+                    onChange={(e) => onChangeProgram({ ...program, [key]: e.target.value })}
+                    className={FIELD_INPUT}
+                  />
+                </div>
+              ))}
             </div>
-          )}
-        </div>
-
-        {/* Summary pills */}
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-          <span className="rounded-full bg-[var(--bg-subtle)] px-3 py-1">
-            {program.items.length} Mục · ~{slides.length} slide
-          </span>
-          {missingCount > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {missingCount} mục còn thiếu nội dung
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Đủ nội dung
-            </span>
-          )}
-        </div>
-
-        {/* Items list */}
-        <div className="divide-y divide-[var(--border-warm)] overflow-hidden rounded-xl border border-[var(--border-warm)]">
-          {program.items.map((it, idx) => {
-            const st = statuses[idx];
-            const est = estimateItemSlides(it);
-            return (
-              <div
-                key={idx}
-                className="flex flex-col gap-2.5 bg-[var(--bg-paper)] p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-[var(--bg-subtle)] px-1.5 text-xs font-bold">
-                      {it.n ?? idx + 1}
-                    </span>
-
-                    <input
-                      type="text"
-                      value={it.title}
-                      onChange={(e) => updateItem(idx, { title: e.target.value })}
-                      className="min-w-[160px] flex-1 rounded-lg border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-bold hover:border-[var(--border-warm)] focus:border-[var(--gold-primary)] focus:bg-[var(--bg-cream)] focus:outline-none"
-                    />
-
-                    {/* Source status badge */}
-                    {st.source === "missing" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                        <AlertTriangle className="h-3 w-3" />
-                        {VI.stage2.statusMissing}
-                      </span>
-                    ) : st.source === "db" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" />
-                        {VI.stage2.statusDb}
-                      </span>
-                    ) : st.source === "manual" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" />
-                        {VI.stage2.statusManual}
-                      </span>
-                    ) : st.source === "library" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--gold-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--gold-primary)]">
-                        {VI.stage2.statusLibrary}
-                      </span>
-                    ) : st.source === "titleOnly" ? (
-                      <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                        {VI.stage2.statusTitleOnly}
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                        {VI.stage2.statusItem}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Quick controls row */}
-                  <div className="flex flex-wrap items-center gap-2 pl-8 text-xs text-[var(--text-muted)]">
-                    <select
-                      value={it.kind}
-                      onChange={(e) => updateItem(idx, { kind: e.target.value as ItemKind })}
-                      className="rounded-md border border-[var(--border-warm)] bg-[var(--bg-cream)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-ink)]"
-                    >
-                      <option value="item">Slide tựa</option>
-                      <option value="song">Bài hát</option>
-                      <option value="scripture">Kinh Thánh</option>
-                      <option value="reading">Đọc đối đáp / Tín điều</option>
-                      <option value="sermon">Bài giảng</option>
-                      <option value="announcements">Thông báo</option>
-                      <option value="closing">Slide kết</option>
-                    </select>
-
-                    <span>· {st.summary}</span>
-                    <span>· ~{est} slide</span>
-
-                    {(it.kind === "song" || it.kind === "reading" || it.kind === "scripture") && (
-                      <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-[var(--text-ink)]">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(it.titleOnly)}
-                          onChange={(e) => updateItem(idx, { titleOnly: e.target.checked })}
-                        />
-                        <span>{VI.stage2.titleOnlyCheck}</span>
-                      </label>
-                    )}
-
-                    {it.kind === "scripture" && !it.titleOnly && (
-                      <select
-                        value={it.version || "Bản Truyền Thống 1925"}
-                        onChange={(e) => handleQuickBibleVersion(idx, e.target.value)}
-                        className="rounded-md border border-[var(--border-warm)] bg-[var(--bg-cream)] px-2 py-0.5 text-[11px] text-[var(--text-ink)]"
-                      >
-                        {BIBLE_VERSIONS.map((v) => (
-                          <option key={v} value={v}>
-                            {v}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                </div>
-
-                {/* Action buttons */}
-                <div className="flex flex-wrap items-center justify-end gap-1 pl-8 sm:pl-0">
-                  {it.kind === "song" && hasDb && !it.titleOnly && (
-                    <button
-                      type="button"
-                      onClick={() => openDbSearch(idx)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-cream)] px-2.5 py-1 text-xs font-semibold hover:border-[var(--gold-primary)]"
-                    >
-                      <Search className="h-3 w-3 text-[var(--gold-primary)]" />
-                      {VI.stage2.quickSongChange}
-                    </button>
-                  )}
-
-                  {it.kind !== "item" && !it.titleOnly && (
-                    <button
-                      type="button"
-                      onClick={() => openEditor(idx)}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                        st.source === "missing"
-                          ? "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
-                          : "border-[var(--border-warm)] bg-[var(--bg-cream)] hover:border-[var(--gold-primary)]"
-                      }`}
-                    >
-                      <Edit3 className="h-3 w-3" />
-                      {VI.stage2.editBtn}
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => moveItem(idx, -1)}
-                    className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
-                    title="Lên"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveItem(idx, 1)}
-                    className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
-                    title="Xuống"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeItem(idx)}
-                    className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
-                    title="Xóa"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* KHỐI B: Background Chủ đề & Background Phụ */}
-      <section className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-paper)] p-4 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-heading-classic text-xl font-bold sm:text-2xl">
-              {VI.stage2.blockBTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-              {VI.stage2.blockBSub}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setExtraCount((c) => c + 1)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--gold-primary)] bg-[var(--gold-soft)] px-3.5 py-2 text-xs font-bold text-[var(--gold-primary)] hover:opacity-90"
-          >
-            <Plus className="h-4 w-4" />
-            {VI.stage2.addExtraBgBtn}
-          </button>
-        </div>
-
-        {/* Palette quick strip */}
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-3.5 py-2.5 text-xs">
-          <span className="font-bold">{VI.stage2.paletteTitle}:</span>
-          <label className="inline-flex items-center gap-1.5">
-            <span className="text-[var(--text-muted)]">{VI.stage2.accentLabel}</span>
-            <input
-              type="color"
-              value={`#${pal.accent}`}
-              onChange={(e) =>
-                onChangeProgram({
-                  ...program,
-                  palette: { ...pal, accent: e.target.value.slice(1).toUpperCase() },
-                })
-              }
-              className="h-6 w-8 cursor-pointer rounded border border-[var(--border-warm)]"
-            />
-          </label>
-          <label className="inline-flex items-center gap-1.5">
-            <span className="text-[var(--text-muted)]">{VI.stage2.baseLabel}</span>
-            <input
-              type="color"
-              value={`#${pal.base}`}
-              onChange={(e) =>
-                onChangeProgram({
-                  ...program,
-                  palette: { ...pal, base: e.target.value.slice(1).toUpperCase() },
-                })
-              }
-              className="h-6 w-8 cursor-pointer rounded border border-[var(--border-warm)]"
-            />
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {PALETTE_PRESETS.map((pr) => (
+            <div className="mt-5 flex justify-end">
               <button
-                key={pr.name}
                 type="button"
-                onClick={() =>
-                  onChangeProgram({
-                    ...program,
-                    palette: { ...pal, accent: pr.accent, base: pr.base },
-                  })
-                }
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2 py-0.5 text-[11px] hover:border-[var(--gold-primary)]"
+                onClick={() => setShowMeta(false)}
+                className="rounded-[10px] bg-[var(--gold-primary)] px-5 py-2 text-sm font-semibold text-[var(--on-gold)] hover:bg-[var(--gold-hover)]"
               >
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: `#${pr.accent}` }}
-                />
-                {pr.name}
+                {W.close}
               </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Background slots */}
-        <div className="grid gap-4 md:grid-cols-2">
-          {slotNames.map((slot, idx) => {
-            const isMain = idx === 0;
-            const imgUrl = bgUrlMap[slot];
-            const isBusy = uploadingSlot === slot;
-            const inputId = `bg-upload-${slot}`;
-
-            return (
-              <div
-                key={slot}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  void handleFileForSlot(slot, e.dataTransfer.files?.[0]);
-                }}
-                className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 ${
-                  isMain
-                    ? "border-[var(--gold-primary)]/50 bg-[var(--bg-cream)] md:col-span-2"
-                    : "border-[var(--border-warm)] bg-[var(--bg-cream)]"
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-bold">
-                    {isMain ? VI.stage2.mainBgTitle : `${VI.stage2.extraBgTitle} (${slot})`}
-                  </p>
-                  {!isMain && idx === extraCount && extraCount > 1 && !imgUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setExtraCount((c) => Math.max(1, c - 1))}
-                      className="text-xs font-medium text-[var(--text-muted)] hover:text-red-600"
-                    >
-                      {VI.stage2.removeSlotBtn}
-                    </button>
-                  )}
-                </div>
-
-                <div className={`grid gap-4 ${isMain ? "sm:grid-cols-[260px_1fr]" : ""}`}>
-                  {/* Preview / Drop area */}
-                  <label
-                    htmlFor={inputId}
-                    className="relative flex aspect-video cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-[var(--border-warm)] bg-[var(--bg-paper)] transition hover:border-[var(--gold-primary)]"
-                  >
-                    <input
-                      id={inputId}
-                      type="file"
-                      accept="image/*,.heic,.heif"
-                      className="hidden"
-                      onChange={(e) => {
-                        void handleFileForSlot(slot, e.target.files?.[0]);
-                        e.target.value = "";
-                      }}
-                    />
-                    {isBusy ? (
-                      <Loader2 className="h-6 w-6 animate-spin text-[var(--gold-primary)]" />
-                    ) : imgUrl ? (
-                      <img src={imgUrl} alt={slot} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex flex-col items-center gap-1 p-3 text-center text-xs text-[var(--text-muted)]">
-                        <ImagePlus className="h-6 w-6 text-[var(--gold-primary)]" />
-                        <span>Kéo thả hoặc bấm để chọn / chụp ảnh</span>
-                      </div>
-                    )}
-                  </label>
-
-                  {/* Controls */}
-                  <div className="flex flex-col justify-between gap-2.5">
-                    {isMain && (
-                      <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-paper)] p-2.5 text-xs font-medium">
-                        <input
-                          type="checkbox"
-                          className="mt-0.5"
-                          checked={Boolean(program.openingHasText)}
-                          onChange={(e) =>
-                            onChangeProgram({ ...program, openingHasText: e.target.checked })
-                          }
-                        />
-                        <span>{VI.stage2.openingHasTextLabel}</span>
-                      </label>
-                    )}
-
-                    {/* 2 buttons beside each Background slot */}
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenLibraryAi(slot)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-paper)] px-3 py-2 text-xs font-semibold hover:border-[var(--gold-primary)]"
-                      >
-                        <Library className="h-3.5 w-3.5 text-[var(--gold-primary)]" />
-                        {VI.stage2.libraryAiBtn}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenPromptAi(slot)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-paper)] px-3 py-2 text-xs font-semibold hover:border-[var(--gold-primary)]"
-                      >
-                        <Wand2 className="h-3.5 w-3.5 text-[var(--gold-primary)]" />
-                        {VI.stage2.promptAiBtn}
-                      </button>
-                    </div>
-
-                    {/* Upload, Save to Library, Clear */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label
-                        htmlFor={inputId}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold hover:opacity-85"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        {VI.stage2.uploadImageBtn}
-                      </label>
-
-                      {imgUrl && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleSaveToLibrary(slot)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs font-semibold hover:border-[var(--gold-primary)]"
-                          >
-                            {savedSlotNotice === slot ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                {VI.stage2.savedToLibraryMsg}
-                              </>
-                            ) : (
-                              <>
-                                <BookmarkPlus className="h-3.5 w-3.5 text-[var(--gold-primary)]" />
-                                {VI.stage2.saveToLibraryBtn}
-                              </>
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleClearSlot(slot)}
-                            className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                          >
-                            {VI.stage2.clearImageBtn}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* KHỐI C: Dựng slide, Xem trước đa thiết bị & Debug Log */}
-      <section className="space-y-4 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-paper)] p-4 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-heading-classic text-xl font-bold sm:text-2xl">
-              {VI.stage2.blockCTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-              {VI.stage2.blockCSub}
-            </p>
-          </div>
-        </div>
-
-        {/* Action bar */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={busyBuild}
-            onClick={handleRebuild}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--gold-primary)] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[var(--gold-hover)] disabled:opacity-50"
-          >
-            {busyBuild ? <Loader2 className="h-4 w-4 animate-spin" /> : <Hammer className="h-4 w-4" />}
-            {busyBuild ? VI.stage2.buildingBtn : VI.stage2.buildBtn}
-          </button>
-
-          {detail.pptxFile && (
-            <a
-              href={api.withAccessCodeUrl(
-                `/api/programs/${encodeURIComponent(detail.id)}/files/${encodeURIComponent(detail.pptxFile)}?download=1`
-              )}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--gold-primary)] bg-[var(--gold-soft)] px-4 py-2.5 text-sm font-bold text-[var(--gold-primary)]"
-            >
-              <Download className="h-4 w-4" />
-              {VI.stage2.downloadPptx}
-            </a>
-          )}
-
-          {detail.zipFile && (
-            <a
-              href={api.withAccessCodeUrl(
-                `/api/programs/${encodeURIComponent(detail.id)}/files/${encodeURIComponent(detail.zipFile)}?download=1`
-              )}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-4 py-2.5 text-sm font-bold hover:border-[var(--gold-primary)]"
-            >
-              <Package className="h-4 w-4 text-[var(--gold-primary)]" />
-              {VI.stage2.downloadZip}
-            </a>
-          )}
-        </div>
-
-        {buildError && (
-          <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-            {buildError}
-          </div>
-        )}
-
-        {/* Responsive SlideCanvas 16:9 preview (touch swipe + buttons) */}
-        {activeSlide && (
-          <div className="space-y-3">
-            <p className="text-xs font-semibold text-[var(--text-muted)]">
-              {VI.stage2.previewTitle}
-            </p>
-            <div className="grid gap-4 lg:grid-cols-[1fr_260px]">
-              <div className="space-y-2.5">
-                <div
-                  onTouchStart={(e) => setTouchStartX(e.changedTouches[0]?.clientX ?? null)}
-                  onTouchEnd={(e) => {
-                    if (touchStartX === null) return;
-                    const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX;
-                    if (dx < -40) setSelectedSlideIdx((i) => Math.min(slides.length - 1, i + 1));
-                    if (dx > 40) setSelectedSlideIdx((i) => Math.max(0, i - 1));
-                    setTouchStartX(null);
-                  }}
-                >
-                  <SlideCanvas slide={activeSlide} palette={program.palette} />
-                </div>
-
-                <div className="flex items-center justify-between rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-3 py-2">
-                  <button
-                    type="button"
-                    disabled={selectedSlideIdx <= 0}
-                    onClick={() => setSelectedSlideIdx((i) => Math.max(0, i - 1))}
-                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold hover:bg-[var(--bg-subtle)] disabled:opacity-40"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                    Trước
-                  </button>
-                  <span className="text-xs font-bold">
-                    {VI.stage2.slideLabel} {selectedSlideIdx + 1} / {slides.length}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={selectedSlideIdx >= slides.length - 1}
-                    onClick={() => setSelectedSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
-                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold hover:bg-[var(--bg-subtle)] disabled:opacity-40"
-                  >
-                    Sau
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-3 text-xs">
-                  <span className="font-bold text-[var(--text-muted)]">
-                    {VI.stage2.notesLabel}:{" "}
-                  </span>
-                  <span>{activeSlide.notes}</span>
-                </div>
-              </div>
-
-              {/* Slide list (horizontal strip on mobile, vertical on lg+) */}
-              <div className="flex gap-2 overflow-x-auto rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-2.5 lg:max-h-[460px] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto">
-                {slides.map((sl, i) => (
-                  <button
-                    key={sl.index}
-                    type="button"
-                    onClick={() => setSelectedSlideIdx(i)}
-                    className={`min-w-[140px] shrink-0 rounded-xl border p-2 text-left transition lg:w-full ${
-                      i === selectedSlideIdx
-                        ? "border-[var(--gold-primary)] bg-[var(--gold-soft)]"
-                        : "border-transparent bg-[var(--bg-paper)] hover:bg-[var(--bg-subtle)]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span>Slide {sl.index}</span>
-                      {sl.isMissing && <span className="text-amber-600">⚠️</span>}
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
-                      {sl.title || sl.header || sl.notes}
-                    </p>
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
-        )}
-
-        {detail.missingReport && (
-          <div className="rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-3.5">
-            <p className="mb-1.5 text-xs font-bold">{VI.stage2.missingReportTitle}</p>
-            <pre className="max-h-44 overflow-auto text-xs whitespace-pre-wrap text-[var(--text-muted)]">
-              {detail.missingReport}
-            </pre>
-          </div>
-        )}
-
-        {/* Collapsible real-time Debug Log */}
-        <DebugLogPanel logText={logText} defaultOpen={false} />
-      </section>
+        </div>
+      )}
 
       {/* Inline content editor modal */}
       {editingItem && (
@@ -1272,83 +1042,15 @@ export function Stage2Workspace({
         </div>
       )}
 
-      {/* DB search modal for changing hymn */}
-      {dbTargetItem && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4">
-          <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-t-2xl border border-[var(--border-warm)] bg-[var(--bg-paper)] p-4 shadow-2xl sm:rounded-2xl sm:p-6">
-            <div className="flex items-center justify-between">
-              <h3 className="font-heading-classic text-lg font-bold sm:text-xl">
-                Đổi bài từ CSDL (chỉ đọc)
-              </h3>
-              <button
-                type="button"
-                onClick={() => setDbModalIdx(null)}
-                className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-3 flex gap-2">
-              <input
-                type="text"
-                value={dbQuery}
-                onChange={(e) => setDbQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && runDbSearch("song", dbQuery)}
-                placeholder="Nhập số bài (vd: 52) hoặc tên bài hát..."
-                className="flex-1 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-3 py-2 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => runDbSearch("song", dbQuery)}
-                className="rounded-xl bg-[var(--gold-primary)] px-4 py-2 text-sm font-semibold text-white"
-              >
-                Tìm
-              </button>
-            </div>
-
-            <div className="mt-4 flex-1 space-y-2 overflow-y-auto">
-              {dbLoading ? (
-                <p className="text-sm text-[var(--text-muted)]">Đang tìm trong CSDL...</p>
-              ) : dbResults.length === 0 ? (
-                <p className="text-sm text-[var(--text-muted)]">Không tìm thấy bài phù hợp.</p>
-              ) : (
-                dbResults.map((r) => (
-                  <div
-                    key={String(r.ID)}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-warm)] p-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold">
-                        {String(r.TheLoai || "Thánh Ca")} {String(r.So)} — {String(r.Ten)}
-                      </p>
-                      <p className="truncate text-xs text-[var(--text-muted)]">
-                        {String(r.Loi || "").replace(/<[^>]+>/g, " ").slice(0, 110)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => applyDbRow(r)}
-                      className="shrink-0 rounded-xl bg-[var(--gold-primary)] px-3 py-1.5 text-xs font-semibold text-white"
-                    >
-                      Chọn bài này
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* AI Library Recommendation Modal */}
       <LibraryRecommendModal
         open={libModalSlot !== null}
         loading={libModalLoading}
-        slotLabel={libModalSlot === "background.png" ? VI.stage2.mainBgTitle : `${VI.stage2.extraBgTitle} (${libModalSlot || ""})`}
+        slotLabel={libModalSlot ? (slotIndexFromName(libModalSlot) === 0 ? W.mainSlot : fmt(W.extraSlot, { n: slotIndexFromName(libModalSlot) })) : ""}
         items={libModalItems}
         onClose={() => setLibModalSlot(null)}
         onSelect={handleSelectLibraryBg}
+        onAdd={handleAddToLibrary}
       />
 
       {/* AI Image Prompt Modal */}

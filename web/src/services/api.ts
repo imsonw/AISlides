@@ -3,6 +3,7 @@ import {
   DEFAULT_STANDARD_ITEMS,
 } from "../data/defaults";
 import type {
+  DbSongHit,
   BackgroundPromptResult,
   LibraryBackground,
   LibraryItem,
@@ -200,6 +201,13 @@ export async function lookupDbForProgram(
   );
 }
 
+export async function searchSongs(q: string): Promise<DbSongHit[]> {
+  const res = await fetchJson<{ results: DbSongHit[]; error?: string }>(
+    `/api/db/search?type=song&q=${encodeURIComponent(q)}`
+  );
+  return res.results || [];
+}
+
 export async function searchDb(type: "song" | "doidap" | "bible-versions", q: string) {
   return fetchJson<{ results: Array<Record<string, unknown>>; error?: string }>(
     `/api/db/search?type=${encodeURIComponent(type)}&q=${encodeURIComponent(q)}`
@@ -246,6 +254,8 @@ export async function recommendBackgrounds(params: {
   slotIndex: number;
   programId?: string;
   limit?: number;
+  /** false: chỉ xếp theo từ khoá chủ đề, không gọi AI (mở tức thì) */
+  ai?: boolean;
 }): Promise<LibraryBackground[]> {
   const data = await fetchJson<{ items: LibraryBackground[] }>("/api/backgrounds/recommend", {
     method: "POST",
@@ -254,10 +264,16 @@ export async function recommendBackgrounds(params: {
   return data.items;
 }
 
+/** Lưu ảnh vào thư viện: từ một ô của chương trình (programId + slot) hoặc ảnh tải lên (dataUrl).
+ *  Server từ chối (lỗi 422) ảnh có chữ in sẵn và ảnh đã có trong thư viện. */
 export async function saveBackgroundToLibrary(params: {
-  programId: string;
-  slot: string;
+  programId?: string;
+  slot?: string;
+  dataUrl?: string;
+  fileName?: string;
+  category?: string;
   theme?: string;
+  openingHasText?: boolean;
 }): Promise<LibraryBackground> {
   const data = await fetchJson<{ item: LibraryBackground }>("/api/backgrounds/save", {
     method: "POST",

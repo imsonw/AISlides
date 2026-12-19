@@ -1,4 +1,0 @@
-[22:54:50] [INFO] Bắt đầu phiên _web-a0b54722d247 (đầu vào: pdf, style: co-dien)
-[22:54:50] [INFO] Trích xuất PDF: ThoPhuong.pdf
-[22:54:50] [INFO] Đã đọc 2 trang PDF (3136 ký tự).
-[22:54:50] [INFO] Gọi model gemma4:12b (vision=true, ctx=8192)...

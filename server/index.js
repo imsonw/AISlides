@@ -32,9 +32,46 @@ const {
   resolveLibraryFile,
   saveUploadedToLibrary,
   recommendLibraryImages,
+  fallbackRecommend,
+  uniqueImages,
 } = require("./bg-library");
 const { logStore } = require("./logger");
 const { renderPdfDeckToPptx } = require("./render-pdf-deck");
+const { rankSongs, CAT_DOI_DAP } = require("./song-search");
+const { fillKeyVerseText } = require("./key-verse");
+const dbClean = require(path.join(__dirname, "../.claude/skills/church-slides/scripts/db-clean"));
+const dbNorm = dbClean.norm;
+const noiDungHeadings = require(path.join(__dirname, "../.claude/skills/church-slides/scripts/headings"));
+
+/**
+ * make-noi-dung.js không ghi đè noi-dung.md đã có, nên mục thêm sau (Thêm mục trên web) chưa có tiêu đề để
+ * lookup-db.js điền. Bổ sung tiêu đề còn thiếu vào cuối file — định dạng lấy từ headings.js (nguồn duy nhất).
+ */
+function appendMissingNoiDungHeadings(dir, logger) {
+  const mdPath = path.join(dir, "noi-dung.md");
+  if (!fs.existsSync(mdPath)) return;
+  const prog = JSON.parse(fs.readFileSync(path.join(dir, "program.json"), "utf8"));
+  const root = noiDungHeadings.findRoot(dir);
+  let md = fs.readFileSync(mdPath, "utf8");
+  const added = [];
+  for (const it of prog.items || []) {
+    if (it.titleOnly) continue;
+    const needs =
+      (it.kind === "song" && !it.lyrics && !it.pptx) ||
+      (it.kind === "scripture" && !(it.verses && it.verses.length)) ||
+      (it.kind === "reading" && it.content && noiDungHeadings.libMissing(root, it.content));
+    if (!needs) continue;
+    const prefix = noiDungHeadings.prefixFor(it);
+    const heading = noiDungHeadings.headingFor(it, root);
+    if (!prefix || !heading || md.split("\n").some((l) => l === prefix || l.startsWith(prefix + " ("))) continue;
+    md = md.replace(/\s*$/, "\n\n") + heading + "\n\n";
+    added.push(heading);
+  }
+  if (added.length) {
+    fs.writeFileSync(mdPath, md, "utf8");
+    logger?.info?.(`Thêm tiêu đề còn thiếu vào noi-dung.md: ${added.join(" | ")}`);
+  }
+}
 
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPTS = path.join(ROOT, ".claude/skills/church-slides/scripts");
@@ -202,6 +239,36 @@ function queryDb(sql) {
   return out.trim() ? JSON.parse(out) : [];
 }
 
+// Tựa bài Kinh Thánh đối đáp số n: thư viện trước, rồi CSDL (để gộp dòng tựa AI tách thành mục riêng).
+function doiDapTitle(n) {
+  const fromLib = noiDungHeadings.libTitle(ROOT, `kinh-thanh-doi-dap-${n}`);
+  if (fromLib) return fromLib;
+  try {
+    return songIndex().find((s) => s.cat === CAT_DOI_DAP && s.So === n)?.Ten || null;
+  } catch {
+    return null;
+  }
+}
+
+// Nhập noi-dung.md vào program.json (lõi), rồi điền chữ câu gốc từ các câu vừa nhập.
+function importNoiDung(dir, logger) {
+  const r = runNodeScript("import-noi-dung.js", [dir], logger);
+  fillKeyVerseFile(dir, logger);
+  return r;
+}
+function fillKeyVerseFile(dir, logger) {
+  const f = path.join(dir, "program.json");
+  try {
+    const prog = JSON.parse(fs.readFileSync(f, "utf8"));
+    if (fillKeyVerseText(prog)) {
+      fs.writeFileSync(f, JSON.stringify(prog, null, 2) + "\n", "utf8");
+      for (const it of prog.items) if (it.keyVerse?.text) logger?.info?.(`Câu gốc ${it.keyVerse.ref}: lấy chữ từ phần đọc ${it.ref}.`);
+    }
+  } catch {
+    /* program.json lỗi thì để import báo */
+  }
+}
+
 function escSql(s) {
   return String(s).replace(/'/g, "''");
 }
@@ -323,32 +390,56 @@ function makeUniqueProgramId(date, type) {
   return `${base}-${i}`;
 }
 
+// Chỉ mục bài hát tiếng Việt (tựa + lời đã chuẩn hóa), nạp lại khi file CSDL đổi.
+let songIndexCache = null;
+function songIndex() {
+  const mtime = fs.statSync(DB_PATH).mtimeMs;
+  if (songIndexCache && songIndexCache.mtime === mtime) return songIndexCache.rows;
+  const cats = Object.fromEntries(
+    queryDb("SELECT ID, Ten FROM TC_TheLoai WHERE ID_TC_NgonNgu=1").map((r) => [r.ID, r.Ten])
+  );
+  const rows = queryDb("SELECT ID, So, Ten, ID_TC_TheLoai AS cat, Loi FROM TC_ThanhCa WHERE ID_TC_NgonNgu=1").map((r) => ({
+    ID: r.ID,
+    So: r.So,
+    Ten: String(r.Ten || "").replace(/\s+/g, " ").trim(),
+    cat: r.cat,
+    catName: cats[r.cat] || `Thể loại ${r.cat}`,
+    n: dbNorm(r.Ten),
+    loi: dbNorm(r.Loi),
+  }));
+  songIndexCache = { mtime, rows };
+  return rows;
+}
+
 function searchDb(type, q) {
   if (!fs.existsSync(DB_PATH)) return { error: "Thiếu file CSDL data/tccd.db", results: [] };
   const query = String(q || "").trim();
   if (type === "song") {
-    const num = /^\d+$/.test(query) ? parseInt(query, 10) : null;
-    const where = num
-      ? `So=${num}`
-      : query
-        ? `(Ten LIKE '%${escSql(query)}%' OR Loi LIKE '%${escSql(query)}%')`
-        : "1=1";
-    const rows = queryDb(
-      `SELECT tc.ID, tc.So, tc.Ten, tc.Loi, tl.Ten AS TheLoai, tc.ID_TC_TheLoai AS cat
-       FROM TC_ThanhCa tc
-       LEFT JOIN TC_TheLoai tl ON tl.ID = tc.ID_TC_TheLoai
-       WHERE tc.ID_TC_NgonNgu=1 AND tc.ID_TC_TheLoai<>3 AND ${where}
-       ORDER BY CASE tc.ID_TC_TheLoai WHEN 1 THEN 0 WHEN 2 THEN 1 ELSE 2 END, tc.So ASC
-       LIMIT 25`
+    const hits = rankSongs(songIndex(), query, 30);
+    if (!hits.length) return { results: [] };
+    const loi = Object.fromEntries(
+      queryDb(`SELECT ID, Loi FROM TC_ThanhCa WHERE ID IN (${hits.map((h) => Number(h.ID)).join(",")})`).map((r) => [r.ID, r.Loi])
     );
-    return { results: rows };
+    return {
+      results: hits.map((h) => ({
+        ID: h.ID,
+        So: h.So,
+        Ten: h.Ten,
+        cat: h.cat,
+        TheLoai: h.catName,
+        match: h.match,
+        Lines: dbClean.songLines(loi[h.ID] || ""),
+      })),
+    };
   }
   if (type === "doidap") {
     const num = /^\d+$/.test(query) ? parseInt(query, 10) : null;
-    const where = num ? `So=${num}` : query ? `Ten LIKE '%${escSql(query)}%'` : "1=1";
-    const rows = queryDb(
-      `SELECT ID, So, Ten FROM TC_ThanhCa WHERE ID_TC_TheLoai=3 AND ID_TC_NgonNgu=1 AND ${where} ORDER BY So ASC LIMIT 30`
-    );
+    const key = dbNorm(query);
+    const rows = songIndex()
+      .filter((s) => s.cat === CAT_DOI_DAP && (num !== null ? s.So === num : !key || s.n.includes(key)))
+      .sort((x, y) => x.So - y.So)
+      .slice(0, 30)
+      .map((s) => ({ ID: s.ID, So: s.So, Ten: s.Ten }));
     return { results: rows };
   }
   if (type === "bible-versions") {
@@ -486,6 +577,7 @@ async function handleApi(req, res, urlObj) {
           imageBase64,
           style: design,
           standardItems,
+          doiDapTitle,
           logger,
         });
         fs.writeFileSync(path.join(progDir, "program.json"), JSON.stringify(program, null, 2) + "\n", "utf8");
@@ -499,11 +591,11 @@ async function handleApi(req, res, urlObj) {
         if (fs.existsSync(DB_PATH)) {
           lookupRes = runNodeScript("lookup-db.js", [progDir], logger);
           if (lookupRes.code === 0 || lookupRes.code === 3) {
-            importRes = runNodeScript("import-noi-dung.js", [progDir], logger);
+            importRes = importNoiDung(progDir, logger);
           }
         } else {
           logger.warn("Chưa có data/tccd.db — bỏ qua tự tra CSDL, bạn có thể dán lời thủ công.");
-          importRes = runNodeScript("import-noi-dung.js", [progDir], logger);
+          importRes = importNoiDung(progDir, logger);
         }
 
         const detail = getProgramDetail(programId);
@@ -573,6 +665,11 @@ async function handleApi(req, res, urlObj) {
     const limit = Math.min(12, Math.max(1, Number(body.limit || 6)));
     const channelId = body.programId ? logChannelForProgram(String(body.programId)) : "library";
     const logger = logStore.forJob(channelId);
+    // ai:false → chỉ xếp theo từ khoá chủ đề (tức thì, không gọi AI); dùng cho modal Thư viện
+    if (body.ai === false) {
+      const all = await uniqueImages(listLibraryImages()); // thư mục thư viện liệt kê trước ảnh chương trình cũ
+      return sendJson(res, 200, { items: fallbackRecommend(all, theme, Math.min(500, Number(body.limit) || 200)) });
+    }
     const items = await recommendLibraryImages({
       theme,
       slotIndex,
@@ -599,6 +696,16 @@ async function handleApi(req, res, urlObj) {
       if (!full || !fs.existsSync(full)) {
         return sendJson(res, 404, { error: "Không tìm thấy ảnh ở ô này để lưu vào Thư viện." });
       }
+      // ảnh chính đã đánh dấu "có chữ sẵn" → không lưu làm nền chung
+      let markedText = Boolean(body.openingHasText); // trạng thái ô tick trên giao diện (có thể chưa lưu)
+      try {
+        markedText ||= Boolean(JSON.parse(fs.readFileSync(path.join(dir, "program.json"), "utf8")).openingHasText);
+      } catch {
+        /* không đọc được program.json: vẫn kiểm bằng OCR bên dưới */
+      }
+      if (markedText && /^background\./i.test(cleanSlot)) {
+        return sendJson(res, 422, { code: "has-text", error: "Ảnh nền chủ đề đang đánh dấu có chữ sẵn — không lưu vào Thư viện." });
+      }
       buffer = fs.readFileSync(full);
       filename = cleanSlot;
     } else {
@@ -607,17 +714,27 @@ async function handleApi(req, res, urlObj) {
 
     const channelId = body.programId ? logChannelForProgram(String(body.programId)) : "library";
     const logger = logStore.forJob(channelId);
-    const saved = await saveUploadedToLibrary({
-      buffer,
-      filename,
-      theme: String(body.theme || ""),
-      tags: Array.isArray(body.tags) ? body.tags : undefined,
-      mood: body.mood ? String(body.mood) : undefined,
-      side: body.side ? String(body.side) : undefined,
-      palette: body.palette,
-      tagFn: (b64, th) => tagImageWithVision(b64, th, logger),
-      logger,
-    });
+    let saved;
+    try {
+      saved = await saveUploadedToLibrary({
+        buffer,
+        filename,
+        theme: String(body.theme || ""),
+        category: body.category ? String(body.category) : undefined,
+        tags: Array.isArray(body.tags) ? body.tags : undefined,
+        mood: body.mood ? String(body.mood) : undefined,
+        side: body.side ? String(body.side) : undefined,
+        palette: body.palette,
+        ocrFn: (b) => extractTextWithAppleVision(b, "bg.png"),
+        logger,
+      });
+    } catch (err) {
+      if (err.code === "has-text" || err.code === "duplicate") {
+        logger.warn(err.message);
+        return sendJson(res, 422, { code: err.code, error: err.message, relKey: err.relKey });
+      }
+      throw err;
+    }
     return sendJson(res, 201, { item: saved, items: listLibraryImages() });
   }
 
@@ -834,7 +951,9 @@ async function handleApi(req, res, urlObj) {
     const dir = progPath(id);
     if (!dir || !fs.existsSync(dir)) return sendJson(res, 404, { error: "Không tìm thấy Chương trình." });
     const body = await readJsonBody(req);
-    fs.writeFileSync(path.join(dir, "program.json"), JSON.stringify(body.program || body, null, 2) + "\n", "utf8");
+    const prog = body.program || body;
+    fillKeyVerseText(prog); // câu gốc lấy chữ từ các câu của phần đọc
+    fs.writeFileSync(path.join(dir, "program.json"), JSON.stringify(prog, null, 2) + "\n", "utf8");
     return sendJson(res, 200, getProgramDetail(id));
   }
 
@@ -890,7 +1009,7 @@ async function handleApi(req, res, urlObj) {
     fs.writeFileSync(path.join(dir, "noi-dung.md"), String(content || ""), "utf8");
     let importResult = null;
     if (autoImport) {
-      importResult = runNodeScript("import-noi-dung.js", [dir]);
+      importResult = importNoiDung(dir);
     }
     return sendJson(res, 200, { detail: getProgramDetail(id), importResult });
   }
@@ -906,6 +1025,7 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const logger = logStore.forJob(logChannelForProgram(id), path.join(dir, "run.log"));
     runNodeScript("make-noi-dung.js", [dir], logger);
+    appendMissingNoiDungHeadings(dir, logger);
     const args = [dir];
     if (body.only) args.push("--only", String(body.only));
     if (body.so) args.push("--so", String(body.so));
@@ -914,7 +1034,7 @@ async function handleApi(req, res, urlObj) {
     const lookupRes = runNodeScript("lookup-db.js", args, logger);
     let importRes = null;
     if (body.autoImport && (lookupRes.code === 0 || lookupRes.code === 3)) {
-      importRes = runNodeScript("import-noi-dung.js", [dir], logger);
+      importRes = importNoiDung(dir, logger);
     }
     return sendJson(res, lookupRes.code === 3 ? 400 : 200, {
       ok: lookupRes.code === 0,
@@ -932,7 +1052,7 @@ async function handleApi(req, res, urlObj) {
     }
     const dir = progPath(id);
     if (!dir) return sendJson(res, 404, { error: "Không tìm thấy Chương trình." });
-    const r = runNodeScript("import-noi-dung.js", [dir]);
+    const r = importNoiDung(dir);
     return sendJson(res, r.code === 0 ? 200 : 400, {
       ok: r.code === 0,
       report: r.output,

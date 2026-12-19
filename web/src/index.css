@@ -4,27 +4,73 @@
 
 @layer base {
   :root {
-    --bg-cream: #fbf8f1;
-    --bg-paper: #ffffff;
-    --bg-subtle: #f3ede0;
-    --border-warm: #e4d8be;
-    --text-ink: #241e16;
-    --text-muted: #6c5f4c;
-    --gold-primary: #b58328;
-    --gold-hover: #966a1d;
-    --gold-soft: #f7ecd4;
+    --bg-cream: #f7f1e6;
+    --bg-paper: #fffdf8;
+    --bg-white: #ffffff;
+    --bg-subtle: #f1e8d8;
+    --bg-tint: #fbf5ea;
+    --bg-seg: #f1e9db;
+    --bg-selected: #fff8ea;
+    --border-warm: #e8dcc6;
+    --border-soft: #efe5d3;
+    --border-strong: #e2d3b8;
+    --ring-gold: #d9b26a;
+    --text-ink: #2a2118;
+    --text-body: #3a2e20;
+    --text-muted: #6f604c;
+    --gold-primary: #94621c;
+    --gold-hover: #6e4812;
+    --gold-soft: #f4e6cc;
+    --on-gold: #ffffff;
+    --gold-ink: #6e4a12;
+    --warn-bg: #fcebc8;
+    --warn-soft: #fdf3dd;
+    --warn-border: #f0d49a;
+    --warn-text: #7a4b00;
+    --ok-bg: #dff1e8;
+    --ok-text: #1d5f45;
+    --info-bg: #e6ecf6;
+    --info-text: #2d4a7a;
+    --neutral-bg: #eee8dd;
+    --neutral-text: #5a4f40;
+    --danger: #a3361f;
+    --log-bg: #1e1a14;
+    --log-text: #e8dfce;
   }
 
   .dark {
     --bg-cream: #15120e;
     --bg-paper: #1e1913;
-    --bg-subtle: #282118;
+    --bg-white: #241e17;
+    --bg-subtle: #2c241a;
+    --bg-tint: #231c14;
+    --bg-seg: #2a2219;
+    --bg-selected: #2b2216;
     --border-warm: #3b3123;
+    --border-soft: #33291d;
+    --border-strong: #46392a;
+    --ring-gold: #a77d33;
     --text-ink: #f5efe4;
+    --text-body: #e6dccb;
     --text-muted: #b5a690;
     --gold-primary: #e0ad4f;
     --gold-hover: #f0be63;
     --gold-soft: #352915;
+    --on-gold: #1e1913;
+    --gold-ink: #f0c879;
+    --warn-bg: #3a2a0e;
+    --warn-soft: #2e220d;
+    --warn-border: #5e4415;
+    --warn-text: #f3c977;
+    --ok-bg: #153024;
+    --ok-text: #8fd9b6;
+    --info-bg: #1a2436;
+    --info-text: #a9c1ea;
+    --neutral-bg: #2e271e;
+    --neutral-text: #cbbca5;
+    --danger: #f08a73;
+    --log-bg: #0f0c09;
+    --log-text: #e8dfce;
   }
 
   body {

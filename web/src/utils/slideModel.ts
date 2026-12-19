@@ -47,6 +47,8 @@ export interface PreviewSlide {
   footerRef?: string;
   notes: string;
   isMissing?: boolean;
+  /** Vị trí Mục trong program.items; -1 là slide mở đầu. */
+  itemIdx?: number;
 }
 
 function formatDateVi(iso: string): string {
@@ -96,10 +98,17 @@ export function buildPreviewSlides(
   const design: SlideDesign = program.design || "co-dien";
   const slides: PreviewSlide[] = [];
   const mainBg = bgUrls[0];
-  const songBg = (songIdx: number) => (bgUrls.length ? bgUrls[songIdx % bgUrls.length] : undefined);
+  // Ảnh chính đã có chữ sẵn → chỉ dùng cho slide mở đầu; các slide khác luân phiên nền phụ
+  // (không có nền phụ thì dùng màu nền dự phòng). Như build.js.
+  const textInMain = Boolean(program.openingHasText && mainBg);
+  const pool = textInMain ? bgUrls.slice(1) : bgUrls;
+  const songBg = (songIdx: number) => (pool.length ? pool[songIdx % pool.length] : undefined);
+  let itemNo = 0;
+  let itemBg: string | undefined = mainBg;
 
-  const pushSlide = (s: Omit<PreviewSlide, "index" | "design">) => {
-    slides.push({ ...s, index: slides.length + 1, design });
+  let curItemIdx = -1;
+  const pushSlide = (s: Omit<PreviewSlide, "index" | "design" | "itemIdx">) => {
+    slides.push({ ...s, index: slides.length + 1, design, itemIdx: curItemIdx });
   };
 
   // 1. Opening slide
@@ -111,7 +120,7 @@ export function buildPreviewSlides(
     kind: "opening",
     bgSlot: "opening",
     bgUrl: mainBg,
-    openingHasText: Boolean(program.openingHasText && mainBg),
+    openingHasText: textInMain,
     kicker: `${church.denomination} · ${church.branch}`,
     subtitle: program.title || (program.type === "truyen-giang" ? "CHƯƠNG TRÌNH THÁNH NHẠC VÀ CHIA SẺ NIỀM TIN" : "LỄ THỜ PHƯỢNG CHÚA"),
     title: (program.theme || program.title || "CHƯƠNG TRÌNH").toLocaleUpperCase("vi"),
@@ -123,7 +132,9 @@ export function buildPreviewSlides(
 
   let songCounter = 0;
 
-  for (const it of program.items || []) {
+  for (const [itIdx, it] of (program.items || []).entries()) {
+    curItemIdx = itIdx;
+    itemBg = textInMain ? (pool.length ? pool[itemNo++ % pool.length] : undefined) : mainBg;
     const numPrefix = it.n ? `Mục ${it.n}` : undefined;
     const notesBase = `${it.n ? it.n + ". " : ""}${it.title}${it.person ? ` — ${it.person}` : ""}`;
 
@@ -131,7 +142,7 @@ export function buildPreviewSlides(
       pushSlide({
         kind: "title",
         bgSlot: "title",
-        bgUrl: mainBg,
+        bgUrl: itemBg,
         kicker: numPrefix,
         title: it.title.toLocaleUpperCase("vi"),
         person: shouldShowPerson(it) ? it.person : undefined,
@@ -141,7 +152,7 @@ export function buildPreviewSlides(
     }
 
     if (it.kind === "song") {
-      const sBg = songBg(songCounter++) || mainBg;
+      const sBg = songBg(songCounter++) || itemBg;
       const numMatch = it.number || (/Thánh ca\s+(\d+)/i.exec(it.label || "")?.[1] ?? undefined);
       const kicker = numMatch ? `THÁNH CA ${parseInt(numMatch, 10)}` : it.label?.toUpperCase() || "THÁNH CA";
       pushSlide({
@@ -202,7 +213,7 @@ export function buildPreviewSlides(
       pushSlide({
         kind: "scripture-title",
         bgSlot: "title",
-        bgUrl: mainBg,
+        bgUrl: itemBg,
         kicker: "KINH THÁNH",
         title: (it.ref || it.title).toLocaleUpperCase("vi"),
         subtitle: it.title,
@@ -214,7 +225,7 @@ export function buildPreviewSlides(
         pushSlide({
           kind: "missing",
           bgSlot: "content",
-          bgUrl: mainBg,
+          bgUrl: itemBg,
           header: (it.ref || it.title).toLocaleUpperCase("vi"),
           title: `THIẾU KINH THÁNH: ${it.ref || it.title}`,
           isMissing: true,
@@ -227,7 +238,7 @@ export function buildPreviewSlides(
         pushSlide({
           kind: "scripture-verse",
           bgSlot: "content",
-          bgUrl: mainBg,
+          bgUrl: itemBg,
           header: (it.ref || it.title).toLocaleUpperCase("vi"),
           runs: [{ text: v.text, verseNum: v.n }],
           notes: `${it.ref} câu ${v.n} (${it.version || "1925"})`,
@@ -238,7 +249,7 @@ export function buildPreviewSlides(
         pushSlide({
           kind: "scripture-verse",
           bgSlot: "content",
-          bgUrl: mainBg,
+          bgUrl: itemBg,
           header: `CÂU GỐC · ${(it.keyVerse.ref || "").toUpperCase()}`,
           runs: [{ text: `“${it.keyVerse.text}”`, accent: true }],
           notes: `Câu gốc: ${it.keyVerse.ref}`,
@@ -251,7 +262,7 @@ export function buildPreviewSlides(
       pushSlide({
         kind: "title",
         bgSlot: "title",
-        bgUrl: mainBg,
+        bgUrl: itemBg,
         kicker: it.subtitle ? it.title.toUpperCase() : numPrefix,
         title: (it.subtitle || it.title).toLocaleUpperCase("vi"),
         notes: notesBase,
@@ -264,7 +275,7 @@ export function buildPreviewSlides(
         pushSlide({
           kind: "missing",
           bgSlot: "content",
-          bgUrl: mainBg,
+          bgUrl: itemBg,
           header: it.title.toLocaleUpperCase("vi"),
           title: `THIẾU NỘI DUNG: ${it.title}`,
           isMissing: true,
@@ -290,7 +301,7 @@ export function buildPreviewSlides(
         pushSlide({
           kind: "reading",
           bgSlot: "content",
-          bgUrl: mainBg,
+          bgUrl: itemBg,
           header: `${it.subtitle ? it.subtitle + " · " : ""}${it.title}`.toLocaleUpperCase("vi"),
           runs,
           notes: `${it.title}`,
@@ -303,7 +314,7 @@ export function buildPreviewSlides(
       pushSlide({
         kind: "title",
         bgSlot: "title",
-        bgUrl: mainBg,
+        bgUrl: itemBg,
         kicker: numPrefix,
         title: it.title.toLocaleUpperCase("vi"),
         notes: notesBase,
@@ -313,7 +324,7 @@ export function buildPreviewSlides(
         pushSlide({
           kind: "missing",
           bgSlot: "content",
-          bgUrl: mainBg,
+          bgUrl: itemBg,
           header: it.title.toLocaleUpperCase("vi"),
           title: "THIẾU NỘI DUNG THÔNG BÁO",
           isMissing: true,
@@ -321,18 +332,28 @@ export function buildPreviewSlides(
         });
         continue;
       }
-      for (let i = 0; i < list.length; i += 2) {
-        const chunk = list.slice(i, i + 2).map((a) => {
-          const m = /^([^:]{3,34}):\s+(.+)$/.exec(a);
-          return m ? { label: m[1] + ":", body: m[2] } : { body: a };
-        });
+      // Như build.js: thông báo dài hơn 1 dòng (có nhãn "…:" hoặc quá ~28 ký tự ở cỡ 60pt) → 1 slide riêng;
+      // chỉ các thông báo ngắn 1 dòng liền nhau mới gộp (tối đa 3).
+      const parsed = list.map((a) => {
+        const m = /^([^:]{3,34}):\s+(.+)$/.exec(a);
+        return m ? { label: m[1] + ":", body: m[2] } : { body: a };
+      });
+      const oneLine = (x: { label?: string; body: string }) => !x.label && x.body.length <= 28;
+      const pages: { from: number; items: typeof parsed }[] = [];
+      parsed.forEach((x, i) => {
+        const last = pages[pages.length - 1];
+        if (last && last.items.length < 3 && oneLine(x) && last.items.every(oneLine)) last.items.push(x);
+        else pages.push({ from: i, items: [x] });
+      });
+      for (const pg of pages) {
+        const to = pg.from + pg.items.length;
         pushSlide({
           kind: "announcements",
           bgSlot: "content",
-          bgUrl: mainBg,
+          bgUrl: itemBg,
           header: it.title.toLocaleUpperCase("vi"),
-          bulletItems: chunk,
-          notes: `Thông báo (${i + 1}-${Math.min(list.length, i + 2)}/${list.length})`,
+          bulletItems: pg.items,
+          notes: `Thông báo (${pg.items.length > 1 ? `${pg.from + 1}-${to}` : pg.from + 1}/${list.length})`,
         });
       }
       continue;
@@ -342,7 +363,7 @@ export function buildPreviewSlides(
       pushSlide({
         kind: "sermon-title",
         bgSlot: "title",
-        bgUrl: mainBg,
+        bgUrl: itemBg,
         kicker: (it.kicker || "GIẢNG LỜI CHÚA").toUpperCase(),
         title: it.title.toLocaleUpperCase("vi"),
         subtitle: it.ref,
@@ -355,7 +376,7 @@ export function buildPreviewSlides(
         pushSlide({
           kind: "sermon-point",
           bgSlot: "content",
-          bgUrl: mainBg,
+          bgUrl: itemBg,
           header: it.title.toLocaleUpperCase("vi"),
           kicker: pt.marker,
           title: pt.text,
@@ -372,7 +393,7 @@ export function buildPreviewSlides(
       pushSlide({
         kind: "closing",
         bgSlot: "title",
-        bgUrl: mainBg,
+        bgUrl: itemBg,
         title: it.title.toLocaleUpperCase("vi"),
         subtitle: body,
         kicker: `${church.denomination} · ${church.branch}`,

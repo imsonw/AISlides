@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
-  ChevronLeft,
   Globe,
   Moon,
   Server,
@@ -184,23 +183,38 @@ export function App() {
 
   const logText = logLines.join("\n");
 
+  const inStage2 = !needsPin && stage === 2 && activeDetail && draftProgram;
+
+  if (inStage2) {
+    return (
+      <div className="min-h-screen bg-[var(--bg-cream)] text-[var(--text-ink)]">
+        <Stage2Workspace
+          detail={activeDetail}
+          program={draftProgram}
+          libraryItems={libraryItems}
+          standardItems={health.standardItems}
+          church={health.church}
+          hasDb={health.checks.db}
+          logText={logText}
+          dark={dark}
+          onChangeProgram={setDraftProgram}
+          onUpdateDetail={setActiveDetail}
+          onBack={handleResetToStage1}
+          onOpenSystem={() => setShowHealth(true)}
+          onToggleDark={() => setDark((d) => !d)}
+          onLibraryChanged={() => void api.getLibrary().then(setLibraryItems).catch(() => {})}
+        />
+        <SystemCheckModal health={health} open={showHealth} onClose={() => setShowHealth(false)} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[var(--bg-cream)] text-[var(--text-ink)]">
       {/* Compact Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-warm)] bg-[var(--bg-paper)]/92 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            {stage === 2 && (
-              <button
-                type="button"
-                onClick={handleResetToStage1}
-                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-2.5 py-1.5 text-xs font-semibold hover:border-[var(--gold-primary)]"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">{VI.nav.backToStage1}</span>
-                <span className="sm:hidden">Mới</span>
-              </button>
-            )}
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-heading-classic text-lg font-bold tracking-tight sm:text-xl">
@@ -213,7 +227,7 @@ export function App() {
                 )}
               </div>
               <p className="text-[11px] text-[var(--text-muted)]">
-                {stage === 1 ? VI.nav.stage1Label : VI.nav.stage2Label}
+                {VI.nav.stage1Label}
               </p>
             </div>
           </div>
@@ -279,23 +293,12 @@ export function App() {
               {VI.accessGate.submit}
             </button>
           </form>
-        ) : stage === 1 || !activeDetail || !draftProgram ? (
+        ) : (
           <Stage1Input
             busy={submitting}
             job={activeJob}
             logText={logText}
             onSubmit={handleStage1Submit}
-          />
-        ) : (
-          <Stage2Workspace
-            detail={activeDetail}
-            program={draftProgram}
-            libraryItems={libraryItems}
-            church={health.church}
-            hasDb={health.checks.db}
-            logText={logText}
-            onChangeProgram={setDraftProgram}
-            onUpdateDetail={setActiveDetail}
           />
         )}
       </main>

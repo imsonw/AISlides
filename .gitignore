@@ -1,12 +1,50 @@
+# --- phụ thuộc & bản build ---
 node_modules/
 web/node_modules/
 web/dist/
+web/*.tsbuildinfo
 server/.tmp-jobs/
+*.log
+
+# --- máy & bí mật ---
 .DS_Store
-programs/*/output/
-programs/*/output-web/
 .claude/settings.local.json
 .env
 .env.local
-data/
+
+# --- dữ liệu có bản quyền (ADR 0001) ---
+# chỉ thư mục data/ ở gốc (CSDL tccd.db) — có "/" đầu để không bắt nhầm web/src/data/ (mã nguồn)
+/data/
 programs/*/video/
+
+# --- chương trình ---
+# Mặc định KHÔNG đưa nội dung chương trình lên git. Chỉ giữ:
+#   - programs/_mau/                         mẫu noi-dung.md
+#   - 2026-11-01, 2026-11-29                 bản nghiệm thu, test dùng (program.json + chuong-trinh.pdf)
+#   - ảnh nền background*.png|jpg|webp       của mọi chương trình — nguồn "Tuần trước" của thư viện ảnh nền
+programs/*/*
+!programs/*/background.png
+!programs/*/background.jpg
+!programs/*/background.jpeg
+!programs/*/background.webp
+!programs/*/background-*.png
+!programs/*/background-*.jpg
+!programs/*/background-*.jpeg
+!programs/*/background-*.webp
+!programs/_mau/*
+!programs/2026-11-01_tho-phuong/*
+!programs/2026-11-29_tho-phuong/*
+# phiên tạm của web (_web-*), thư mục thử (_tmp-*)… bỏ hẳn, trừ mẫu
+programs/_*/
+!programs/_mau/
+# kết quả dựng & nhật ký (đặt sau để thắng các dòng ! ở trên)
+programs/*/output/
+programs/*/output-web/
+programs/*/run.log
+
+# --- file lẻ không thuộc mã nguồn ---
+/011126.pdf
+/AutoSlides – *.html
+
+# luôn bỏ, kể cả trong thư mục được giữ ở trên
+**/.DS_Store

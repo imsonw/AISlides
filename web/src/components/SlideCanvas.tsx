@@ -8,6 +8,13 @@ interface Props {
   compact?: boolean;
 }
 
+// cỡ chữ thông báo trong khung xem, theo build.js: 1 ý/slide → lớn nhất mà vẫn trọn slide (60 → 40pt)
+function announcementEm(items: { label?: string; body: string }[]): number {
+  if (items.length > 1) return items.length === 2 ? 1.6 : 1.35;
+  const len = (items[0]?.label?.length || 0) + (items[0]?.body.length || 0);
+  return len > 200 ? 1.4 : len > 150 ? 1.55 : len > 100 ? 1.75 : 2;
+}
+
 export function SlideCanvas({ slide, palette, compact = false }: Props) {
   const P = { ...DEFAULT_PALETTE, ...(palette || {}) };
   const accent = `#${P.accent}`;
@@ -235,14 +242,18 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
                 {slide.header}
               </p>
             )}
-            <div className="flex flex-1 flex-col justify-center gap-4 text-left">
+            {/* như build.js: 1 thông báo/slide → chữ lớn (55–60pt); các ý ngắn gộp chung thì nhỏ dần */}
+            <div
+              className="flex flex-1 flex-col justify-center gap-[0.6em] text-left"
+              style={{ fontSize: `${announcementEm(slide.bulletItems || [])}em` }}
+            >
               {(slide.bulletItems || []).map((b, i) => (
-                <div key={i} className="flex items-start gap-3">
+                <div key={i} className="flex items-start gap-[0.45em]">
                   <span
-                    className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full"
+                    className="mt-[0.42em] h-[0.32em] w-[0.32em] shrink-0 rounded-full"
                     style={{ backgroundColor: accent }}
                   />
-                  <div className="text-[1.15em] leading-snug">
+                  <div className="leading-snug">
                     {b.label && (
                       <p className="font-bold" style={{ color: accent }}>
                         {b.label}

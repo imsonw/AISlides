@@ -4,6 +4,8 @@
 #   kind: closing   → slide kết (có logo)
 #   bg:   thư mục ảnh nền trong assets/backgrounds/ (trống → dùng nền chủ đề)
 #   showPerson: có hiện tên người phụ trách trên slide không (mặc định false)
+#   songsOnly: true → không dựng slide tựa cho mục này, chỉ giữ các bài hát ngay dưới nó (web/server)
+#   titleOnly: true → mặc định chỉ 1 slide tựa, không tra/chiếu lời (vd bài hát Hội Thánh hát thuộc lòng)
 # Thêm mục mới ở đây khi gặp mục lặp lại chưa có. Nhận diện: tựa mục BẮT ĐẦU bằng name/aliases (không phân biệt dấu, hoa/thường).
 
 - name: "Lời mời thờ phượng"
@@ -23,8 +25,10 @@
   kind: item
   bg: cau-nguyen
 - name: "Giới thiệu và tôn vinh Chúa"
+  aliases: ["Tôn vinh Chúa", "Ca ngợi tôn vinh Chúa", "Hát tôn vinh Chúa"]
   kind: item
   bg: chao-mung
+  songsOnly: true
 - name: "Kinh Thánh đối đáp"
   kind: reading
   content: "kinh-thanh-doi-dap-{so}"   # {so} = số bài, vd kinh-thanh-doi-dap-25
@@ -47,8 +51,7 @@
   kind: item
   bg: keu-goi
 - name: "Chúc phước"
-  kind: closing
-  content: "chuc-phuoc"
+  kind: item          # chỉ 1 slide tựa, không chiếu lời chúc phước
   bg: ket-thuc
 - name: "Lễ chung"
   kind: item
@@ -59,3 +62,6 @@
 - name: "Tiệc Thánh"
   kind: item
   bg: cau-nguyen
+- name: "Chúc Cho Đấng Ngồi Trên Ngôi"
+  kind: song
+  titleOnly: true                 # Hội Thánh hát thuộc lòng: chỉ slide tựa

@@ -12,6 +12,9 @@ const {
   callModelJsonValidated,
   validateProgramJson,
 } = require("./ai-adapter");
+const { applyVerbatimAnnouncements } = require("./announcements");
+const { alignWithSource } = require("./program-source");
+const { applyKeyVerse } = require("./key-verse");
 const { getAiProfile } = require("./ai-profiles");
 
 const OLLAMA_MODEL = getActiveModel();
@@ -47,6 +50,32 @@ function normVi(s) {
 /**
  * Normalizes parsed program items against library/muc-chuan.yaml rules.
  */
+/**
+ * Mục có `songsOnly: true` trong muc-chuan.yaml (vd "Giới thiệu và tôn vinh Chúa"): không dựng slide tựa,
+ * chỉ giữ các bài hát con ngay dưới nó. Số Mục chuyển sang bài hát đầu tiên để số không bị hụt.
+ * Không có bài hát nào ngay sau thì giữ mục (tờ chưa ghi bài, người dùng tự thêm sau).
+ */
+function dropSongsOnlyTitles(items, standardItems = []) {
+  const rules = (standardItems || []).filter((r) => r.songsOnly);
+  if (!rules.length) return items;
+  const isSongsOnly = (it) => {
+    if (it.kind && it.kind !== "item") return false;
+    const nt = normVi(it.title);
+    return rules.some((r) => [r.name, ...(r.aliases || [])].some((c) => nt.startsWith(normVi(c))));
+  };
+  const out = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const next = items[i + 1];
+    if (isSongsOnly(it) && next?.kind === "song") {
+      if (it.n != null && next.n == null) items[i + 1] = { ...next, n: it.n };
+      continue;
+    }
+    out.push(it);
+  }
+  return out;
+}
+
 function normalizeProgramAgainstRules(rawProg, standardItems = [], style = "co-dien") {
   const prog = validateProgramJson(rawProg);
   prog.design = ["co-dien", "hien-dai", "pha-cach"].includes(style)
@@ -71,6 +100,13 @@ function normalizeProgramAgainstRules(rawProg, standardItems = [], style = "co-d
       const hit = candidates.find((c) => nt.startsWith(normVi(c)));
       if (hit) {
         if (!out.kind || out.kind === "item") out.kind = rule.kind;
+        // Quy tắc "chỉ slide tựa" (vd Chúc phước) thắng loại "closing" AI đoán.
+        if (rule.kind === "item" && out.kind === "closing") {
+          out.kind = "item";
+          delete out.content;
+        }
+        // Quy tắc "chỉ slide tựa" của bài hát (vd Chúc Cho Đấng Ngồi Trên Ngôi): không tra/chiếu lời
+        if (rule.titleOnly && out.kind === rule.kind) out.titleOnly = true;
         if (rule.content && !rule.content.includes("{so}") && !out.content) {
           out.content = rule.content;
         }
@@ -127,6 +163,8 @@ function normalizeProgramAgainstRules(rawProg, standardItems = [], style = "co-d
 
     return out;
   });
+
+  prog.items = dropSongsOnlyTitles(prog.items, standardItems);
 
   if (!prog.theme) {
     const sermon = prog.items.find((i) => i.kind === "sermon");
@@ -288,7 +326,15 @@ function parseProgramFallback(rawText, style = "co-dien", standardItems = []) {
 /**
  * Parses worship/evangelism program text or image into strict program.json using active AI model.
  */
-async function parseProgramWithAi({ text, imageBase64, style = "co-dien", standardItems = [], logger }) {
+async function parseProgramWithAi({ text, imageBase64, style = "co-dien", standardItems = [], doiDapTitle, logger }) {
+  // Sau AI: chép nguyên văn thông báo, rồi căn số Mục / gộp tựa đối đáp theo đúng tờ chương trình.
+  // aiKeyVerseRef: câu gốc AI đọc được (trước khi normalize tự điền phần đọc vào keyVerseRef).
+  const finish = (prog, aiKeyVerseRef) =>
+    applyKeyVerse(
+      alignWithSource(applyVerbatimAnnouncements(prog, text, logger), text, { doiDapTitle, logger }),
+      text,
+      { aiKeyVerseRef, logger }
+    );
   const status = await getAiStatus();
   const profile = status.profile || getAiProfile();
 
@@ -303,7 +349,7 @@ async function parseProgramWithAi({ text, imageBase64, style = "co-dien", standa
           : `Model ${status.model} chưa chạy ở Ollama (localhost:11434) nên không thể đọc trực tiếp ảnh. Hãy bật Ollama hoặc dán văn bản chương trình.`
       );
     }
-    return parseProgramFallback(text, style, standardItems);
+    return finish(parseProgramFallback(text, style, standardItems));
   }
 
   const rulesSummary = (standardItems || [])
@@ -326,11 +372,17 @@ ${rulesSummary}
 5. Quy tắc từng kind:
    - "song": có label (vd "Thánh ca 52", "Đơn ca", "Tốp ca"), title, number (nếu có số Thánh ca, vd "052"), performer (nếu là tiết mục đặc biệt), person, titleOnly: true nếu ghi "(hát theo sách)" hoặc "(đọc thuộc lòng)".
    - "scripture": title="Đọc Kinh Thánh", ref (vd "Thi Thiên 77:11-15"), version="Bản Truyền Thống 1925" (hoặc bản ghi trong tờ).
-   - "reading": Kinh Thánh đối đáp -> content="kinh-thanh-doi-dap-<số>"; Tín điều -> content="tin-dieu-cac-su-do", subtitle="Bài Tín Điều Các Sứ Đồ", titleOnly: true.
+     Câu gốc (ghi "câu gốc: ..." ở BẤT KỲ đâu trên tờ: cạnh phần đọc, dưới chủ đề, đầu/cuối trang) -> đưa vào "keyVerseRef" của chương trình, KHÔNG gộp vào ref.
+     Ví dụ: "Giăng 1:1-18; câu gốc: Giăng 1:14" -> ref="Giăng 1:1-18", keyVerseRef="Giăng 1:14". Không chép lời câu gốc.
+   - "reading": Kinh Thánh đối đáp -> title="Kinh Thánh đối đáp số <số>", content="kinh-thanh-doi-dap-<số>", subtitle=tựa bài đối đáp. Tín điều -> content="tin-dieu-cac-su-do", subtitle="Bài Tín Điều Các Sứ Đồ", titleOnly: true.
+     Tựa bài đối đáp là dòng KHÔNG đánh số ngay dưới dòng "Kinh Thánh đối đáp số N". Dòng đó thuộc cùng mục, KHÔNG phải mục mới.
+     Ví dụ: "8. Kinh Thánh đối đáp số 21" rồi "Tình Yêu Thương Của Đức Chúa Trời" -> MỘT mục: { "n": 8, "kind": "reading", "title": "Kinh Thánh đối đáp số 21", "subtitle": "Tình Yêu Thương Của Đức Chúa Trời", "content": "kinh-thanh-doi-dap-21" }.
    - "sermon": title=tựa bài giảng, kicker=("Giảng lời Chúa" hoặc "Giảng Tin Lành"), ref (nếu có), person.
-   - "announcements": announcements: string[] (mỗi thông báo 1 câu gọn nếu có trong bản tin, ngược lại []).
-   - "closing": title="Chúc phước", content="chuc-phuoc".
+   - "announcements": announcements: string[] — chép NGUYÊN VĂN từng ý thông báo / cảm tạ / cầu thay trong bản tin, đủ mọi ý, không rút gọn, không viết lại (không có thì []).
+   - "closing": slide kết có lời (chỉ khi tờ chương trình ghi rõ nội dung chiếu). "Chúc phước" là "item" (chỉ 1 slide tựa).
    - "item": mục thông thường (1 slide tựa).
+   - Mục "Giới thiệu và tôn vinh Chúa": vẫn trả về như in trên tờ, nhưng PHẢI liệt kê đủ từng bài hát ghi dưới nó thành mục "song" riêng (hệ thống tự bỏ slide tựa của mục này).
+6. "n" là số in trên tờ chương trình, giữ nguyên, KHÔNG tự đánh lại 1, 2, 3... Dòng không có số in (bài hát nằm dưới "Giới thiệu và tôn vinh Chúa", "LỄ CHUNG"...) thì bỏ "n". Một dòng có số in chỉ tạo một mục; các dòng không số ngay dưới nó (tựa bài, tên người, câu Kinh Thánh) là chi tiết của mục đó, trừ khi là bài hát riêng (có "Thánh ca N" hoặc tên bài hát).
 
 Schema JSON:
 {
@@ -338,7 +390,7 @@ Schema JSON:
   "date": "YYYY-MM-DD",
   "title": "LỄ THỜ PHƯỢNG CHÚA",
   "theme": "Chủ đề bài giảng",
-  "keyVerseRef": "Tham chiếu câu gốc",
+  "keyVerseRef": "Tham chiếu câu gốc (vd Giăng 1:14) — chỉ khi tờ ghi 'câu gốc', không thì để trống",
   "speakerLabel": "Giảng lời Chúa" | "Diễn giả",
   "speaker": "Tên diễn giả",
   "host": "Tên người hướng dẫn",
@@ -363,7 +415,7 @@ Schema JSON:
     logger,
   });
 
-  return normalizeProgramAgainstRules(raw, standardItems, style);
+  return finish(normalizeProgramAgainstRules(raw, standardItems, style), raw?.keyVerseRef);
 }
 
 /**
@@ -777,6 +829,7 @@ module.exports = {
   summarizePdfToDeck,
   normalizeSlideDeck,
   normalizeProgramAgainstRules,
+  dropSongsOnlyTitles,
   parseProgramFallback,
   parseProgramWithAi,
   buildFallbackBackgroundPrompt,

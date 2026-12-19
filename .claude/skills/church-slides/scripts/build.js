@@ -454,6 +454,18 @@ async function main() {
   if (bg.usingPlaceholder) missing.push("Ảnh nền: chưa có background.png → đang dùng nền tạm (xem image-prompt.md)");
   else if (bgs.length < 3) missing.push(`Ảnh nền: mới có ${bgs.length}/3 ảnh chủ đề (background-2.png, background-3.png giúp các bài hát đa dạng hơn — prompt trong image-prompt.md)`);
 
+  // Ảnh chính đã có chữ sẵn (openingHasText) → chỉ làm nền slide mở đầu; mọi slide khác luân phiên các nền phụ
+  // (background-2, -3…). Chưa có nền phụ thì dùng nền dự phòng (màu base), để chữ in sẵn không lộ sau slide khác.
+  const textInMain = prog.openingHasText && !bg.usingPlaceholder;
+  let pool = bgs.map((_, k) => k);
+  if (textInMain) {
+    if (bgs.length > 1) pool = pool.slice(1);
+    else {
+      bgs.push(await makeVariants(null, path.join(outDir, "_bg", "img-plain"), cfg.background, P));
+      pool = [bgs.length - 1];
+    }
+  }
+
   const pres = new pptxgen();
   PRES = pres; BG_OUT = path.join(outDir, "_bg");
   pres.layout = "LAYOUT_WIDE";
@@ -470,7 +482,8 @@ async function main() {
   }));
   // bài hát thứ i: ảnh i % số_ảnh, khung cắt i % số_khung → các bài liên tiếp khác ảnh và khác khung
   let songNo = 0;
-  const nextCrop = () => { const i = songNo++; return `${i % bgs.length}_${i % bg.crops.length}`; };
+  const nextCrop = () => { const i = songNo++, k = pool[i % pool.length]; return `${k}_${i % bgs[k].crops.length}`; };
+  let itemNo = 0;
   const logo = path.join(ROOT, cfg.church.logo);
 
   const type = prog.type;
@@ -522,7 +535,12 @@ async function main() {
     const it = items[idx];
     const sec = `${it.n ? it.n + ". " : ""}${it.label ? it.label + " " : ""}${it.title}`.slice(0, 60);
     pres.addSection({ title: sec });
-    const add = (master) => pres.addSlide({ masterName: master, sectionTitle: sec });
+    // ảnh chính có chữ sẵn: slide tựa / nội dung của mục này lấy nền phụ kế tiếp (luân phiên theo mục)
+    const kItem = textInMain ? pool[itemNo++ % pool.length] : null;
+    const add = (master) => pres.addSlide({
+      masterName: kItem !== null && (master === "TITLE" || master === "CONTENT") ? `${master}_${kItem}_0` : master,
+      sectionTitle: sec,
+    });
 
     switch (it.kind) {
       case "song": await songSlides(pres, add, it, idx, notesFor, cfg.background.perSongCrop === false ? null : nextCrop()); break;
@@ -997,12 +1015,15 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
   // Thiết kế: CANH TRÁI, mỗi thông báo 1 mục có chấm tròn màu nhấn làm đầu dòng.
   //   Nhãn trước dấu ":" (mốc thời gian "19h30 thứ Năm 03/12/2026", "Bài đọc Kinh Thánh"…) → dòng riêng, màu nhấn, đậm;
   //   nội dung ở các dòng dưới, thụt vào thẳng hàng với nhãn.
-  // Cỡ chữ: lớn nhất trong announcementMax → announcementMin (60 → 55pt) mà hiện TRỌN thông báo trên 1 slide.
-  // Các thông báo liền nhau vừa chung 1 slide ở cỡ lớn nhất → gộp (tối đa 3). Chỉ khi ở cỡ nhỏ nhất vẫn không vừa
-  // mới tách ở dấu câu, nối "…".
+  // Cỡ chữ: lớn nhất trong announcementMax → announcementMin (60 → 55pt) mà hiện TRỌN thông báo trên 1 slide;
+  // thông báo dài thu tiếp tới announcementFloor (40pt) để vẫn trọn 1 slide.
+  // Dễ đọc trước hết: thông báo dài hơn 1 dòng (kể cả dòng nhãn) → 1 slide riêng. Chỉ các thông báo ngắn trọn 1 dòng
+  // liền nhau mới gộp chung (tối đa 3). Chỉ khi ở cỡ nhỏ nhất vẫn không vừa mới tách ở dấu câu, nối "…".
   const AX = 0.6, DOT = 0.2, TX = AX + 0.5, TW = W - TX - 0.4;
   const TOP = 0.95, AREA_H = 6.25, GAP = 0.42;
   const AMAX = S.announcementMax || 60, AMIN = S.announcementMin || 55;
+  // thông báo dài: thu chữ tới AFLOOR để vẫn trọn 1 slide (đọc liền một mạch dễ hơn là nối "…" sang slide sau)
+  const AFLOOR = Math.min(AMIN, S.announcementFloor || 40);
   // tách nhãn: "<nhãn ngắn>: <nội dung>"
   const parse = (t) => {
     const m = /^([^:]{3,34}):\s+(.+)$/.exec(t);
@@ -1025,12 +1046,13 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
     }
     return null;
   };
+  const oneLine = (t) => { const b = layout(t, AMAX); return !b.label && b.bod.length <= 1; };
   const pages = [];
   for (const a of list.map((x) => names(x, it.title))) {
     const last = pages[pages.length - 1];
-    if (last && !last.split && last.items.length < 3 && fitItems([...last.items, a], AMAX, AMAX)) { last.items.push(a); continue; }
-    if (fitItems([a], AMAX, AMIN)) { pages.push({ items: [a] }); continue; }
-    // quá dài cả ở cỡ nhỏ nhất → tách ở dấu câu (giữ nhãn ở mảnh đầu)
+    if (last && !last.split && last.items.length < 3 && oneLine(a) && last.items.every(oneLine) && fitItems([...last.items, a], AMAX, AMAX)) { last.items.push(a); continue; }
+    if (fitItems([a], AMAX, AFLOOR)) { pages.push({ items: [a] }); continue; }
+    // quá dài cả ở cỡ AFLOOR → tách ở dấu câu (giữ nhãn ở mảnh đầu)
     const { label, body } = parse(a);
     const lh = Mz.lineHeight(F.body, AMIN, 1.0);
     // slide đầu có dòng nhãn → ít hơn 1 dòng nội dung; các slide sau dùng trọn vùng hiển thị
@@ -1049,7 +1071,7 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
     const label = head + (pages.length > 1 ? `  (${i + 1}/${pages.length})` : "");
     if (MODE === "co-dien") text(s, label, { x: MX, y: 0.3, w: CW, h: 0.55, fontFace: F.heading, fontSize: 24, color: P.accent, bold: true, align: "center" });
     else header(pres, s, label, { color: P.accent, x: AX - 0.25, w: W - 2 * (AX - 0.25) });
-    const pt = fitItems(pg.items, AMAX, AMIN) || AMIN;
+    const pt = fitItems(pg.items, AMAX, pg.split ? AMIN : AFLOOR) || AMIN;
     const blocks = pg.items.map((t) => layout(t, pt));
     const total = blocks.reduce((acc, b) => acc + b.h, 0) + GAP * (blocks.length - 1);
     let y = TOP + Math.max(0, (AREA_H - total) / 2);

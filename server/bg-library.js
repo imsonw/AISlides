@@ -78,6 +78,7 @@ function listLibraryImages() {
         if (!IMG_EXT_RE.test(file)) continue;
         const relKey = `${category}/${file}`;
         const idxMeta = index[relKey] || {};
+        if (idxMeta.hasText) continue; // ảnh có chữ in sẵn: không dùng làm nền chung
         const catMeta = catalog[relKey] || {};
         const tags = Array.isArray(idxMeta.tags) ? idxMeta.tags : [];
         const mood = idxMeta.mood || catMeta.mood || "";
@@ -106,16 +107,21 @@ function listLibraryImages() {
       if (!entry.isDirectory() || entry.name.startsWith("_") || entry.name.startsWith(".")) continue;
       const pDir = path.join(PROGRAMS_DIR, entry.name);
       let progTheme = "";
+      let mainHasText = false;
       try {
         const pj = path.join(pDir, "program.json");
         if (fs.existsSync(pj)) {
-          progTheme = JSON.parse(fs.readFileSync(pj, "utf8")).theme || "";
+          const prog = JSON.parse(fs.readFileSync(pj, "utf8"));
+          progTheme = prog.theme || "";
+          mainHasText = Boolean(prog.openingHasText);
         }
       } catch {
         // ignore
       }
       for (const file of fs.readdirSync(pDir).sort()) {
         if (!/^background(?:-\d+)?\.(png|jpe?g|webp)$/i.test(file)) continue;
+        // ảnh chính của chương trình đã đánh dấu "ảnh có chữ sẵn" → không đưa vào thư viện
+        if (mainHasText && /^background\./i.test(file)) continue;
         const relKey = `programs/${entry.name}/${file}`;
         const idxMeta = index[relKey] || {};
         const catMeta = catalog[relKey] || {};
@@ -153,46 +159,133 @@ function resolveLibraryFile(relKey) {
   return full;
 }
 
-async function saveUploadedToLibrary({ buffer, filename, theme, tags, mood, side, palette, tagFn, logger }) {
-  fs.mkdirSync(CHU_DE_DIR, { recursive: true });
+// Dấu vân ảnh (average hash 8×8): ảnh giống nhau dù khác cỡ / nén lại vẫn ra cùng dấu (sai khác vài bit).
+async function imageHash(buffer) {
+  const px = await sharp(buffer).rotate().resize(8, 8, { fit: "fill" }).greyscale().raw().toBuffer();
+  const mean = px.reduce((a, v) => a + v, 0) / px.length;
+  let bits = "";
+  for (const v of px) bits += v > mean ? "1" : "0";
+  return BigInt("0b" + bits).toString(16).padStart(16, "0");
+}
+const hamming = (a, b) => {
+  let x = BigInt("0x" + a) ^ BigInt("0x" + b), n = 0;
+  while (x) { n += Number(x & 1n); x >>= 1n; }
+  return n;
+};
+
+/** Ảnh đã có trong thư viện (assets/backgrounds) chưa — so dấu vân ảnh. Ảnh cũ chưa có dấu thì tính tạm (nhớ trong RAM),
+ *  không ghi vào library-index.json khi chỉ kiểm. */
+const hashCache = new Map(); // relKey → { mtimeMs, hash }
+async function findDuplicate(hash) {
+  const index = readLibraryIndex();
+  for (const item of listLibraryImages()) {
+    if (item.source === "program") continue;
+    let h = index[item.relKey]?.hash;
+    if (!h) {
+      const file = path.join(BG_DIR, item.relKey);
+      try {
+        const mtimeMs = fs.statSync(file).mtimeMs;
+        const c = hashCache.get(item.relKey);
+        h = c && c.mtimeMs === mtimeMs ? c.hash : await imageHash(fs.readFileSync(file));
+        hashCache.set(item.relKey, { mtimeMs, hash: h });
+      } catch {
+        continue;
+      }
+    }
+    if (hamming(h, hash) <= 4) return item;
+  }
+  return null;
+}
+
+/** Bỏ ảnh lặp (cùng một ảnh nằm ở chu-de/ và ở chương trình cũ…): giữ bản đầu tiên — thư mục thư viện đứng trước "tuần trước". */
+async function uniqueImages(items) {
+  const index = readLibraryIndex();
+  const seen = [];
+  const out = [];
+  for (const item of items) {
+    let h = index[item.relKey]?.hash;
+    if (!h) {
+      const file = resolveLibraryFile(item.relKey);
+      if (!file) continue;
+      try {
+        const mtimeMs = fs.statSync(file).mtimeMs;
+        const c = hashCache.get(item.relKey);
+        h = c && c.mtimeMs === mtimeMs ? c.hash : await imageHash(fs.readFileSync(file));
+        hashCache.set(item.relKey, { mtimeMs, hash: h });
+      } catch {
+        out.push(item);
+        continue;
+      }
+    }
+    if (seen.some((x) => hamming(x, h) <= 4)) continue;
+    seen.push(h);
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Chữ in sẵn trong ảnh (OCR). Trả về đoạn chữ thấy được, hoặc null nếu không có / không kiểm được.
+ * Bỏ qua vệt nhiễu: cần ít nhất 2 từ có chữ cái, tổng ≥ 6 chữ cái.
+ */
+async function detectText(buffer, ocrFn) {
+  if (typeof ocrFn !== "function") return null;
+  let text = "";
+  try {
+    text = String((await ocrFn(buffer)) || "");
+  } catch {
+    return null; // OCR báo "không nhận diện được chữ" hoặc máy không có OCR
+  }
+  const words = text.split(/\s+/).filter((w) => /\p{L}{2,}/u.test(w));
+  const letters = words.join("").replace(/[^\p{L}]/gu, "").length;
+  return words.length >= 2 && letters >= 6 ? words.slice(0, 8).join(" ") : null;
+}
+
+class LibraryRejectError extends Error {
+  constructor(code, message, extra = {}) {
+    super(message);
+    this.code = code;
+    Object.assign(this, extra);
+  }
+}
+
+/**
+ * Lưu ảnh vào thư viện: assets/backgrounds/<category>/ (mặc định chu-de) + 1 dòng trong library-index.json.
+ * Không gọi AI (lưu tức thì). Từ chối: ảnh có chữ in sẵn (OCR), ảnh đã có trong thư viện.
+ */
+async function saveUploadedToLibrary({ buffer, filename, theme, tags, mood, side, palette, category, ocrFn, logger }) {
+  const cat = /^[a-z0-9-]+$/.test(String(category || "")) ? String(category) : "chu-de";
+  const dir = path.join(BG_DIR, cat);
+  const pngBuffer = await sharp(buffer).rotate().resize(1920, 1080, { fit: "cover" }).png().toBuffer();
+
+  const hash = await imageHash(pngBuffer);
+  const dup = await findDuplicate(hash);
+  if (dup) throw new LibraryRejectError("duplicate", `Ảnh này đã có trong thư viện (${dup.relKey}).`, { relKey: dup.relKey });
+
+  const text = await detectText(pngBuffer, ocrFn);
+  if (text) throw new LibraryRejectError("has-text", `Ảnh có chữ in sẵn ("${text}") — không lưu làm nền chung.`);
+
+  fs.mkdirSync(dir, { recursive: true });
   const baseSlug = slugify(theme || path.basename(filename || "background", path.extname(filename || "")));
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   let fileName = `${stamp}-${baseSlug}.png`;
   let n = 2;
-  while (fs.existsSync(path.join(CHU_DE_DIR, fileName))) {
-    fileName = `${stamp}-${baseSlug}-${n++}.png`;
-  }
+  while (fs.existsSync(path.join(dir, fileName))) fileName = `${stamp}-${baseSlug}-${n++}.png`;
+  fs.writeFileSync(path.join(dir, fileName), pngBuffer);
 
-  const outPath = path.join(CHU_DE_DIR, fileName);
-  const pngBuffer = await sharp(buffer)
-    .rotate()
-    .resize(1920, 1080, { fit: "cover" })
-    .png()
-    .toBuffer();
-  fs.writeFileSync(outPath, pngBuffer);
-
-  let autoMeta = {};
-  if (typeof tagFn === "function") {
-    try {
-      autoMeta = (await tagFn(pngBuffer.toString("base64"), theme)) || {};
-    } catch (err) {
-      logger?.warn(`Không tự gắn thẻ ảnh thư viện được: ${err.message}`);
-    }
-  }
-
-  const relKey = `chu-de/${fileName}`;
+  const relKey = `${cat}/${fileName}`;
   const index = readLibraryIndex();
   index[relKey] = {
-    tags: Array.isArray(tags) && tags.length ? tags : Array.isArray(autoMeta.tags) ? autoMeta.tags : [baseSlug],
-    mood: mood || autoMeta.mood || (theme ? `Hợp chủ đề ${theme}` : "Trang nghiêm, ấm áp"),
-    side: side || autoMeta.side || "left",
-    palette: palette || autoMeta.palette || { accent: "F2C46D", base: "14213D" },
+    tags: Array.isArray(tags) && tags.length ? tags : [baseSlug],
+    mood: mood || (theme ? `Hợp chủ đề ${theme}` : ""),
+    side: side || "left",
+    ...(palette ? { palette } : {}),
     sourceTheme: theme || "",
+    hash,
     addedAt: new Date().toISOString(),
   };
   writeLibraryIndex(index);
   logger?.info(`Đã lưu ảnh mới vào thư viện: ${relKey}`);
-
   return listLibraryImages().find((x) => x.relKey === relKey);
 }
 
@@ -272,4 +365,9 @@ module.exports = {
   resolveLibraryFile,
   saveUploadedToLibrary,
   recommendLibraryImages,
+  fallbackRecommend,
+  uniqueImages,
+  imageHash,
+  detectText,
+  LibraryRejectError,
 };

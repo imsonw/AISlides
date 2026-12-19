@@ -4,8 +4,12 @@
 //   • bài Kinh Thánh Đối Đáp bị cắt một câu dài thành 2 hàng liên tiếp cùng người đọc, nối bằng "…".
 
 // bỏ chú thích tham chiếu chéo và thẻ HTML định dạng chữ, gộp khoảng trắng
+// Chú thích [note]…[/note]: bỏ cả khối. CSDL có chỗ đặt dấu ")" của chú thích RA NGOÀI [/note]
+// ("…(xem Thi 33:6[/note]) Ngôi Lời…", Giăng 1:1 bản 1925) → dấu ")" đó thuộc chú thích (chú thích thiếu ngoặc đóng)
+// nên bỏ theo; chú thích đủ ngoặc thì ")" là của lời Kinh Thánh, giữ nguyên.
+const count = (s, ch) => s.split(ch).length - 1;
 const stripMarkup = (s) => String(s)
-  .replace(/\[note\][\s\S]*?\[\/note\]/gi, "")
+  .replace(/\[note\]([\s\S]*?)\[\/note\](\))?/gi, (_, body, close) => (close && count(body, "(") <= count(body, ")") ? ")" : ""))
   .replace(/<\/?[a-z][^>]*>/gi, "")
   .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
   .replace(/\s+/g, " ").trim();
@@ -45,4 +49,7 @@ function anomalies(text) {
   return found;
 }
 
-module.exports = { stripMarkup, mergeSplitRows, songLines, anomalies, ELL_END, ELL_START };
+// Khóa so khớp tựa bài: bỏ dấu, đ→d, chữ thường, chỉ giữ a-z0-9 (dùng chung cho lookup-db.js và tìm bài trên web).
+const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐÐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+module.exports = { norm, stripMarkup, mergeSplitRows, songLines, anomalies, ELL_END, ELL_START };

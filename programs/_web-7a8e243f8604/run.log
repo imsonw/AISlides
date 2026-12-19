@@ -1,5 +1,0 @@
-[22:36:39] [INFO] Bắt đầu phiên _web-7a8e243f8604 (đầu vào: pdf, style: hien-dai)
-[22:36:39] [INFO] Trích xuất PDF: ThoPhuong.pdf
-[22:36:40] [INFO] Đã đọc 2 trang PDF (3136 ký tự).
-[22:36:40] [INFO] Gọi model gemma4:12b (vision=true, ctx=8192)...
-[22:39:40] [ERROR] The operation was aborted due to timeout

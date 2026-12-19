@@ -40,3 +40,17 @@ test("headings: định dạng tiêu đề dùng chung", () => {
   assert.strictEqual(H.prefixFor({ kind: "reading", content: "kinh-thanh-doi-dap-26" }), "## Thư viện: kinh-thanh-doi-dap-26");
   assert.strictEqual(H.LIB_HEADING.exec("Thư viện: kinh-thanh-doi-dap-26 (Phục Sự Chúa)")[1], "kinh-thanh-doi-dap-26");
 });
+
+test("stripMarkup: dấu \")\" của chú thích nằm ngoài [/note] (Giăng 1:1 bản 1925) bị bỏ theo chú thích", () => {
+  assert.strictEqual(
+    C.stripMarkup("Ban đầu có Ngôi Lời,[note]Nt: Logos … (xem Thi 33:6[/note]) Ngôi Lời ở cùng Đức Chúa Trời,"),
+    "Ban đầu có Ngôi Lời, Ngôi Lời ở cùng Đức Chúa Trời,"
+  );
+  assert.strictEqual(
+    C.stripMarkup("thần Giu-bi-tê,[note]Nt: thần Dớt (Zeus[/note]) còn Phao-lô là thần Mẹt-cu-rơ,[note]Nt: thần Héc-mê (Hermes[/note]) vì là"),
+    "thần Giu-bi-tê, còn Phao-lô là thần Mẹt-cu-rơ, vì là"
+  );
+  // ngoặc thật của lời Kinh Thánh: giữ
+  assert.strictEqual(C.stripMarkup("cũng được lành).[note]Các bản chính không có[/note]"), "cũng được lành).");
+  assert.strictEqual(C.stripMarkup("(Ê-sai[note]chú thích (đủ ngoặc)[/note]) phán"), "(Ê-sai) phán");
+});
