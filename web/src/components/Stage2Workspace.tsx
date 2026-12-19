@@ -1060,12 +1060,6 @@ export function Stage2Workspace({
         slotLabel={promptModalSlot === "background.png" ? VI.stage2.mainBgTitle : `${VI.stage2.extraBgTitle} (${promptModalSlot || ""})`}
         data={promptModalData}
         onClose={() => setPromptModalSlot(null)}
-        onApplyPalette={(nextPal) =>
-          onChangeProgram({
-            ...program,
-            palette: { ...pal, accent: nextPal.accent, base: nextPal.base },
-          })
-        }
       />
     </div>
   );

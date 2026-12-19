@@ -5,6 +5,7 @@ import {
 import type {
   DbSongHit,
   BackgroundPromptResult,
+  SeasonInfo,
   LibraryBackground,
   LibraryItem,
   LogEntry,
@@ -280,6 +281,10 @@ export async function saveBackgroundToLibrary(params: {
     body: JSON.stringify(params),
   });
   return data.item;
+}
+
+export async function detectSeasons(program: Program): Promise<SeasonInfo> {
+  return fetchJson<SeasonInfo>("/api/seasons", { method: "POST", body: JSON.stringify({ program }) });
 }
 
 export async function generateBackgroundPrompt(params: {

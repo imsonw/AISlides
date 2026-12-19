@@ -139,17 +139,29 @@ Mục con không đánh số (vd 2 thánh ca dưới "Giới thiệu và tôn vi
 
 ## Prompt ảnh nền
 
-Ảnh **không có chữ** — mọi chữ do PowerPoint đặt (AI vẽ chữ tiếng Việt hay sai dấu). Viết `image-prompt.md` gồm: ý tưởng (tiếng Việt, 2–3 câu) → prompt tiếng Anh → bảng màu gợi ý. Prompt tiếng Anh theo khung:
+Ảnh **không có chữ** — mọi chữ do PowerPoint đặt (AI vẽ chữ tiếng Việt hay sai dấu), kể cả ảnh bìa "đã có chữ sẵn" (chỉ chừa chỗ trống). Viết `image-prompt.md` gồm: ý tưởng (tiếng Việt, 2–3 câu) → prompt tiếng Anh → bảng màu gợi ý. Web ghép prompt bằng `server/image-prompt.js` (AI chỉ điền cảnh/hậu cảnh/ánh sáng/cảm xúc); làm tay thì theo cùng khung:
 
 ```
-Cinematic classical oil-painting style illustration, 16:9 landscape, high resolution.
-Theme: <chủ đề> (<tham chiếu>). <Cảnh chính: nhân vật/biểu tượng lấy từ đoạn Kinh Thánh, đặt ở 40% bên PHẢI khung hình; người nhìn nghiêng/từ phía sau, không thấy rõ mặt>.
-<Biểu tượng phụ ở hậu cảnh, mờ ảo>. <Ánh sáng: nguồn sáng ấm từ trên cao tượng trưng ân điển>.
-Color palette: <3–4 màu>. Soft light, reverent, warm, solemn, uncluttered.
-The LEFT 55% of the frame is calm, low-detail and naturally darker (sky, mist, soft shadow) so overlaid text stays readable.
+<Chất liệu theo design>, 16:9 landscape, high resolution[, same style, palette and characters as the previous image].
+<Hoàn thiện theo design>.
+Theme: "<chủ đề tiếng Anh>" (<tham chiếu>). <Cảnh chính: nhân vật/biểu tượng lấy từ đoạn Kinh Thánh>. Main figure or symbol placed in the right 40% of the frame; any person is seen from behind or in gentle profile, face not visible.
+<Hậu cảnh, biểu tượng phụ mờ ảo>. <Ánh sáng: nguồn sáng ấm từ trên cao tượng trưng ân điển>.
+[Seasonal atmosphere: <dịp> — subtle touches such as <2–3 motifs trong library/mua-le.yaml>.]
+[Additional request: <ý thêm của người dùng>.]
+Color palette: <màu nền + màu nhấn của bảng màu slide, thêm ≤2 màu của dịp>. <Ánh sáng theo design>, <cảm xúc>, uncluttered.
+The LEFT 55% of the frame is calm, low-detail and naturally darker (sky, mist, soft shadow) so overlaid text stays readable.   ← pha-cach: "The LEFT half and the BOTTOM third…"
+Include several distinct beautiful regions — the main figure, an expanse of luminous sky, textured ground or a path, and a softly detailed background — so the image can be cropped into multiple close-ups.
 Absolutely no text, letters, words, numbers, watermarks or logos anywhere in the image.
-Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy details.
+Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy details[, avoid của dịp và của design].
 ```
+
+| design | Chất liệu | Hoàn thiện |
+|---|---|---|
+| `co-dien` | Cinematic classical oil-painting style illustration | rich brushwork, soft glazed light, timeless sacred-art atmosphere |
+| `hien-dai` | Modern cinematic fine-art photograph, minimalist composition | shallow depth of field, soft natural light, gentle film grain, clean negative space |
+| `pha-cach` | Contemporary textured gouache and watercolor illustration, artistic editorial style | visible paper grain, bold simplified shapes, layered translucent washes |
+
+**Dịp lễ** (Giáng Sinh, Thương khó, Phục Sinh, Tết, Tạ ơn…): `library/mua-le.yaml` — từ khoá, khoảng ngày (theo tháng, theo Phục Sinh, theo Tết), motifs, màu, điều cần tránh, bảng màu slide. Tự nhận diện theo ngày + chủ đề/tên bài hát (`server/seasons.js`); `program.json` ghi `"season": "<id>"` hoặc `"none"` để chọn tay, `"imageNote"` cho ý thêm. Thêm dịp mới chỉ cần thêm mục vào file yaml.
 
 Chọn `palette.accent` (màu chữ nhấn) hợp với ảnh: nền ấm/vàng → accent vàng kim nhạt `F2C46D`; nền xanh lạnh → vàng ấm `E9C46A`; nền đỏ/đất → kem `F6E7C1`. Chữ chính luôn trắng — biến thể nền đã được làm tối để đảm bảo tương phản.
 

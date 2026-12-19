@@ -85,6 +85,10 @@ export interface Program {
   design?: SlideDesign;
   openingHasText?: boolean;
   palette?: ProgramPalette;
+  /** dịp cho ảnh nền: trống/"auto" = tự nhận diện, "none" = không, hoặc id trong library/mua-le.yaml */
+  season?: string;
+  /** ý thêm của người dùng cho prompt vẽ ảnh */
+  imageNote?: string;
   items: ProgramItem[];
 }
 
@@ -217,6 +221,18 @@ export interface BackgroundPromptResult {
   ideaVi: string;
   promptEn: string;
   palette: { accent: string; base: string };
+  season?: { id: string; name: string } | null;
+}
+
+export interface SeasonOption {
+  id: string;
+  name: string;
+  palette?: { accent: string; base: string } | null;
+}
+
+export interface SeasonInfo {
+  seasons: SeasonOption[];
+  detected: { id: string; score: number; reasons: string[] } | null;
 }
 
 export interface LogEntry {

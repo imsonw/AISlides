@@ -16,6 +16,8 @@ const { applyVerbatimAnnouncements } = require("./announcements");
 const { alignWithSource } = require("./program-source");
 const { applyKeyVerse } = require("./key-verse");
 const { getAiProfile } = require("./ai-profiles");
+const { resolveSeason } = require("./seasons");
+const { IMAGE_STYLES, assembleBackgroundPrompt, fallbackFields, slotRole } = require("./image-prompt");
 
 const OLLAMA_MODEL = getActiveModel();
 const NUM_CTX = parseInt(process.env.OLLAMA_NUM_CTX || "4096", 10);
@@ -419,133 +421,129 @@ Schema JSON:
 }
 
 /**
- * Generates image prompt according to .claude/skills/church-slides/SKILL.md#L140-L155
- * and programs/2026-11-29_tho-phuong/image-prompt.md.
+ * Prompt vẽ ảnh nền (SKILL.md "Prompt ảnh nền"): theo phong cách slide, bảng màu đang chọn và dịp lễ
+ * (library/mua-le.yaml). AI chỉ điền ý tưởng; khung prompt do server/image-prompt.js ghép.
  */
-function buildFallbackBackgroundPrompt({ program, slotIndex = 0, openingHasText = false }) {
-  const theme = program?.theme || program?.title || "Worship service";
-  const ref = program?.keyVerseRef || "";
-  const isMain = slotIndex === 0;
-  const refPart = ref ? ` (${ref})` : "";
-  if (isMain && openingHasText) {
-    return {
-      ideaVi: `Ảnh bìa trang trọng cho chủ đề "${theme}"${refPart}, bố cục hài hòa có khoảng không gian đặt chữ tiêu đề rõ ràng.`,
-      promptEn: [
-        "Cinematic classical oil-painting style illustration, 16:9 landscape, high resolution.",
-        `Theme: "${theme}"${refPart}. Reverent Christian worship poster artwork with symbolic light, gentle landscape and warm focal composition.`,
-        "Color palette: deep navy or warm wood brown, amber, warm gold, soft cream. Soft light, reverent, warm, solemn, uncluttered.",
-        "Harmonious clean negative space for title typography, balanced framing.",
-        "Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy details.",
-      ].join("\n"),
-      palette: { accent: "F2C46D", base: "14213D" },
-    };
-  }
-  if (isMain) {
-    return {
-      ideaVi: `Bức tranh sơn dầu cổ điển cho chủ đề "${theme}"${refPart}: nhân vật/biểu tượng đặt ở 40% bên phải dưới ánh sáng ấm từ trên cao, vùng 55% bên trái dịu tối để chữ trắng dễ đọc.`,
-      promptEn: [
-        "Cinematic classical oil-painting style illustration, 16:9 landscape, high resolution.",
-        `Theme: "${theme}"${refPart}. A reverent biblical figure or symbolic scene placed in the right 40% of the frame, seen from behind or in gentle profile, face not visible.`,
-        "Distant soft misty hills and subtle warm light rays breaking through clouds from above, symbolizing God's grace.",
-        "Color palette: deep wood brown, amber, warm gold, soft cream. Soft light, reverent, warm, solemn, uncluttered.",
-        "The LEFT 55% of the frame is calm, low-detail and naturally darker (sky, mist, soft shadow) so overlaid text stays readable.",
-        "Absolutely no text, letters, words, numbers, watermarks or logos anywhere in the image.",
-        "Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy details.",
-      ].join("\n"),
-      palette: { accent: "F2C46D", base: "14213D" },
-    };
-  }
+function backgroundPromptContext({ program = {}, slotIndex = 0, openingHasText = false }) {
+  const season = resolveSeason(program);
+  const style = IMAGE_STYLES[program.design] || IMAGE_STYLES["co-dien"];
+  const role = slotRole(slotIndex);
+  // bảng màu của prompt = bảng màu slide đang chọn (bảng màu theo dịp hiện ở mục "Hợp chủ đề")
+  const palette = {
+    accent: /^[0-9a-fA-F]{6}$/.test(program.palette?.accent || "") ? program.palette.accent.toUpperCase() : "F2C46D",
+    base: /^[0-9a-fA-F]{6}$/.test(program.palette?.base || "") ? program.palette.base.toUpperCase() : "14213D",
+  };
+  return { season, style, role, palette, coverOnly: slotIndex === 0 && openingHasText };
+}
+
+function fallbackIdeaVi({ program, season, style, role, coverOnly }) {
+  const theme = program.theme || program.title || "chương trình";
+  const parts = [`${style.ideaVi.charAt(0).toUpperCase() + style.ideaVi.slice(1)} cho chủ đề "${theme}"`];
+  if (season) parts.push(`mang không khí ${season.name}`);
+  parts.push(coverOnly ? "bố cục cân đối, chừa khoảng trống để đặt tựa" : `${role.vi}; nhân vật ở bên phải, bên trái dịu tối để chữ dễ đọc`);
+  return parts.join(", ") + ".";
+}
+
+function buildFallbackBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText = false }) {
+  const ctx = backgroundPromptContext({ program, slotIndex, openingHasText });
+  const fields = fallbackFields({ program, slotIndex, season: ctx.season });
   return {
-    ideaVi: `Ảnh nền phụ #${slotIndex + 1} giữ nguyên nhân vật, bảng màu và phong cách sơn dầu của ảnh chính, chỉ đổi góc nhìn/khoảnh khắc cho các bài hát.`,
-    promptEn: [
-      "Cinematic classical oil-painting style illustration, 16:9 landscape, high resolution, same style, palette and character as the previous image.",
-      `Theme: "${theme}"${refPart}. A calm new camera angle or quiet moment in the same setting, placed in the right 40% of the frame, seen from behind, face not visible.`,
-      "Warm golden light streaming softly from above, cohesive atmosphere and color harmony.",
-      "Color palette: deep wood brown, amber, warm gold, soft cream. Soft light, reverent, warm, solemn, uncluttered.",
-      "The LEFT 55% of the frame is calm, low-detail and naturally darker (soft blurred sky or shadow) so overlaid text stays readable.",
-      "Absolutely no text, letters, words, numbers, watermarks or logos anywhere in the image.",
-      "Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy details.",
-    ].join("\n"),
-    palette: { accent: "F2C46D", base: "14213D" },
+    ideaVi: fallbackIdeaVi({ program, ...ctx }),
+    promptEn: assembleBackgroundPrompt({ program, slotIndex, openingHasText, season: ctx.season, fields }),
+    palette: ctx.palette,
+    season: ctx.season ? { id: ctx.season.id, name: ctx.season.name } : null,
   };
 }
 
 async function generateBackgroundPrompt({
-  program,
+  program = {},
   slotIndex = 0,
   openingHasText = false,
   refImageBase64 = null,
   logger,
 }) {
-  const theme = program?.theme || program?.title || "Worship service";
-  const ref = program?.keyVerseRef || "";
   const isMain = slotIndex === 0;
+  const ctx = backgroundPromptContext({ program, slotIndex, openingHasText });
   const fallbackPrompt = () => buildFallbackBackgroundPrompt({ program, slotIndex, openingHasText });
 
   const status = await getAiStatus();
   if (!status.ready) {
-    logger?.info("AI chưa sẵn sàng — tạo prompt chuẩn theo mẫu SKILL.md.");
+    logger?.info("AI chưa sẵn sàng — ghép prompt theo khung chuẩn.");
     return fallbackPrompt();
   }
 
-  const skillSpec = `Bạn là họa sĩ chỉ đạo nghệ thuật cho slide Hội Thánh. Hãy viết ý tưởng và prompt tiếng Anh theo ĐÚNG quy chuẩn sau:
-- Phong cách: "Cinematic classical oil-painting style illustration, 16:9 landscape, high resolution."
-- Tránh tuyệt đối: "Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy details."
-${
-  isMain && openingHasText
-    ? `- Đây là ảnh chính ĐÃ CÓ CHỮ POSTER: thiết kế dạng poster trang trọng có khoảng không gian thoáng, hài hòa để đặt chữ tiêu đề/chủ đề (không bắt buộc "Absolutely no text").`
-    : `- BẮT BUỘC đặt nhân vật/biểu tượng ở 40% bên PHẢI khung hình (nhìn từ phía sau/nghiêng, không thấy rõ mặt); vùng 55% bên TRÁI dịu tối, ít chi tiết ("The LEFT 55% of the frame is calm, low-detail and naturally darker... so overlaid text stays readable.").
-- BẮT BUỘC có dòng: "Absolutely no text, letters, words, numbers, watermarks or logos anywhere in the image."`
-}
-${
-  !isMain
-    ? `- Đây là ảnh phụ #${slotIndex + 1} dùng xoay vòng cho bài hát: BẮT BUỘC kế thừa cùng nhân vật, phong cách, bảng màu của ảnh chính ("same style, palette and character as the previous image"), chỉ đổi góc nhìn / khoảnh khắc.`
-    : ""
-}
-- Gợi ý màu nhấn palette.accent (6 ký tự hex không dấu #) hợp ảnh: nền ấm/vàng -> F2C46D, nền xanh lạnh -> E9C46A, nền đỏ/đất -> F6E7C1; palette.base là màu nền tối tương ứng.
+  const { season, style, role } = ctx;
+  const systemPrompt = `Bạn là đạo diễn nghệ thuật vẽ ảnh nền slide cho Hội Thánh Tin Lành. Nhiệm vụ: nghĩ ra Ý TƯỞNG hình ảnh; khung prompt (chất liệu, bố cục, bảng màu, các dòng cấm) do hệ thống tự ghép — KHÔNG viết lại các phần đó.
+
+Chất liệu ảnh đã chọn: ${style.medium}.
+Ô ảnh: ${role.en}${isMain ? "" : " — giữ CÙNG nhân vật, trang phục, bối cảnh với ảnh chính, chỉ đổi góc nhìn/khoảnh khắc"}.
+${season ? `Dịp: ${season.nameEn}. Có thể dùng các hình ảnh: ${(season.motifs || []).join("; ")}. Tránh: ${(season.avoid || []).join(", ")}.` : "Không có dịp lễ đặc biệt."}
+
+Quy tắc:
+- Cảnh lấy từ đoạn Kinh Thánh / chủ đề / câu gốc: nhân vật Kinh Thánh, nơi chốn, biểu tượng cụ thể (vd người chăn chiên, con đường, đồi, đống đá ghi nhớ…), không chung chung.
+- Người trong ảnh nhìn từ phía sau hoặc nghiêng, không thấy rõ mặt; không bao giờ vẽ mặt Chúa Giê-xu.
+- Không có chữ, biển hiệu, sách mở có chữ trong cảnh.
+- Không nói về vị trí trái/phải hay bảng màu (hệ thống tự thêm).
+- Viết tiếng Anh ngắn gọn, giàu hình ảnh. ideaVi viết tiếng Việt.
 
 Trả về JSON:
 {
-  "ideaVi": "2-3 câu mô tả ý tưởng bằng tiếng Việt",
-  "promptEn": "Prompt tiếng Anh đầy đủ nhiều dòng sẵn sàng dán vào ChatGPT/Gemini",
-  "palette": { "accent": "F2C46D", "base": "14213D" }
+  "ideaVi": "2-3 câu tiếng Việt mô tả ý tưởng",
+  "themeEn": "chủ đề dịch sang tiếng Anh, kèm ý chính của câu gốc nếu có",
+  "scene": "1-2 câu: cảnh chính và nhân vật/biểu tượng",
+  "background": "1 câu: hậu cảnh, biểu tượng phụ mờ ảo",
+  "light": "1 câu: ánh sáng và ý nghĩa của nó",
+  "mood": ["2-4 tính từ tiếng Anh"],
+  "noteEn": "yêu cầu thêm của người dùng dịch sang tiếng Anh, hoặc chuỗi rỗng"
 }`;
 
-  const profile = status.profile || getAiProfile();
-  const songs = (program?.items || [])
-    .filter((i) => i.kind === "song")
-    .map((i) => i.title)
-    .slice(0, 6)
-    .join(", ");
+  const items = program.items || [];
+  const songs = items.filter((i) => i.kind === "song").map((i) => i.title).filter(Boolean).slice(0, 8).join(", ");
+  const sermon = items.find((i) => i.kind === "sermon");
+  const reading = items.find((i) => i.kind === "scripture" && i.ref);
+  const keyVerseText = reading?.keyVerse?.text || sermon?.keyVerseText || "";
+  const userMsg = [
+    `Chủ đề: "${program.theme || program.title || "không rõ"}".`,
+    `Câu gốc: ${program.keyVerseRef || "không rõ"}${keyVerseText ? ` — "${keyVerseText}"` : ""}.`,
+    reading ? `Đoạn Kinh Thánh đọc: ${reading.ref}.` : "",
+    sermon?.title ? `Tựa bài giảng: "${sermon.title}".` : "",
+    `Các bài hát: ${songs || "không có"}.`,
+    program.imageNote ? `Yêu cầu thêm của người dùng: "${program.imageNote}".` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
+  const profile = status.profile || getAiProfile();
+  const str = (v, max = 400) => String(v || "").trim().replace(/\s+/g, " ").slice(0, max);
   try {
-    const res = await callModelJsonValidated({
+    const fields = await callModelJsonValidated({
       messages: [
-        { role: "system", content: skillSpec },
-        {
-          role: "user",
-          content: `Chủ đề: "${theme}". Câu gốc: "${ref || "không rõ"}". Các bài hát: ${songs || "không có"}. Slot ảnh: ${slotIndex === 0 ? "Ảnh chính (background.png)" : `Ảnh phụ ${slotIndex + 1} (background-${slotIndex + 1}.png)`}.`,
-        },
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMsg },
       ],
       images: !isMain && refImageBase64 && profile.supportsVision ? [refImageBase64] : undefined,
       validate: (obj) => {
-        if (!obj || typeof obj.promptEn !== "string" || obj.promptEn.trim().length < 40) {
-          throw new Error("promptEn quá ngắn hoặc thiếu.");
-        }
+        if (!obj || str(obj.scene).length < 15) throw new Error("thiếu scene.");
         return {
-          ideaVi: String(obj.ideaVi || fallbackPrompt().ideaVi).trim(),
-          promptEn: String(obj.promptEn).trim(),
-          palette: {
-            accent: /^[0-9a-fA-F]{6}$/.test(obj.palette?.accent || "") ? obj.palette.accent.toUpperCase() : "F2C46D",
-            base: /^[0-9a-fA-F]{6}$/.test(obj.palette?.base || "") ? obj.palette.base.toUpperCase() : "14213D",
-          },
+          ideaVi: str(obj.ideaVi, 600),
+          themeEn: str(obj.themeEn, 200),
+          scene: str(obj.scene),
+          background: str(obj.background),
+          light: str(obj.light),
+          mood: (Array.isArray(obj.mood) ? obj.mood : []).map((m) => str(m, 30)).filter(Boolean).slice(0, 4),
+          noteEn: program.imageNote ? str(obj.noteEn) || String(program.imageNote) : "",
         };
       },
       logger,
     });
-    return res;
+    return {
+      ideaVi: fields.ideaVi || fallbackIdeaVi({ program, ...ctx }),
+      promptEn: assembleBackgroundPrompt({ program, slotIndex, openingHasText, season, fields }),
+      palette: ctx.palette,
+      season: season ? { id: season.id, name: season.name } : null,
+    };
   } catch (err) {
-    logger?.warn(`AI tạo prompt lỗi (${err.message}), dùng mẫu chuẩn SKILL.md.`);
+    logger?.warn(`AI tạo ý tưởng ảnh lỗi (${err.message}), ghép prompt theo khung chuẩn.`);
     return fallbackPrompt();
   }
 }

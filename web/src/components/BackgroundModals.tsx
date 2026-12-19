@@ -129,7 +129,6 @@ interface PromptModalProps {
   slotLabel: string;
   data: BackgroundPromptResult | null;
   onClose: () => void;
-  onApplyPalette?: (palette: { accent: string; base: string }) => void;
 }
 
 export function PromptModal({
@@ -138,7 +137,6 @@ export function PromptModal({
   slotLabel,
   data,
   onClose,
-  onApplyPalette,
 }: PromptModalProps) {
   const [copied, setCopied] = useState(false);
 
@@ -164,7 +162,10 @@ export function PromptModal({
               <Sparkles className="h-5 w-5 text-[var(--gold-primary)]" />
               {VI.stage2.promptModalTitle}
             </h3>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">{slotLabel}</p>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              {slotLabel}
+              {data?.season ? ` · ${fmt(VI.stage2.promptSeason, { name: data.season.name })}` : ""}
+            </p>
           </div>
           <button
             type="button"
@@ -179,7 +180,7 @@ export function PromptModal({
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-sm text-[var(--text-muted)]">
               <Loader2 className="h-6 w-6 animate-spin text-[var(--gold-primary)]" />
-              <span>Đang soạn Prompt chuẩn SKILL.md...</span>
+              <span>{VI.stage2.promptLoading}</span>
             </div>
           ) : data ? (
             <>
@@ -207,37 +208,6 @@ export function PromptModal({
                   className="w-full rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-3 font-mono text-xs leading-relaxed"
                 />
               </div>
-
-              {data.palette && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-subtle)] p-3 text-xs">
-                  <div className="flex items-center gap-3">
-                    <span className="font-semibold">Bảng màu gợi ý:</span>
-                    <span className="inline-flex items-center gap-1.5 font-mono">
-                      <span
-                        className="h-4 w-4 rounded-full border border-black/20"
-                        style={{ backgroundColor: `#${data.palette.accent}` }}
-                      />
-                      #{data.palette.accent}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 font-mono">
-                      <span
-                        className="h-4 w-4 rounded-full border border-black/20"
-                        style={{ backgroundColor: `#${data.palette.base}` }}
-                      />
-                      #{data.palette.base}
-                    </span>
-                  </div>
-                  {onApplyPalette && (
-                    <button
-                      type="button"
-                      onClick={() => onApplyPalette(data.palette)}
-                      className="rounded-lg border border-[var(--gold-primary)] bg-[var(--bg-paper)] px-3 py-1 font-semibold text-[var(--gold-primary)] hover:bg-[var(--gold-soft)]"
-                    >
-                      Áp dụng màu này
-                    </button>
-                  )}
-                </div>
-              )}
             </>
           ) : null}
         </div>

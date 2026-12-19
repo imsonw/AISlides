@@ -279,7 +279,10 @@ test("parseProgramFallback và buildFallbackBackgroundPrompt hoạt động chu�
   assert.match(p1.promptEn, /Absolutely no text/);
 
   const pPoster = buildFallbackBackgroundPrompt({ program: prog, slotIndex: 0, openingHasText: true });
-  assert.ok(!/Absolutely no text/.test(pPoster.promptEn));
+  // ảnh bìa vẫn KHÔNG vẽ chữ (AI vẽ chữ tiếng Việt sai dấu) — chỉ chừa chỗ trống cho tựa
+  assert.match(pPoster.promptEn, /Absolutely no text/);
+  assert.doesNotMatch(pPoster.promptEn, /LEFT 55%/);
+  assert.match(p1.promptEn, /photograph/); // design hien-dai → ảnh chụp
 
   const p2 = buildFallbackBackgroundPrompt({ program: prog, slotIndex: 1, openingHasText: false });
   assert.match(p2.promptEn, /same style, palette and character/);

@@ -14,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync, execFileSync } = require("child_process");
 const yaml = require("js-yaml");
+const { loadSeasonConfig, detectSeason } = require("./seasons");
 const { SequentialQueue } = require("./queue");
 const { MAX_PDF_BYTES, MAX_PDF_PAGES, extractPdfPages } = require("./pdf-extract");
 const {
@@ -736,6 +737,17 @@ async function handleApi(req, res, urlObj) {
       throw err;
     }
     return sendJson(res, 201, { item: saved, items: listLibraryImages() });
+  }
+
+  // Dịp lễ cho ảnh nền (library/mua-le.yaml): danh sách + dịp tự nhận diện của chương trình
+  if (pathname === "/api/seasons" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const cfg = loadSeasonConfig();
+    const detected = detectSeason(body.program || {}, cfg);
+    return sendJson(res, 200, {
+      seasons: cfg.seasons.map((x) => ({ id: x.id, name: x.name, palette: x.palette || null })),
+      detected,
+    });
   }
 
   if (pathname === "/api/backgrounds/prompt" && req.method === "POST") {

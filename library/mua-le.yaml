@@ -1,0 +1,200 @@
+# Mùa lễ / dịp đặc biệt — dùng để gợi ý hình ảnh cho prompt vẽ ảnh nền (server/seasons.js).
+#
+# Thêm dịp mới: chép một mục, đổi id (chữ thường, gạch nối) rồi điền các trường. Không cần sửa code.
+#   id        mã cố định, lưu vào program.json ("season")
+#   name      tên hiện trên giao diện
+#   nameEn    tên tiếng Anh đưa vào prompt
+#   keywords  từ khoá (viết có dấu hay không đều được) tìm trong chủ đề, tiêu đề, câu gốc, tựa bài giảng, tên bài hát
+#   dates     khoảng ngày tự nhận diện (bỏ trống = chỉ nhận theo từ khoá). Mỗi dòng là một trong:
+#               { month: 12, from: 1, to: 31 }   ngày trong tháng dương lịch
+#               { easter: [-14, -1] }            số ngày so với Chúa nhật Phục Sinh (tự tính theo năm)
+#               { tet: [-10, 7] }                số ngày so với mùng 1 Tết (ngày lấy ở tetDates cuối file)
+#   motifs    hình ảnh gợi ý (tiếng Anh), AI chọn vài cái hợp cảnh
+#   colors    màu đặc trưng (tiếng Anh), ghép thêm vào bảng màu của prompt
+#   mood      cảm xúc (tiếng Anh)
+#   avoid     những thứ phải tránh (tiếng Anh)
+#   scene     cảnh mặc định khi AI không chạy được (tiếng Anh)
+#   palette   bảng màu slide gợi ý kèm (accent = màu nhấn, base = nền dự phòng)
+#
+# Thứ tự trong file là thứ tự ưu tiên khi hai dịp cùng khớp ngày mà không có từ khoá nào quyết định.
+
+seasons:
+  - id: giang-sinh
+    name: Giáng Sinh
+    nameEn: Christmas
+    keywords: [giáng sinh, noel, hài đồng, em-ma-nu-ên, emmanuel, bết-lê-hem, bethlehem, đêm thánh, chúa ra đời, giáng thế, máng cỏ, thiên sứ, mục đồng, ngôi sao, mùa vọng, nhà thông thái, đấng cứu thế giáng sinh]
+    dates:
+      - { month: 12, from: 1, to: 31 }
+    motifs:
+      - a single bright guiding star over Bethlehem
+      - a humble wooden manger with soft straw, lit from within
+      - shepherds and sheep on a quiet night hillside
+      - a small stone house in ancient Bethlehem with a warm glowing window
+      - flickering candles and gentle evergreen branches
+    colors: [deep crimson, evergreen, warm candle gold, midnight blue]
+    mood: [peaceful, hopeful, holy, joyful]
+    avoid: [Santa Claus, reindeer, commercial Christmas trees, gift boxes, snowmen, cartoon style]
+    scene: A quiet night over the hills of Bethlehem with a single bright star shining above a humble stable, warm light glowing from within the manger; a shepherd seen from behind gazes toward the light.
+    palette: { accent: F4D58D, base: 4A0E14 }
+
+  - id: nam-moi
+    name: Năm mới
+    nameEn: New Year
+    keywords: [năm mới, tân niên, cuối năm, tất niên, khởi đầu mới, giao thừa dương lịch, năm cũ]
+    dates:
+      - { month: 12, from: 28, to: 31 }
+      - { month: 1, from: 1, to: 10 }
+    motifs:
+      - a fresh sunrise over an open road
+      - an open new path stretching toward the horizon
+      - dawn light over calm water
+      - a lamp lighting the first step of a path
+    colors: [champagne gold, dawn peach, deep slate blue]
+    mood: [hopeful, renewed, grateful, expectant]
+    avoid: [fireworks with text, clocks with numbers, party scenes, champagne bottles]
+    scene: A fresh sunrise breaking over an open road that stretches toward distant hills, a traveller with a staff seen from behind taking the first step.
+    palette: { accent: F7DFA5, base: 1A1F2E }
+
+  - id: tet
+    name: Tết
+    nameEn: Lunar New Year (Tết)
+    keywords: [tết, xuân, nguyên đán, giao thừa, mùa xuân, đầu xuân, hoa mai, hoa đào, chúc tết, cảm tạ đầu năm]
+    dates:
+      - { tet: [-10, 10] }
+    motifs:
+      - yellow apricot blossoms (hoa mai) on graceful branches
+      - pink peach blossoms (hoa đào)
+      - a gentle spring morning over Vietnamese countryside and rice fields
+      - soft red and gold lanterns without any writing
+      - a family gathered in warm light, seen from behind
+    colors: [festive red, apricot yellow, warm gold, soft cream]
+    mood: [joyful, grateful, warm, blessed]
+    avoid: [lion dance, firecrackers, Chinese characters, calligraphy, lucky money envelopes with writing, zodiac animals, altars for ancestors]
+    scene: A bright spring morning over a peaceful Vietnamese village, branches of yellow apricot blossoms in the foreground, soft golden light falling from above on a winding path through the rice fields.
+    palette: { accent: F7C948, base: 5A0F12 }
+
+  - id: thuong-kho
+    name: Thương khó
+    nameEn: Passion Week (Lent)
+    keywords: [thương khó, thập tự, thập giá, mùa chay, tuần thánh, gô-gô-tha, gồ-gồ-tha, ghết-sê-ma-nê, gethsemane, mão gai, huyết báu, chịu chết, chịu đóng đinh, lễ lá, thứ sáu thánh]
+    dates:
+      - { easter: [-14, -1] }
+    motifs:
+      - a lone wooden cross on a hill under a heavy sky
+      - the olive trees of the garden of Gethsemane at night
+      - a crown of thorns resting on a stone
+      - palm branches scattered on a dusty road
+      - a single shaft of light breaking through dark clouds
+    colors: [deep violet, ash grey, muted crimson, dim gold]
+    mood: [solemn, sorrowful, reverent, contemplative]
+    avoid: [graphic wounds, blood, depicting the crucified body in detail, horror atmosphere]
+    scene: A lone wooden cross on a quiet hill under a heavy violet sky, a single shaft of light breaking through the clouds onto the cross; a few olive trees in the distance.
+    palette: { accent: D9B8F0, base: 24123A }
+
+  - id: phuc-sinh
+    name: Phục Sinh
+    nameEn: Easter (Resurrection)
+    keywords: [phục sinh, sống lại, mồ trống, ngôi mộ trống, chiến thắng sự chết, hừng đông phục sinh, đấng sống]
+    dates:
+      - { easter: [0, 7] }
+    motifs:
+      - an empty garden tomb with the stone rolled away
+      - first light of sunrise over a garden
+      - white lilies with morning dew
+      - folded linen cloths resting in an empty tomb
+    colors: [sunrise gold, soft peach, lily white, fresh spring green]
+    mood: [triumphant, joyful, radiant, hopeful]
+    avoid: [Easter bunny, painted eggs, cartoon style]
+    scene: Sunrise over a quiet garden, the stone rolled away from an empty rock-cut tomb, radiant golden light pouring out; white lilies in the foreground.
+    palette: { accent: FFD9A0, base: 2B2340 }
+
+  - id: ngu-tuan
+    name: Lễ Ngũ Tuần
+    nameEn: Pentecost
+    keywords: [ngũ tuần, thánh linh giáng lâm, đức thánh linh, lưỡi lửa, gió thổi mạnh]
+    dates:
+      - { easter: [46, 52] }
+    motifs:
+      - gentle tongues of flame as light
+      - a rushing wind moving through a room or field
+      - a white dove descending in light
+    colors: [flame orange, warm red, golden light, deep plum]
+    mood: [powerful, joyful, alive, uplifting]
+    avoid: [fire destruction, burning buildings]
+    scene: An upper room filled with warm golden light, soft tongues of flame hovering in the air and a gentle wind moving the curtains; a gathered crowd seen from behind.
+    palette: { accent: FFB37A, base: 2A1216 }
+
+  - id: ta-on
+    name: Lễ Tạ ơn
+    nameEn: Thanksgiving
+    keywords: [tạ ơn, cảm tạ, mùa gặt, gặt hái, bông trái, hoa lợi, dâng lễ vật]
+    dates:
+      - { month: 11, from: 15, to: 30 }
+    motifs:
+      - golden harvested fields at sunset
+      - sheaves of wheat and baskets of fruit as a thank offering
+      - autumn trees with amber leaves
+      - a simple stone altar of remembrance
+    colors: [harvest amber, wheat gold, deep wood brown, soft cream]
+    mood: [grateful, warm, content, reverent]
+    avoid: [turkey, pumpkins, American Thanksgiving dinner scenes]
+    scene: Golden harvested fields at sunset, a sheaf of wheat and a basket of fruit resting beside a simple stone altar, warm light falling from above.
+    palette: { accent: F5B865, base: 2E1A0E }
+
+  - id: tiec-thanh
+    name: Tiệc Thánh
+    nameEn: Holy Communion
+    keywords: [tiệc thánh, bánh và chén, bẻ bánh, chén thánh, kỷ niệm chúa, bữa ăn cuối cùng]
+    motifs:
+      - a simple loaf of bread and a clay cup of wine on a wooden table
+      - soft window light on a plain linen cloth
+      - grapes and wheat beside the bread
+    colors: [deep wine red, warm bread brown, candle gold]
+    mood: [reverent, intimate, quiet, holy]
+    avoid: [modern glassware, restaurant scenes, depicting the face of Jesus]
+    scene: A simple loaf of bread broken beside a clay cup on a rough wooden table, soft warm window light falling across a plain linen cloth.
+    palette: { accent: EBC98A, base: 3A0F1C }
+
+  - id: bap-tem
+    name: Báp-têm
+    nameEn: Baptism
+    keywords: [báp-têm, báp têm, lễ báp, sông giô-đanh, jordan, tái sanh, lễ nhúng nước]
+    motifs:
+      - calm river water reflecting the sky
+      - a white dove descending in soft light
+      - reeds along the Jordan river at dawn
+    colors: [river teal, sky blue, soft white, morning gold]
+    mood: [pure, peaceful, renewed, joyful]
+    avoid: [swimming pools, beach holiday scenes]
+    scene: The calm Jordan river at dawn, soft light reflecting on the water, reeds along the bank and a white dove descending from a bright sky.
+    palette: { accent: 9FD3E6, base: 0D2236 }
+
+  - id: truyen-giang
+    name: Truyền giảng
+    nameEn: Evangelism / Gospel invitation
+    keywords: [truyền giảng, tin lành, cứu rỗi, tiếp nhận chúa, kêu gọi, sự sống đời đời, chia sẻ niềm tin, thánh nhạc và chia sẻ]
+    motifs:
+      - an open door with warm light streaming out
+      - a path leading toward a bright horizon
+      - a lantern lighting the way in darkness
+      - open arms of welcome, seen from behind
+    colors: [ocean blue, warm light gold, soft white]
+    mood: [welcoming, hopeful, warm, inviting]
+    avoid: [crowds of identifiable faces, political imagery]
+    scene: A wooden door opening onto a path flooded with warm golden light, a traveller seen from behind stepping toward the light.
+    palette: { accent: 8FD3F4, base: 0D2236 }
+
+# Mùng 1 Tết (dương lịch). Thêm năm mới vào cuối danh sách.
+tetDates:
+  - 2025-01-29
+  - 2026-02-17
+  - 2027-02-06
+  - 2028-01-26
+  - 2029-02-13
+  - 2030-02-03
+  - 2031-01-23
+  - 2032-02-11
+  - 2033-01-31
+  - 2034-02-19
+  - 2035-02-08
+  - 2036-01-28
