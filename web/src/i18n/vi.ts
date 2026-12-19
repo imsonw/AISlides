@@ -29,9 +29,12 @@ export const VI = {
     cloudOnly: "Cần máy chủ cục bộ",
     items: {
       ollama: {
-        name: "AI Local (Ollama)",
-        ok: "Đang chạy và sẵn sàng phân tích Chương trình / đề xuất Background.",
+        nameLocal: "AI Local (Ollama)",
+        nameCloud: "AI qua API key",
+        okVision: "Sẵn sàng — model đọc được ảnh (Vision) và tự gắn thẻ ảnh nền.",
+        okOcr: "Sẵn sàng — dùng text + Apple Vision OCR cho ảnh chụp chương trình.",
         fail: "Chưa kết nối Ollama hoặc thiếu model — vẫn dùng được bộ phân tách & mẫu prompt chuẩn.",
+        failCloud: "Chưa cấu hình đủ AI_API_KEY / AI_CLOUD_MODEL trong .env — dùng bộ phân tách cục bộ.",
       },
       db: {
         name: "CSDL bài hát (data/tccd.db)",
@@ -51,7 +54,7 @@ export const VI = {
       claude: {
         name: "Lệnh claude",
         ok: "Có sẵn trên máy.",
-        fail: "Không bắt buộc (đã dùng AI Local Ollama).",
+        fail: "Không bắt buộc (AI đã cấu hình trong .env).",
       },
     },
   },

@@ -150,6 +150,12 @@ export interface SystemHealth {
     maxPdfPages: number;
   };
   ollamaInfo?: {
+    provider?: "local" | "api";
+    ready?: boolean;
+    configured?: boolean;
+    hasKey?: boolean;
+    baseUrl?: string;
+    reason?: string;
     running: boolean;
     hasModel: boolean;
     model: string;
@@ -162,6 +168,7 @@ export interface SystemHealth {
     claude: boolean;
     sqlite3: boolean;
     ollama: boolean;
+    ai: boolean;
   };
   church: {
     denomination: string;

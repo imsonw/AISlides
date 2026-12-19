@@ -1,9 +1,18 @@
 /**
- * AI model profiles for Ollama so switching AI_MODEL=qwen2.5-coder:14b <-> gemma4:12b
- * adapts vision support, <thought> stripping, and context size automatically.
+ * AI model profiles: tự nhận năng lực (vision, <thought>, context) theo tên model,
+ * cho cả Ollama local (AI_LOCAL_MODEL) và dịch vụ OpenAI-compatible (AI_CLOUD_MODEL).
+ * Đổi model chỉ cần sửa .env, không sửa code.
  */
 
-const DEFAULT_AI_MODEL = (process.env.AI_MODEL || process.env.OLLAMA_MODEL || "gemma4:12b").trim();
+const DEFAULT_LOCAL_MODEL_NAME = "gemma4:12b";
+
+function getLocalModel() {
+  return (process.env.AI_LOCAL_MODEL || process.env.AI_MODEL || process.env.OLLAMA_MODEL || DEFAULT_LOCAL_MODEL_NAME).trim();
+}
+
+function getCloudModel() {
+  return (process.env.AI_CLOUD_MODEL || process.env.AI_MODEL || "").trim();
+}
 
 const PROFILE_RULES = [
   {
@@ -37,10 +46,40 @@ const PROFILE_RULES = [
       temperature: 0.2,
     },
   },
+  {
+    match: /^gpt-6\b/i,
+    profile: {
+      family: "gpt-6",
+      supportsVision: true,
+      stripThought: false,
+      numCtx: 128000,
+      temperature: 0.2,
+    },
+  },
+  {
+    match: /^deepseek-v4/i,
+    profile: {
+      family: "deepseek-v4",
+      supportsVision: true,
+      stripThought: true,
+      numCtx: 128000,
+      temperature: 0.2,
+    },
+  },
+  {
+    match: /^(gpt-|o[1345]\b|claude|gemini|deepseek|qwen|mistral)/i,
+    profile: {
+      family: "cloud-generic",
+      supportsVision: true,
+      stripThought: false,
+      numCtx: 128000,
+      temperature: 0.2,
+    },
+  },
 ];
 
-function getAiProfile(modelName = DEFAULT_AI_MODEL) {
-  const name = String(modelName || DEFAULT_AI_MODEL).trim();
+function getAiProfile(modelName) {
+  const name = String(modelName || getLocalModel()).trim();
   const matched = PROFILE_RULES.find((r) => r.match.test(name));
   const base = matched
     ? matched.profile
@@ -77,7 +116,10 @@ function stripThoughtTags(raw) {
 }
 
 module.exports = {
-  DEFAULT_AI_MODEL,
+  DEFAULT_AI_MODEL: getLocalModel(),
+  DEFAULT_LOCAL_MODEL_NAME,
+  getLocalModel,
+  getCloudModel,
   getAiProfile,
   stripThoughtTags,
 };

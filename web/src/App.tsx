@@ -31,7 +31,7 @@ export function App() {
   const [dark, setDark] = useState(() => localStorage.getItem("autoslides_dark") === "1");
   const [health, setHealth] = useState<SystemHealth>({
     mode: "cloud",
-    checks: { db: false, ffmpeg: false, keynote: false, claude: false, sqlite3: false, ollama: false },
+    checks: { db: false, ffmpeg: false, keynote: false, claude: false, sqlite3: false, ollama: false, ai: false },
     church: DEFAULT_CHURCH,
     standardItems: DEFAULT_STANDARD_ITEMS,
   });

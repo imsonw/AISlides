@@ -38,9 +38,15 @@ Chương trình 29/11 vẫn làm bằng cách hiện tại (nhờ Claude), khôn
 ## Nghiệm thu mốc 1 và 2
 Dựng lại **chương trình 29/11 hoàn toàn bằng web**, không cần mở Claude Code (trừ việc vẽ ảnh nền). Bộ slide ra phải giống bản hiện có về thứ tự Mục, Nội dung và bố cục; so từng slide.
 
+## AI provider (cấu hình bằng `.env`)
+- Hai kiểu chạy: **Ollama trên máy** hoặc **dịch vụ tương thích OpenAI** (base URL + model + API key). Mẫu trong `.env.example`.
+- Không đặt `AI_PROVIDER` thì tự chọn: có `AI_API_KEY` dùng cloud, không có thì local. `AI_PROVIDER=local|api` để ép.
+- Khóa API chỉ nằm trong `.env` (đã gitignore), không nhập trên giao diện, không ghi log, không trả về qua `/api/health`.
+- Đổi cấu hình cần khởi động lại server.
+
 ## Ngoài phạm vi bản đầu
 - Trình sửa slide kéo thả trong trình duyệt.
-- Gọi AI bằng khóa API; tự sinh prompt vẽ Ảnh chủ đề.
+- Tự sinh prompt vẽ Ảnh chủ đề.
 - Dịch vụ web cho nhiều người dùng (đăng nhập, lưu trữ nhiều người); đóng gói CSDL vào bản công khai; đóng gói thành ứng dụng macOS riêng.
 - Tự động dò cảnh trong video (để làm chức năng gợi ý sau).
 - Bản App (điện thoại, máy tính, nhiều Hội Thánh): chỉ là ý tưởng, ghi ở [docs/ideas/app-tuong-lai.md](../ideas/app-tuong-lai.md).

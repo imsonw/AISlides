@@ -8,7 +8,8 @@ const { spawnSync } = require("child_process");
 const sharp = require("sharp");
 const { ROOT } = require("./helpers");
 const { getAiProfile, stripThoughtTags } = require(path.join(ROOT, "server/ai-profiles"));
-const { extractJsonObject, validateProgramJson } = require(path.join(ROOT, "server/ai-adapter"));
+const { extractJsonObject, validateProgramJson, getProviderConfig, getAiStatus } = require(path.join(ROOT, "server/ai-adapter"));
+const { chatCompletion } = require(path.join(ROOT, "server/ai-openai"));
 const { LogStore } = require(path.join(ROOT, "server/logger"));
 const { listLibraryImages, recommendLibraryImages } = require(path.join(ROOT, "server/bg-library"));
 const { parseProgramFallback, buildFallbackBackgroundPrompt } = require(path.join(ROOT, "server/ollama"));
@@ -24,6 +25,207 @@ test("ai-profiles nhận diện đúng năng lực qwen2.5-coder:14b và gemma4:
   assert.strictEqual(gemma.supportsVision, true);
   assert.strictEqual(gemma.stripThought, true);
   assert.strictEqual(gemma.think, false);
+});
+
+const AI_ENV_KEYS = [
+  "AI_PROVIDER",
+  "AI_API_KEY",
+  "AI_BASE_URL",
+  "AI_MODEL",
+  "AI_LOCAL_MODEL",
+  "AI_CLOUD_MODEL",
+  "OLLAMA_MODEL",
+];
+
+async function withAiEnv(overrides, fn) {
+  const saved = {};
+  for (const key of AI_ENV_KEYS) saved[key] = process.env[key];
+  for (const key of AI_ENV_KEYS) delete process.env[key];
+  Object.assign(process.env, overrides);
+  try {
+    return await fn();
+  } finally {
+    for (const key of AI_ENV_KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
+}
+
+test("env.js đọc .env có export, comment và nháy đúng", () => {
+  const { parseEnv } = require(path.join(ROOT, "server/env"));
+  const parsed = parseEnv(
+    [
+      "# comment",
+      "export AI_PROVIDER=api",
+      'AI_API_KEY="sk-abc"   # key',
+      "AI_X='a # b'",
+      "AI_URL=https://llm.wokushop.com/v1",
+      "AI_EMPTY=",
+    ].join("\n")
+  );
+  assert.strictEqual(parsed.AI_PROVIDER, "api");
+  assert.strictEqual(parsed.AI_API_KEY, "sk-abc");
+  assert.strictEqual(parsed.AI_X, "a # b");
+  assert.strictEqual(parsed.AI_URL, "https://llm.wokushop.com/v1");
+  assert.strictEqual(parsed.AI_EMPTY, "");
+});
+
+test("chọn provider: không có AI_API_KEY thì chạy local", async () => {
+  await withAiEnv({ AI_LOCAL_MODEL: "gemma4:12b" }, () => {
+    const cfg = getProviderConfig();
+    assert.strictEqual(cfg.provider, "local");
+    assert.strictEqual(cfg.configured, true);
+    assert.strictEqual(cfg.model, "gemma4:12b");
+    assert.strictEqual(cfg.hasKey, false);
+  });
+});
+
+test("chọn provider: có AI_API_KEY thì tự chuyển sang cloud", async () => {
+  await withAiEnv(
+    { AI_API_KEY: "sk-test", AI_BASE_URL: "https://llm.wokushop.com/v1/", AI_CLOUD_MODEL: "gpt-6.2-sol" },
+    () => {
+      const cfg = getProviderConfig();
+      assert.strictEqual(cfg.provider, "api");
+      assert.strictEqual(cfg.configured, true);
+      assert.strictEqual(cfg.model, "gpt-6.2-sol");
+      assert.strictEqual(cfg.baseUrl, "https://llm.wokushop.com/v1");
+      assert.strictEqual(cfg.hasKey, true);
+    }
+  );
+});
+
+test("chọn provider: AI_PROVIDER=local ép Ollama dù vẫn còn khóa API", async () => {
+  await withAiEnv({ AI_PROVIDER: "local", AI_API_KEY: "sk-test", AI_LOCAL_MODEL: "gemma4:12b" }, () => {
+    const cfg = getProviderConfig();
+    assert.strictEqual(cfg.provider, "local");
+    assert.strictEqual(cfg.model, "gemma4:12b");
+  });
+});
+
+test("chọn provider: AI_PROVIDER=api thiếu model hoặc thiếu khóa đều báo rõ lý do", async () => {
+  await withAiEnv({ AI_PROVIDER: "api", AI_API_KEY: "sk-test" }, () => {
+    const cfg = getProviderConfig();
+    assert.strictEqual(cfg.provider, "api");
+    assert.strictEqual(cfg.configured, false);
+    assert.match(cfg.reason, /AI_CLOUD_MODEL/);
+  });
+  await withAiEnv({ AI_PROVIDER: "api", AI_CLOUD_MODEL: "gpt-6.2-sol" }, () => {
+    const cfg = getProviderConfig();
+    assert.strictEqual(cfg.configured, false);
+    assert.match(cfg.reason, /AI_API_KEY/);
+  });
+});
+
+test("getAiStatus provider cloud không gọi Ollama và không trả khóa API", async () => {
+  const originalFetch = global.fetch;
+  let called = 0;
+  global.fetch = async () => {
+    called += 1;
+    throw new Error("không được gọi mạng khi provider cloud");
+  };
+  try {
+    await withAiEnv({ AI_API_KEY: "sk-secret", AI_CLOUD_MODEL: "gpt-6.2-sol" }, async () => {
+      const st = await getAiStatus();
+      assert.strictEqual(st.provider, "api");
+      assert.strictEqual(st.ready, true);
+      assert.strictEqual(called, 0);
+      assert.ok(!JSON.stringify(st).includes("sk-secret"));
+    });
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("ai-openai gửi Bearer token, ảnh thành image_url và yêu cầu JSON", async () => {
+  const calls = [];
+  const originalFetch = global.fetch;
+  global.fetch = async (url, init) => {
+    calls.push({ url, init });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    const out = await chatCompletion({
+      baseUrl: "https://llm.wokushop.com/v1/",
+      apiKey: "sk-secret",
+      model: "gpt-6.2-sol",
+      messages: [
+        { role: "system", content: "x" },
+        { role: "user", content: "đọc ảnh" },
+      ],
+      images: ["data:image/png;base64,AAAB"],
+      formatJson: true,
+      temperature: 0.2,
+    });
+    assert.strictEqual(out, '{"ok":true}');
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].url, "https://llm.wokushop.com/v1/chat/completions");
+    assert.strictEqual(calls[0].init.headers.Authorization, "Bearer sk-secret");
+    const body = JSON.parse(calls[0].init.body);
+    assert.strictEqual(body.model, "gpt-6.2-sol");
+    assert.strictEqual(body.response_format.type, "json_object");
+    const userMsg = body.messages[body.messages.length - 1];
+    assert.ok(Array.isArray(userMsg.content));
+    assert.strictEqual(userMsg.content[1].type, "image_url");
+    assert.strictEqual(userMsg.content[1].image_url.url, "data:image/png;base64,AAAB");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("ai-openai tự thử lại khi server không hỗ trợ response_format", async () => {
+  let attempts = 0;
+  const originalFetch = global.fetch;
+  global.fetch = async (url, init) => {
+    attempts += 1;
+    const body = JSON.parse(init.body);
+    if (attempts === 1) {
+      assert.ok(body.response_format);
+      return new Response("response_format is not supported", { status: 400 });
+    }
+    assert.strictEqual(body.response_format, undefined);
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+  };
+  try {
+    const out = await chatCompletion({
+      baseUrl: "https://llm.wokushop.com/v1",
+      apiKey: "sk-secret",
+      model: "deepseek-v4.1-flash",
+      messages: [{ role: "user", content: "xin chào" }],
+      formatJson: true,
+    });
+    assert.strictEqual(out, '{"ok":true}');
+    assert.strictEqual(attempts, 2);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("ai-openai dịch lỗi 401 thành thông báo tiếng Việt, không lộ khóa", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response("unauthorized", { status: 401 });
+  try {
+    await assert.rejects(
+      () =>
+        chatCompletion({
+          baseUrl: "https://llm.wokushop.com/v1",
+          apiKey: "sk-secret",
+          model: "gpt-6.2-sol",
+          messages: [{ role: "user", content: "xin chào" }],
+          formatJson: true,
+        }),
+      (err) => {
+        assert.match(err.message, /Khóa API/);
+        assert.ok(!err.message.includes("sk-secret"));
+        return true;
+      }
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
 
 test("stripThoughtTags và extractJsonObject lọc sạch thẻ <thought> của Gemma 4", () => {

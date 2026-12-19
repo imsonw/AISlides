@@ -1,31 +1,111 @@
 /**
- * Unified AI Adapter over local Ollama API.
- * Adapts automatically between text+OCR models (e.g. qwen2.5-coder:14b)
- * and multimodal/thinking models (e.g. gemma4:12b) via ai-profiles.js.
+ * Unified AI Adapter: chọn nhà cung cấp theo cấu hình trong .env.
+ * - AI_PROVIDER=local|ollama   -> Ollama trên máy (AI_LOCAL_MODEL / OLLAMA_URL)
+ * - AI_PROVIDER=api|openai     -> dịch vụ OpenAI-compatible (AI_BASE_URL / AI_CLOUD_MODEL / AI_API_KEY)
+ * - Không đặt AI_PROVIDER      -> tự động: có AI_API_KEY thì cloud, không có thì local
+ * Profile vision/think/context do ai-profiles.js quyết định theo tên model.
  */
-const { DEFAULT_AI_MODEL, getAiProfile, stripThoughtTags } = require("./ai-profiles");
+const { getLocalModel, getCloudModel, getAiProfile, stripThoughtTags } = require("./ai-profiles");
+const { chatCompletion } = require("./ai-openai");
 
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
+const DEFAULT_CLOUD_BASE_URL = "https://llm.wokushop.com/v1";
+
+function normalizeProvider(value) {
+  const s = String(value || "").trim().toLowerCase();
+  if (s === "local" || s === "ollama") return "local";
+  if (s === "api" || s === "openai" || s === "cloud") return "api";
+  return "";
+}
+
+function stripTrailingSlash(url) {
+  return String(url || "").trim().replace(/\/+$/, "");
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return String(url || "").replace(/^https?:\/\//, "").split("/")[0];
+  }
+}
+
+/**
+ * Cấu hình provider đang dùng. Không bao giờ trả khóa API ra ngoài qua getAiStatus().
+ */
+function getProviderConfig() {
+  const forced = normalizeProvider(process.env.AI_PROVIDER);
+  const apiKey = String(process.env.AI_API_KEY || "").trim();
+  const provider = forced || (apiKey ? "api" : "local");
+
+  if (provider === "api") {
+    const baseUrl = stripTrailingSlash(process.env.AI_BASE_URL || DEFAULT_CLOUD_BASE_URL);
+    const model = getCloudModel();
+    let reason = "";
+    if (!baseUrl) reason = "Thiếu AI_BASE_URL trong .env";
+    else if (!apiKey) reason = "Thiếu AI_API_KEY trong .env";
+    else if (!model) reason = "Thiếu AI_CLOUD_MODEL (hoặc AI_MODEL) trong .env";
+    return {
+      provider,
+      baseUrl,
+      model,
+      apiKey,
+      hasKey: Boolean(apiKey),
+      configured: !reason,
+      reason,
+      forced: Boolean(forced),
+    };
+  }
+
+  const model = getLocalModel();
+  const reason = model ? "" : "Thiếu AI_LOCAL_MODEL trong .env";
+  return {
+    provider: "local",
+    baseUrl: OLLAMA_URL,
+    model,
+    apiKey: "",
+    hasKey: false,
+    configured: !reason,
+    reason,
+    forced: Boolean(forced),
+  };
+}
 
 function getActiveModel() {
-  return (process.env.AI_MODEL || process.env.OLLAMA_MODEL || DEFAULT_AI_MODEL).trim();
+  return getProviderConfig().model;
 }
 
 async function getAiStatus() {
-  const model = getActiveModel();
-  const profile = getAiProfile(model);
+  const cfg = getProviderConfig();
+  const profile = getAiProfile(cfg.model);
+  const base = {
+    provider: cfg.provider,
+    configured: cfg.configured,
+    ready: cfg.configured,
+    running: cfg.configured,
+    hasModel: cfg.configured,
+    hasKey: cfg.hasKey,
+    baseUrl: cfg.baseUrl,
+    model: cfg.model,
+    profile,
+    models: [],
+    ...(cfg.reason ? { reason: cfg.reason } : {}),
+  };
+
+  if (cfg.provider === "api") return base;
+
   try {
     const res = await fetch(`${OLLAMA_URL}/api/tags`, {
       signal: AbortSignal.timeout(1800),
     });
-    if (!res.ok) return { running: false, hasModel: false, model, profile, models: [] };
+    if (!res.ok) return { ...base, running: false, hasModel: false, ready: false };
     const data = await res.json();
     const models = (data.models || []).map((m) => m.name || m.model || "");
-    const baseName = model.split(":")[0];
-    const hasModel = models.some((m) => m === model || m.startsWith(baseName));
-    return { running: true, hasModel, model, profile, models };
+    const baseName = cfg.model.split(":")[0];
+    const hasModel = models.some((m) => m === cfg.model || m.startsWith(baseName));
+    return { ...base, running: true, hasModel, ready: hasModel, models };
   } catch {
-    return { running: false, hasModel: false, model, profile, models: [] };
+    return { ...base, running: false, hasModel: false, ready: false };
   }
 }
 
@@ -46,9 +126,29 @@ function extractJsonObject(raw) {
 }
 
 async function callModelChat({ messages, images, formatJson = true, numCtx, temperature, think, logger }) {
-  const model = getActiveModel();
-  const profile = getAiProfile(model);
+  const cfg = getProviderConfig();
+  const profile = getAiProfile(cfg.model);
   const finalMessages = messages.map((m) => ({ ...m }));
+
+  if (cfg.provider === "api") {
+    if (!cfg.configured) {
+      throw new Error(`AI cloud chưa được cấu hình: ${cfg.reason}.`);
+    }
+    const useVision = Array.isArray(images) && images.length > 0 && profile.supportsVision;
+    logger?.info(
+      `Gọi AI cloud ${cfg.model} tại ${hostOf(cfg.baseUrl)} (vision=${useVision ? "yes" : "no"})...`
+    );
+    const content = await chatCompletion({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      messages: finalMessages,
+      images: useVision ? images : undefined,
+      formatJson,
+      temperature: temperature ?? profile.temperature,
+    });
+    return profile.stripThought ? stripThoughtTags(content) : content.trim();
+  }
 
   if (Array.isArray(images) && images.length > 0 && profile.supportsVision) {
     const cleanImgs = images.map((img) => String(img).replace(/^data:image\/[^;]+;base64,/i, ""));
@@ -61,12 +161,12 @@ async function callModelChat({ messages, images, formatJson = true, numCtx, temp
   }
 
   const effectiveThink = think !== undefined ? think : profile.think;
-  logger?.info(`Gọi model ${model} (vision=${profile.supportsVision}, ctx=${numCtx || profile.numCtx})...`);
+  logger?.info(`Gọi model ${cfg.model} (vision=${profile.supportsVision}, ctx=${numCtx || profile.numCtx})...`);
   const res = await fetch(`${OLLAMA_URL}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model,
+      model: cfg.model,
       messages: finalMessages,
       stream: false,
       ...(effectiveThink !== undefined ? { think: effectiveThink } : {}),
@@ -154,6 +254,8 @@ function validateProgramJson(raw) {
 
 module.exports = {
   OLLAMA_URL,
+  DEFAULT_CLOUD_BASE_URL,
+  getProviderConfig,
   getActiveModel,
   getAiStatus,
   extractJsonObject,

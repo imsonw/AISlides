@@ -67,6 +67,7 @@ export async function checkHealth(): Promise<SystemHealth> {
             claude: Boolean(data.checks?.claude),
             sqlite3: Boolean(data.checks?.sqlite3),
             ollama: Boolean(data.checks?.ollama),
+            ai: Boolean(data.checks?.ai),
           },
           church: data.config?.church || DEFAULT_CHURCH,
           standardItems: data.standardItems || DEFAULT_STANDARD_ITEMS,
@@ -78,7 +79,7 @@ export async function checkHealth(): Promise<SystemHealth> {
   }
   return {
     mode: "cloud",
-    checks: { db: false, ffmpeg: false, keynote: false, claude: false, sqlite3: false, ollama: false },
+    checks: { db: false, ffmpeg: false, keynote: false, claude: false, sqlite3: false, ollama: false, ai: false },
     church: DEFAULT_CHURCH,
     standardItems: DEFAULT_STANDARD_ITEMS,
   };

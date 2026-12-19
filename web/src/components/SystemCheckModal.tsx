@@ -12,20 +12,22 @@ export function SystemCheckModal({ health, open, onClose }: Props) {
   if (!open) return null;
 
   const isLocal = health.mode === "local";
-  const aiModel = health.ollamaInfo?.model;
-  const aiVision = health.ollamaInfo?.profile?.supportsVision;
-  const rows = [
-    {
-      key: "ollama",
-      ok: health.checks.ollama,
-      info: {
-        name: aiModel ? `AI Local (${aiModel})` : VI.systemCheck.items.ollama.name,
-        ok: aiVision
-          ? "Hỗ trợ đọc ảnh trực tiếp (Vision) và tự gắn thẻ ảnh nền."
-          : "Chế độ text + Apple Vision OCR cho ảnh chụp chương trình.",
-        fail: VI.systemCheck.items.ollama.fail,
-      },
+  const ai = health.ollamaInfo;
+  const aiModel = ai?.model;
+  const aiVision = ai?.profile?.supportsVision;
+  const isCloudAi = ai?.provider === "api";
+  const aiName = isCloudAi ? VI.systemCheck.items.ollama.nameCloud : VI.systemCheck.items.ollama.nameLocal;
+  const aiRow = {
+    key: "ai",
+    ok: health.checks.ai,
+    info: {
+      name: aiModel ? `${aiName} (${aiModel})` : aiName,
+      ok: aiVision ? VI.systemCheck.items.ollama.okVision : VI.systemCheck.items.ollama.okOcr,
+      fail: isCloudAi ? VI.systemCheck.items.ollama.failCloud : VI.systemCheck.items.ollama.fail,
     },
+  };
+  const rows = [
+    aiRow,
     { key: "db", ok: health.checks.db, info: VI.systemCheck.items.db },
     { key: "keynote", ok: health.checks.keynote, info: VI.systemCheck.items.keynote },
   ] as const;

@@ -3,7 +3,12 @@
  * Local Node.js API & static server for AutoSlides.
  * Wraps existing core scripts in .claude/skills/church-slides/scripts/,
  * reads data/tccd.db in read-only mode, and serves web/dist when built.
+ *
+ * Cấu hình AI đọc từ .env ở gốc repo (xem .env.example): local Ollama hoặc API key.
  */
+const { loadEnvFile } = require("./env");
+loadEnvFile();
+
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -20,7 +25,7 @@ const {
   recommendLibraryWithAi,
   tagImageWithVision,
 } = require("./ollama");
-const { getAiStatus } = require("./ai-adapter");
+const { getAiStatus, getProviderConfig } = require("./ai-adapter");
 const { extractTextWithAppleVision, normalizeImageToPng } = require("./ocr-mac");
 const {
   listLibraryImages,
@@ -400,7 +405,8 @@ async function handleApi(req, res, urlObj) {
         keynote: hasKeynote(),
         claude: hasBinary("claude"),
         sqlite3: hasBinary("sqlite3"),
-        ollama: ai.running && ai.hasModel,
+        ai: ai.ready,
+        ollama: ai.provider === "local" && ai.ready,
       },
       ollama: ai,
       ai,
@@ -462,7 +468,7 @@ async function handleApi(req, res, urlObj) {
           const normImg = await normalizeImageToPng(imgBuffer, fileName || "photo.png");
           logger.info(`Đã chuẩn hóa ảnh (${fileName || "ảnh chụp"}) -> PNG (${Math.round(normImg.pngBuffer.length / 1024)} KB)`);
 
-          if (aiStatus.profile?.supportsVision && aiStatus.running && aiStatus.hasModel) {
+          if (aiStatus.profile?.supportsVision && aiStatus.ready) {
             update({ status: "extracting", stage: "extracting", message: `Chuẩn bị gửi ảnh thẳng cho ${aiStatus.model}...` });
             imageBase64 = normImg.base64;
           } else {
@@ -1088,7 +1094,13 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, "127.0.0.1", () => {
+    const ai = getProviderConfig();
+    const mode = ai.provider === "api" ? "cloud" : "local";
+    const where = ai.provider === "api" ? ai.baseUrl.replace(/^https?:\/\//, "") : ai.baseUrl;
     console.log(`AutoSlides Server sẵn sàng tại http://127.0.0.1:${PORT}`);
+    console.log(
+      `AI: ${mode} ${ai.model || "(chưa có model)"} @ ${where}${ai.configured ? "" : ` — chưa cấu hình: ${ai.reason}`}`
+    );
   });
 }
 

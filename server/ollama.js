@@ -21,6 +21,10 @@ const MAX_CHUNK_CHARS = parseInt(process.env.PDF_CHUNK_CHARS || "6500", 10);
 async function checkOllamaStatus() {
   const st = await getAiStatus();
   return {
+    provider: st.provider,
+    configured: st.configured,
+    ready: st.ready,
+    reason: st.reason,
     running: st.running,
     hasModel: st.hasModel,
     model: st.model,
@@ -288,13 +292,15 @@ async function parseProgramWithAi({ text, imageBase64, style = "co-dien", standa
   const status = await getAiStatus();
   const profile = status.profile || getAiProfile();
 
-  if (!status.running || !status.hasModel) {
+  if (!status.ready) {
     logger?.warn(
-      `Ollama hoặc model ${status.model} chưa sẵn sàng — dùng bộ phân tách cục bộ theo muc-chuan.yaml.`
+      `AI chưa sẵn sàng (${status.provider === "api" ? status.reason || "cấu hình cloud chưa đủ" : `model ${status.model} chưa có trong Ollama`}) — dùng bộ phân tách cục bộ theo muc-chuan.yaml.`
     );
     if (!text || !text.trim()) {
       throw new Error(
-        `Model ${status.model} chưa chạy ở Ollama (localhost:11434) nên không thể đọc trực tiếp ảnh. Hãy bật Ollama hoặc dán văn bản chương trình.`
+        status.provider === "api"
+          ? `AI cloud chưa sẵn sàng (${status.reason || "kiểm tra AI_API_KEY / AI_CLOUD_MODEL"}). Hãy sửa .env hoặc dán văn bản chương trình.`
+          : `Model ${status.model} chưa chạy ở Ollama (localhost:11434) nên không thể đọc trực tiếp ảnh. Hãy bật Ollama hoặc dán văn bản chương trình.`
       );
     }
     return parseProgramFallback(text, style, standardItems);
@@ -425,8 +431,8 @@ async function generateBackgroundPrompt({
   const fallbackPrompt = () => buildFallbackBackgroundPrompt({ program, slotIndex, openingHasText });
 
   const status = await getAiStatus();
-  if (!status.running || !status.hasModel) {
-    logger?.info("Ollama chưa bật — tạo prompt chuẩn theo mẫu SKILL.md.");
+  if (!status.ready) {
+    logger?.info("AI chưa sẵn sàng — tạo prompt chuẩn theo mẫu SKILL.md.");
     return fallbackPrompt();
   }
 
@@ -494,7 +500,7 @@ Trả về JSON:
 
 async function recommendLibraryWithAi(allImages, { theme = "", slotIndex = 0, limit = 6 }, logger) {
   const status = await getAiStatus();
-  if (!status.running || !status.hasModel) return null;
+  if (!status.ready) return null;
 
   const summary = allImages.slice(0, 40).map((img) => ({
     relKey: img.relKey,
@@ -536,7 +542,7 @@ Chọn tối đa ${limit} ảnh, chỉ dùng đúng relKey có trong danh sách.
 async function tagImageWithVision(imageBase64, theme = "", logger) {
   const status = await getAiStatus();
   const profile = status.profile || getAiProfile();
-  if (!status.running || !status.hasModel || !profile.supportsVision) return null;
+  if (!status.ready || !profile.supportsVision) return null;
 
   return callModelJsonValidated({
     messages: [
@@ -659,11 +665,12 @@ function normalizeSlideDeck(raw, fallbackTitle = "Bài trình chiếu từ PDF")
 
 async function summarizePdfToDeck(pages, options = {}, onProgress = () => {}) {
   const status = await checkOllamaStatus();
-  if (!status.running) {
-    throw new Error("Không kết nối được Ollama tại http://127.0.0.1:11434. Hãy khởi động Ollama trước.");
-  }
-  if (!status.hasModel) {
-    throw new Error(`Chưa có model ${status.model} trong Ollama. Hãy chạy: ollama pull ${status.model}`);
+  if (!status.ready) {
+    const detail =
+      status.provider === "api"
+        ? `AI cloud chưa được cấu hình đầy đủ${status.reason ? `: ${status.reason}` : ""}.`
+        : `Không kết nối được Ollama tại ${OLLAMA_URL} hoặc thiếu model ${status.model}. Hãy bật Ollama hoặc chạy: ollama pull ${status.model}`;
+    throw new Error(detail);
   }
 
   const detailLevel = options.detailLevel === "detailed" ? "detailed" : "concise";
