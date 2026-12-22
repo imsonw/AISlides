@@ -4,6 +4,12 @@
  * (không chữ, vùng đặt chữ, không vẽ mặt Chúa Giê-xu…) luôn do code thêm vào, nên không bao giờ bị rơi.
  */
 
+const fs = require("fs");
+const path = require("path");
+const yaml = require("js-yaml");
+
+const SCENE_BANK_PATH = path.join(__dirname, "../library/canh-anh.yaml");
+
 // Chất liệu ảnh theo phong cách slide người dùng chọn.
 const IMAGE_STYLES = {
   "co-dien": {
@@ -44,6 +50,153 @@ const BASE_AVOID = ["depicting the face of Jesus", "gore", "kitsch", "oversatura
 const NO_TEXT = "Absolutely no text, letters, words, numbers, watermarks or logos anywhere in the image.";
 const CROP_LINE =
   "Include several distinct beautiful regions — the main figure, an expanse of luminous sky, textured ground or a path, and a softly detailed background — so the image can be cropped into multiple close-ups.";
+
+// ---- Biến thể: mỗi chương trình / mỗi lần "Tạo lại" một tổ hợp khác, để ảnh các tuần không na ná nhau ----
+// Bố cục: luôn đặt chủ thể bên phải (vùng trái để chữ). Cảnh có người / không người dùng bộ khác nhau.
+const COMPOSITIONS_PERSON = [
+  "Main figure placed in the right 40% of the frame; any person is seen from behind or in gentle profile, face not visible",
+  "A small figure within a wide landscape, placed in the right 40% of the frame and seen from behind, the landscape dominating the scene",
+  "The figure stands in the right 40% of the frame at a three-quarter back view, face not visible, with generous open space around",
+];
+const COMPOSITIONS_OBJECT = [
+  "Main symbol or landscape feature placed in the right 40% of the frame; no people in the scene",
+  "The main subject sits in the right 40% of the frame as a close, intimate still life; no people in the scene",
+  "A wide scene whose focal point lies in the right 40% of the frame; no people in the scene",
+];
+const VIEWS = [
+  "Wide establishing view",
+  "Eye-level medium view",
+  "Low-angle view looking up toward the sky",
+  "Elevated view from a nearby hillside",
+  "Close view with gentle depth of field",
+];
+const LIGHTS_OUT = [
+  "Soft dawn light rising behind the hills, the first rays touching the scene",
+  "Warm golden-hour light from a low sun, long soft shadows",
+  "Gentle overcast light with luminous clouds, calm and even",
+  "Clear morning light with fresh air and soft blue shadows",
+  "Light breaking through clouds after rain, a few bright rays falling on the scene",
+  "Quiet blue-hour twilight with a soft glow on the horizon",
+  "Soft moonlight and scattered stars in a deep night sky",
+];
+const LIGHTS_IN = [
+  "Warm lamplight from a single oil lamp, deep soft shadows",
+  "Soft window light falling across the room in a gentle beam",
+  "Candle glow mixed with cool evening light from a small window",
+];
+const BACKGROUNDS_OUT = [
+  "Distant soft misty hills in the background",
+  "Ancient olive groves fading into the distance",
+  "A far sea horizon under a wide sky",
+  "Low clouds drifting over distant valleys",
+  "Old stone walls and terraced fields softly blurred behind",
+  "Rolling green countryside and a winding river in the distance",
+];
+const BACKGROUNDS_IN = [
+  "Softly blurred stone walls and wooden beams behind",
+  "An open window revealing a distant landscape",
+  "Plain plaster walls with simple clay vessels in soft focus",
+];
+
+const HAS_PERSON = /\b(figure|traveller|traveler|shepherd|woman|women|man|men|person|people|crowd|disciple|fisherm[ae]n|family|son|father|child|children|workers?|watchman|sower|farmer|runner|congregation|hands?|seen from behind)\b/i;
+const IS_INDOOR = /\b(room|table|stable|house interior|inside|indoor|workshop|upper room|sanctuary)\b/i;
+// cảnh đã tự nói ánh sáng / thời điểm → không ghép thêm ánh sáng luân phiên
+const HAS_LIGHT = /\b(dawn|sunrise|sunset|night|morning|evening|twilight|moon|moonlit|starry|lamp|lamplight|candle|glow|glowing|light|lit)\b/i;
+
+/** băm chuỗi → số nguyên dương ổn định (FNV-1a) */
+function hashStr(s) {
+  let h = 2166136261;
+  for (const ch of String(s)) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+const pick = (arr, n) => arr[((n % arr.length) + arr.length) % arr.length];
+const foldVi = (s) =>
+  " " +
+  String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim() +
+  " ";
+const normScene = (s) => String(s || "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+
+function loadSceneBank(file = SCENE_BANK_PATH) {
+  try {
+    return (yaml.load(fs.readFileSync(file, "utf8")) || {}).groups || [];
+  } catch {
+    return [];
+  }
+}
+
+/** Nhóm cảnh cho Chúa nhật thường: từ khoá chủ đề → sách của đoạn đọc → "chung". */
+function sceneGroupFor(program = {}, bank = loadSceneBank()) {
+  const items = program.items || [];
+  const sermon = items.find((i) => i.kind === "sermon");
+  const reading = items.find((i) => i.kind === "scripture" && i.ref);
+  const text = foldVi(
+    [program.theme, program.title, sermon?.title, sermon?.keyVerseText, reading?.keyVerse?.text, program.imageNote].filter(Boolean).join(" ")
+  );
+  let best = null;
+  let bestHits = 0;
+  for (const g of bank) {
+    const hits = (g.keywords || []).filter((k) => text.includes(foldVi(k))).length;
+    if (hits > bestHits) {
+      best = g;
+      bestHits = hits;
+    }
+  }
+  if (best) return best;
+  for (const ref of [reading?.ref, program.keyVerseRef]) {
+    const r = foldVi(ref);
+    if (r.trim()) {
+      // sách dài nhất khớp đầu tham chiếu ("I Giăng" trước "Giăng")
+      const hit = bank
+        .flatMap((g) => (g.books || []).map((b) => ({ g, b: foldVi(b) })))
+        .filter((x) => r.startsWith(x.b))
+        .sort((a, b) => b.b.length - a.b.length)[0];
+      if (hit) return hit.g;
+    }
+  }
+  return bank.find((g) => g.id === "chung") || null;
+}
+
+/**
+ * Chọn biến thể cho prompt: cảnh (khi không có AI), góc máy, ánh sáng, hậu cảnh, bố cục.
+ * seed = ngày + chủ đề của chương trình (mỗi chương trình khác nhau, mở lại vẫn như cũ); variant = số lần "Tạo lại".
+ * recentScenes: cảnh các chương trình gần đây đã dùng — bỏ qua nếu nhóm còn cảnh khác.
+ */
+function pickVariation({ program = {}, season = null, variant = 0, recentScenes = [] } = {}) {
+  const seed = hashStr(`${program.date || ""}|${program.theme || program.title || ""}`);
+  const v = Math.max(0, Math.floor(Number(variant) || 0));
+  const group = season ? null : sceneGroupFor(program);
+  const scenes = season ? season.scenes || (season.scene ? [season.scene] : []) : group?.scenes || [];
+  const recent = new Set(recentScenes.map(normScene));
+  // thứ tự cảnh theo seed, cảnh dùng gần đây xuống cuối; "Tạo lại" đi tiếp trong thứ tự đó
+  const order = scenes.map((_, i) => pick(scenes, seed + i)).filter((x, i, a) => a.indexOf(x) === i);
+  const fresh = order.filter((x) => !recent.has(normScene(x)));
+  const ranked = [...fresh, ...order.filter((x) => recent.has(normScene(x)))];
+  const scene = ranked.length ? pick(ranked, v) : "";
+  const mix = (k) => seed + v * k + Math.floor(seed / (k + 1));
+  const indoor = IS_INDOOR.test(scene);
+  return {
+    scene,
+    group: season ? `dip:${season.id}` : group?.id || "",
+    view: pick(VIEWS, mix(7)),
+    light: pick(indoor ? LIGHTS_IN : LIGHTS_OUT, mix(3)),
+    background: pick(indoor ? BACKGROUNDS_IN : BACKGROUNDS_OUT, mix(5)),
+    compositionSeed: mix(11),
+  };
+}
+
+/** Bố cục theo cảnh có người hay không (cảnh có người: luôn nhìn từ phía sau). */
+function compositionFor(scene, n = 0) {
+  return pick(HAS_PERSON.test(scene || "") ? COMPOSITIONS_PERSON : COMPOSITIONS_OBJECT, n);
+}
 
 // ---- Mã màu → tên màu tiếng Anh (để AI vẽ ảnh hiểu) ----
 function hexToHsl(hex) {
@@ -142,8 +295,11 @@ function assembleBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText 
 
   const placement = coverOnly
     ? "Balanced composition with the main subject slightly right of centre"
-    : "Main figure or symbol placed in the right 40% of the frame; any person is seen from behind or in gentle profile, face not visible";
-  lines.push(`Theme: "${themeEn}"${ref}. ${sentence(fields.scene)} ${placement}.`.replace(/\s+/g, " "));
+    : fields.composition ||
+      "Main figure or symbol placed in the right 40% of the frame; any person is seen from behind or in gentle profile, face not visible";
+  // góc máy chỉ cho ảnh chính (ảnh phụ đã có vai trò riêng: cận cảnh / toàn cảnh / chi tiết)
+  const view = isMain && fields.view ? `${fields.view}. ` : "";
+  lines.push(`Theme: "${themeEn}"${ref}. ${view}${sentence(fields.scene)} ${placement}.`.replace(/\s+/g, " "));
 
   const bg = [sentence(fields.background), sentence(fields.light)].filter(Boolean).join(" ");
   if (bg) lines.push(bg);
@@ -166,21 +322,23 @@ function assembleBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText 
   return lines.join("\n");
 }
 
-/** Phần ý tưởng khi không có AI: lấy từ dịp lễ, hoặc cảnh chung theo chủ đề. */
-function fallbackFields({ program = {}, slotIndex = 0, season = null }) {
+/**
+ * Phần ý tưởng khi không có AI: cảnh lấy từ dịp lễ (library/mua-le.yaml) hoặc kho cảnh theo chủ đề / sách
+ * (library/canh-anh.yaml), cộng ánh sáng, góc máy, hậu cảnh, bố cục luân phiên theo chương trình và lần "Tạo lại".
+ */
+function fallbackFields({ program = {}, slotIndex = 0, season = null, variant = 0, recentScenes = [] }) {
   const role = slotRole(slotIndex);
-  const scene = season?.scene
-    ? slotIndex === 0
-      ? season.scene
-      : `${role.en.charAt(0).toUpperCase() + role.en.slice(1)}: ${season.scene}`
-    : slotIndex === 0
-      ? "A reverent biblical figure or symbolic scene inspired by the theme, standing in a quiet landscape"
-      : `${role.en.charAt(0).toUpperCase() + role.en.slice(1)}, with the same figure and symbols as the main image`;
+  const vr = pickVariation({ program, season, variant, recentScenes });
+  const base = vr.scene || "A quiet landscape with a simple symbol inspired by the theme";
+  const scene = slotIndex === 0 ? base : `${role.en.charAt(0).toUpperCase() + role.en.slice(1)}: ${base}`;
   return {
     themeEn: program.theme || program.title || "Christian worship",
     scene,
-    background: "Distant soft misty hills in the background",
-    light: "Warm light rays breaking through clouds from above, symbolizing God's grace",
+    sceneBase: base,
+    view: vr.view,
+    background: vr.background,
+    light: HAS_LIGHT.test(base) ? "" : vr.light,
+    composition: compositionFor(base, vr.compositionSeed),
     mood: [],
     noteEn: program.imageNote ? String(program.imageNote) : "",
   };
@@ -188,6 +346,11 @@ function fallbackFields({ program = {}, slotIndex = 0, season = null }) {
 
 module.exports = {
   IMAGE_STYLES,
+  pickVariation,
+  compositionFor,
+  sceneGroupFor,
+  loadSceneBank,
+  HAS_LIGHT,
   assembleBackgroundPrompt,
   fallbackFields,
   paletteWords,

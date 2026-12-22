@@ -1,3 +1,4 @@
+import type { LookupNote } from "../../utils/lookupNote";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
 import { VI, fmt } from "../../i18n/vi";
@@ -12,7 +13,6 @@ export const KIND_ORDER: ItemKind[] = [
   "reading",
   "sermon",
   "announcements",
-  "closing",
 ];
 
 export const BIBLE_VERSIONS = [
@@ -28,7 +28,6 @@ const CHIP_STYLE: Record<ContentSource, string> = {
   titleOnly: "bg-[var(--neutral-bg)] text-[var(--neutral-text)]",
   manual: "bg-[var(--ok-bg)] text-[var(--ok-text)]",
   db: "bg-[var(--info-bg)] text-[var(--info-text)]",
-  library: "bg-[var(--gold-soft)] text-[var(--gold-ink)]",
 };
 
 const SECTION_LABEL =
@@ -107,6 +106,8 @@ interface Props {
   onEditContent: () => void;
   onPickSong: (hit: DbSongHit) => void;
   onScriptureLookup: (ref: string, version: string) => void;
+  /** lời báo của lần tra Kinh Thánh gần nhất cho Mục này (kèm tham chiếu đề xuất) */
+  lookupNote?: LookupNote | null;
   onInsertBelow: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -132,6 +133,7 @@ export function ItemRow({
   onEditContent,
   onPickSong,
   onScriptureLookup,
+  lookupNote,
   onInsertBelow,
   onDragStart,
   onDragEnd,
@@ -144,6 +146,8 @@ export function ItemRow({
   const hasContentKind = item.kind !== "item" && !item.titleOnly;
   const [searching, setSearching] = useState(false);
   const [draftRef, setDraftRef] = useState(item.ref || "");
+  // tham chiếu đổi từ ngoài (tra CSDL tự sửa "Cô-rinh-tô" → "I Cô-rinh-tô", bấm đề xuất…) → cập nhật ô nhập
+  useEffect(() => setDraftRef(item.ref || ""), [item.ref]);
   useEffect(() => setDraftRef(item.ref || ""), [item.ref]);
   const [draftKv, setDraftKv] = useState(item.keyVerse?.ref || "");
   useEffect(() => setDraftKv(item.keyVerse?.ref || ""), [item.keyVerse?.ref]);
@@ -161,7 +165,7 @@ export function ItemRow({
   let meta = kindLabel;
   if (missing) meta += ` · ${W.metaMissing}`;
   else {
-    if (source === "db" || source === "manual" || source === "library") meta += ` · ${summary}`;
+    if (source === "db" || source === "manual") meta += ` · ${summary}`;
     meta += ` · ${fmt(W.metaSlides, { n: slideCount })}`;
   }
 
@@ -222,10 +226,14 @@ export function ItemRow({
           <div className="flex flex-col gap-1.5">
             <span className={SECTION_LABEL}>{W.itemKind}</span>
             <Segmented
-              cols={4}
+              cols={item.kind === "closing" ? 4 : 3}
               value={item.kind}
               onChange={(k) => onChange({ kind: k })}
-              options={KIND_ORDER.map((k) => ({ value: k, label: W.kinds[k] }))}
+              // "Slide kết" không còn để chọn; Mục sẵn có loại này (vd "Thông công" theo muc-chuan.yaml) vẫn hiện đúng loại
+              options={(item.kind === "closing" ? [...KIND_ORDER, "closing" as const] : KIND_ORDER).map((k) => ({
+                value: k,
+                label: W.kinds[k],
+              }))}
             />
           </div>
 
@@ -277,6 +285,30 @@ export function ItemRow({
                   </button>
                 )}
               </div>
+              {lookupNote && (
+                <div className="flex flex-col gap-1.5 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-2.5 py-2 text-[12.5px] text-[var(--warn-text)]">
+                  <span>{lookupNote.text}</span>
+                  {lookupNote.fixes.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold">{W.refFixLabel}</span>
+                      {lookupNote.fixes.map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          disabled={busyLookup}
+                          onClick={() => {
+                            setDraftRef(f);
+                            onScriptureLookup(f, item.version || BIBLE_VERSIONS[0]);
+                          }}
+                          className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-white)] px-2 py-0.5 font-semibold text-[var(--text-ink)] hover:border-[var(--gold-primary)] disabled:opacity-50"
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <span className={`${SECTION_LABEL} mt-1.5`}>{W.keyVerse}</span>
               <input
                 type="text"

@@ -239,7 +239,7 @@ function validateProgramJson(raw) {
   return {
     type,
     date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || "")) ? raw.date : new Date().toISOString().slice(0, 10),
-    title: String(raw.title || "").trim() || (type === "truyen-giang" ? "CHƯƠNG TRÌNH THÁNH NHẠC VÀ CHIA SẺ NIỀM TIN" : "LỄ THỜ PHƯỢNG CHÚA"),
+    title: String(raw.title || "").trim() || (type === "truyen-giang" ? "Chương trình Thánh nhạc & Chia sẻ niềm tin" : "LỄ THỜ PHƯỢNG CHÚA"),
     theme: String(raw.theme || "").trim(),
     keyVerseRef: String(raw.keyVerseRef || "").trim(),
     speakerLabel: String(raw.speakerLabel || (type === "truyen-giang" ? "Diễn giả" : "Giảng lời Chúa")).trim(),

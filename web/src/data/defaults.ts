@@ -1,4 +1,4 @@
-import type { LibraryItem, Program, ProgramType, StandardItemRule } from "../types";
+import type { Program, ProgramType, StandardItemRule } from "../types";
 
 export const DEFAULT_CHURCH = {
   denomination: "HỘI THÁNH TIN LÀNH VIỆT NAM",
@@ -17,43 +17,72 @@ export const DEFAULT_PALETTE = {
 
 // Bảng màu theo dịp / nội dung. Nền (base) luôn tối để chữ ngà đọc rõ trên máy chiếu; màu nhấn sáng, đủ tương phản.
 // keywords: từ khoá (bỏ dấu) trong chủ đề / tiêu đề / tên bài hát để gợi ý; months: tháng hay dùng.
-export const PALETTE_PRESETS: { name: string; accent: string; base: string; keywords?: string[]; months?: number[] }[] = [
-  { name: "Vàng ấm · Đêm thẳm", accent: "E9C46A", base: "14213D" },
-  { name: "Vàng kim · Nâu trầm", accent: "F2C46D", base: "2A1A10" },
-  { name: "Kem sáng · Tím đêm", accent: "F2C46D", base: "1E1B3A" },
-  { name: "Vàng đồng · Xanh rêu", accent: "E6C27A", base: "162620" },
-  { name: "Giáng Sinh · Đỏ nhung", accent: "F4D58D", base: "4A0E14", keywords: ["giang sinh", "noel", "hai dong", "em manuen", "con tre", "thien su", "bethlehem", "bet le hem", "dem thanh", "con thanh", "chua ra doi", "giang the"], months: [12] },
-  { name: "Giáng Sinh · Xanh thông", accent: "F1C75B", base: "0F2A1D", keywords: ["giang sinh", "noel", "mua vong", "cho doi"], months: [12] },
-  { name: "Phục Sinh · Bình minh", accent: "FFD9A0", base: "2B2340", keywords: ["phuc sinh", "song lai", "mo trong", "bình minh", "chien thang su chet"], months: [3, 4] },
-  { name: "Thương khó · Tím sẫm", accent: "D9B8F0", base: "24123A", keywords: ["thuong kho", "thap tu", "mua chay", "tiec thanh", "huyet", "gethsemane", "ghet se ma nê"], months: [3, 4] },
-  { name: "Tiệc Thánh · Đỏ rượu", accent: "EBC98A", base: "3A0F1C", keywords: ["tiec thanh", "banh", "chen", "huyet bao", "ky niem chua"] },
-  { name: "Tạ ơn · Cam thu", accent: "F5B865", base: "2E1A0E", keywords: ["ta on", "cam ta", "mua gat", "phuoc hanh", "on phuoc"], months: [11] },
-  { name: "Truyền giảng · Xanh biển", accent: "8FD3F4", base: "0D2236", keywords: ["truyen giang", "tin lanh", "cuu roi", "tiep nhan", "keu goi", "song doi doi", "niem tin"] },
-  { name: "Thánh Linh · Lửa hồng", accent: "FFB37A", base: "2A1216", keywords: ["thanh linh", "ngu tuan", "lua", "quyen nang", "dau xuc"], months: [5, 6] },
-  { name: "Niềm vui · Xanh ngọc", accent: "9FE3C6", base: "0E2A2A", keywords: ["niem vui", "vui mung", "ngoi khen", "hat mung", "thieu nhi", "tre em"] },
-  { name: "Năm mới · Vàng sâm panh", accent: "F7DFA5", base: "1A1F2E", keywords: ["nam moi", "tan nien", "giao thua", "khoi dau", "cuoi nam", "tat nien"], months: [1, 2] },
-  { name: "Hôn lễ · Hồng kem", accent: "F6C9C9", base: "2E1C24", keywords: ["hon le", "thanh hon", "co dau", "chu re", "gia dinh", "tinh yeu"] },
-  { name: "Tưởng niệm · Xám bạc", accent: "D8DEE6", base: "1C2026", keywords: ["tang le", "tuong niem", "an tang", "yen nghi", "tien dua", "thien dang"] },
+export interface PalettePreset {
+  name: string;
+  /** dùng cho dịp / chủ đề nào — hiện khi rê chuột */
+  hint: string;
+  accent: string;
+  base: string;
+  /** dịp lễ (id trong library/mua-le.yaml) dùng bảng màu này */
+  seasons?: string[];
+  keywords?: string[];
+  months?: number[];
+}
+
+/**
+ * Bảng màu chọn lọc (màu nhấn vàng/ấm trên nền tối — chữ trắng và chữ vàng đều đọc rõ trên máy chiếu).
+ * Mỗi bảng màu gắn với dịp / chủ đề; library/mua-le.yaml dùng đúng các cặp màu này.
+ */
+export const PALETTE_PRESETS: PalettePreset[] = [
+  { name: "Đêm thẳm", hint: "Chúa nhật thường, Năm mới", accent: "E9C46A", base: "14213D", seasons: ["nam-moi"], keywords: ["nam moi", "tan nien", "giao thua", "khoi dau", "cuoi nam"], months: [1] },
+  { name: "Nâu trầm", hint: "Trang nghiêm, Lời Chúa, Tín điều", accent: "F2C46D", base: "2A1A10", keywords: ["loi chua", "kinh thanh", "tin dieu", "trung tin", "thanh khiet", "kinh so"] },
+  { name: "Xanh rêu", hint: "Bình an, chăn chiên, thiên nhiên", accent: "E6C27A", base: "162620", keywords: ["binh an", "chan chien", "chan giu", "dong co", "yen nghi", "sang tao", "vuon"] },
+  { name: "Đỏ nhung", hint: "Giáng Sinh, Tiệc Thánh", accent: "F4D58D", base: "4A0E14", seasons: ["giang-sinh", "tiec-thanh"], keywords: ["giang sinh", "noel", "hai dong", "em ma nu en", "bet le hem", "dem thanh", "chua ra doi", "giang the", "tiec thanh", "banh", "chen", "ky niem chua"], months: [12] },
+  { name: "Đỏ son", hint: "Tết", accent: "F7C948", base: "5A0F12", seasons: ["tet"], keywords: ["tet", "xuan", "dau nam", "mung xuan", "nam moi am lich"] },
+  { name: "Tím sẫm", hint: "Thương khó, Mùa chay", accent: "D9B8F0", base: "24123A", seasons: ["thuong-kho"], keywords: ["thuong kho", "thap tu", "mua chay", "huyet", "ghet se ma ne"] },
+  { name: "Bình minh", hint: "Phục Sinh, hy vọng", accent: "FFD9A0", base: "2B2340", seasons: ["phuc-sinh"], keywords: ["phuc sinh", "song lai", "mo trong", "binh minh", "hy vong", "trong cay", "chien thang"], months: [4] },
+  { name: "Cam ấm", hint: "Tạ ơn, Ngũ Tuần, Thánh Linh", accent: "F5B865", base: "2E1A0E", seasons: ["ta-on", "ngu-tuan"], keywords: ["ta on", "cam ta", "mua gat", "on phuoc", "thanh linh", "ngu tuan", "quyen nang"], months: [11] },
+  { name: "Xanh biển", hint: "Truyền giảng, Báp-têm", accent: "8FD3F4", base: "0D2236", seasons: ["truyen-giang", "bap-tem"], keywords: ["truyen giang", "tin lanh", "cuu roi", "tiep nhan", "keu goi", "song doi doi", "bap tem", "nuoc song"] },
 ];
 
 const foldVi = (s: string) =>
-  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ");
 
-/** Bảng màu hợp nội dung buổi lễ: chấm điểm theo từ khoá ở chủ đề, tiêu đề, tên bài hát và tháng. */
-export function suggestPalettes(program: { theme?: string; title?: string; date?: string; type?: string; items?: { title?: string }[] }, max = 3) {
-  const hay = foldVi([program.theme, program.title, ...(program.items || []).map((i) => i.title)].filter(Boolean).join(" | "));
+type PaletteProgram = { theme?: string; title?: string; date?: string; type?: string; items?: { title?: string }[] };
+
+/**
+ * Xếp hạng bảng màu theo nội dung buổi lễ: dịp lễ đang dùng (server nhận diện theo ngày + chủ đề) > từ khoá ở chủ đề,
+ * tiêu đề, tên mục/bài hát > tháng > loại chương trình. Trả về các bảng màu có điểm, cao trước.
+ */
+export function suggestPalettes(program: PaletteProgram, seasonId?: string | null, max = 3) {
+  const hay = ` ${foldVi([program.theme, program.title, ...(program.items || []).map((i) => i.title)].filter(Boolean).join(" | "))} `;
   const month = Number((program.date || "").slice(5, 7)) || 0;
   return PALETTE_PRESETS.map((p) => {
     let score = 0;
-    for (const k of p.keywords || []) if (hay.includes(foldVi(k))) score += 3;
-    if (month && p.months?.includes(month)) score += 2; // mùa trong năm (Giáng Sinh tháng 12, Tạ ơn tháng 11…)
-    if (program.type === "truyen-giang" && p.name.startsWith("Truyền giảng")) score += 2;
+    if (seasonId && p.seasons?.includes(seasonId)) score += 10;
+    for (const k of p.keywords || []) if (hay.includes(` ${foldVi(k).trim()} `)) score += 3;
+    if (month && p.months?.includes(month)) score += 2;
+    if (program.type === "truyen-giang" && p.seasons?.includes("truyen-giang")) score += 2;
     return { p, score };
   })
     .filter((x) => x.score >= 2)
     .sort((a, b) => b.score - a.score)
     .slice(0, max)
     .map((x) => x.p);
+}
+
+/** Bảng màu tự động: gợi ý đứng đầu, không có thì "Đêm thẳm". */
+export function autoPalette(program: PaletteProgram, seasonId?: string | null): PalettePreset {
+  return suggestPalettes(program, seasonId, 1)[0] || PALETTE_PRESETS[0];
+}
+
+// bảng màu server gán sẵn khi tạo chương trình (server/ollama.js) — coi như "chưa chọn"
+const DEFAULT_PAIRS = ["E9C46A/14213D", "F2C46D/1E1B3A"];
+/** Bảng màu đang theo chế độ Tự động: bật rõ (paletteAuto) hoặc chương trình chưa từng chọn màu (vẫn là màu mặc định). */
+export function isPaletteAuto(program: { paletteAuto?: boolean; palette?: { accent?: string; base?: string } }): boolean {
+  if (program.paletteAuto !== undefined) return program.paletteAuto;
+  const pair = `${(program.palette?.accent || "").toUpperCase()}/${(program.palette?.base || "").toUpperCase()}`;
+  return !program.palette?.accent || DEFAULT_PAIRS.includes(pair);
 }
 
 export const DEFAULT_STANDARD_ITEMS: StandardItemRule[] = [
@@ -64,6 +93,7 @@ export const DEFAULT_STANDARD_ITEMS: StandardItemRule[] = [
     aliases: ["Bài Tín Điều Các Sứ Đồ", "Tín điều các sứ đồ"],
     kind: "reading",
     content: "tin-dieu-cac-su-do",
+    titleOnly: true,
     bg: "kinh-thanh",
   },
   {
@@ -96,20 +126,6 @@ export const DEFAULT_STANDARD_ITEMS: StandardItemRule[] = [
   { name: "Tiệc Thánh", kind: "item", bg: "cau-nguyen" },
 ];
 
-export const DEFAULT_LIBRARY_ITEMS: LibraryItem[] = [
-  {
-    id: "tin-dieu-cac-su-do",
-    title: "Bài Tín Điều Các Sứ Đồ",
-    isMissing: true,
-    body: "",
-  },
-  {
-    id: "chuc-phuoc",
-    title: "Chúc phước",
-    isMissing: true,
-    body: "",
-  },
-];
 
 export function createBlankProgram(type: ProgramType): Program {
   const today = new Date().toISOString().slice(0, 10);
@@ -117,7 +133,7 @@ export function createBlankProgram(type: ProgramType): Program {
     return {
       type: "truyen-giang",
       date: today,
-      title: "CHƯƠNG TRÌNH THÁNH NHẠC VÀ CHIA SẺ NIỀM TIN",
+      title: DEFAULT_TITLE["truyen-giang"],
       theme: "",
       keyVerseRef: "",
       speakerLabel: "Diễn giả",
@@ -137,7 +153,7 @@ export function createBlankProgram(type: ProgramType): Program {
   return {
     type: "tho-phuong",
     date: today,
-    title: "LỄ THỜ PHƯỢNG CHÚA",
+    title: DEFAULT_TITLE["tho-phuong"],
     theme: "",
     keyVerseRef: "",
     speakerLabel: "Giảng lời Chúa",
@@ -158,14 +174,20 @@ export function createBlankProgram(type: ProgramType): Program {
   };
 }
 
+/** Tiêu đề mặc định theo Loại chương trình (người dùng đã chọn). */
+export const DEFAULT_TITLE: Record<"tho-phuong" | "truyen-giang", string> = {
+  "tho-phuong": "LỄ THỜ PHƯỢNG CHÚA",
+  "truyen-giang": "Chương trình Thánh nhạc & Chia sẻ niềm tin",
+};
+
 export const SAMPLE_WORSHIP_TEXT = `Tiêu đề: LỄ THỜ PHƯỢNG CHÚA
 Chủ đề: Tạ ơn Chúa
 Câu gốc: Thi Thiên 77:11
 Diễn giả: Mục sư Trần Văn Hoàng
 Hướng dẫn: Chấp sự Nguyễn Hữu Nghĩa
 1. Lời mời thờ phượng - Hướng dẫn
-2. Thánh ca 26: Chúc Cho Đấng Ngồi Trên Ngôi (hát theo sách)
-3. Xác quyết niềm tin: Bài Tín Điều Các Sứ Đồ (đọc thuộc lòng)
+2. Thánh ca 26: Chúc Cho Đấng Ngồi Trên Ngôi
+3. Xác quyết niềm tin: Bài Tín Điều Các Sứ Đồ
 4. Cầu nguyện khai lễ - Mục sư Quản nhiệm
 5. Giới thiệu và tôn vinh Chúa - Hướng dẫn
 6. Thánh ca 52: Quanh Đêm Luôn Ngày

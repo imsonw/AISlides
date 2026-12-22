@@ -9,7 +9,7 @@ export type ItemKind =
   | "announcements"
   | "closing";
 
-export type ContentSource = "manual" | "db" | "library" | "missing" | "titleOnly" | "none";
+export type ContentSource = "manual" | "db" | "missing" | "titleOnly" | "none";
 
 export interface SongLyrics {
   order: string[];
@@ -87,6 +87,8 @@ export interface Program {
   palette?: ProgramPalette;
   /** dịp cho ảnh nền: trống/"auto" = tự nhận diện, "none" = không, hoặc id trong library/mua-le.yaml */
   season?: string;
+  /** bảng màu tự chọn theo chủ đề / dịp (false = người dùng đã chọn tay) */
+  paletteAuto?: boolean;
   /** ý thêm của người dùng cho prompt vẽ ảnh */
   imageNote?: string;
   items: ProgramItem[];
@@ -120,13 +122,6 @@ export interface ProgramDetail {
   previewImages?: string[];
   runLog?: string;
   localBackgroundUrls?: Record<string, string>;
-}
-
-export interface LibraryItem {
-  id: string;
-  title: string;
-  isMissing: boolean;
-  body: string;
 }
 
 export interface StandardItemRule {

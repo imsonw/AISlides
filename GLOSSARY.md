@@ -39,7 +39,7 @@ _Avoid_: copy, sao chép
 ## Nội dung và nguồn
 
 **Nội dung**:
-Chữ hiện trên slide: lời bài hát, câu Kinh Thánh, Tín điều, lời Chúc phước, thông báo.
+Chữ hiện trên slide: lời bài hát, câu Kinh Thánh, Kinh Thánh Đối Đáp, thông báo. Tín điều và Chúc phước không có Nội dung: Hội Thánh đọc thuộc lòng, chỉ chiếu slide tựa.
 _Avoid_: dữ liệu, text
 
 **Nguồn nội dung**:
@@ -54,9 +54,9 @@ _Avoid_: nhập tay (dành cho cách đưa Chương trình vào)
 Cơ sở dữ liệu có sẵn của ứng dụng Trình Chiếu Cơ Đốc, chứa Thánh ca, Kinh Thánh nhiều bản dịch và Kinh Thánh Đối Đáp. Chỉ được đọc, không bao giờ ghi.
 _Avoid_: database, kho bài hát
 
-**Thư viện nội dung**:
-Nội dung cố định được lưu một lần và dùng lại ở mọi Chương trình (Tín điều, Chúc phước, Kinh Thánh Đối Đáp).
-_Avoid_: mẫu, template
+**Kinh Thánh Đối Đáp**:
+Bài đọc đối đáp đánh số (HD: người hướng dẫn, HT: Hội Thánh), luôn lấy nguyên văn từ CSDL bài hát hoặc Nội dung dán tay. Lời CSDL là chuẩn: giữ nguyên từng hàng, kể cả hàng nối bằng "…" và ghi chú trong ngoặc; chỉ gộp khoảng trắng và xuống dòng giữa câu.
+_Avoid_: thư viện nội dung (đã bỏ, không còn lưu `library/noi-dung/`)
 
 **Chỗ thiếu**:
 Mục chưa có Nội dung; hiện ⚠️ trong Dàn slide và thành slide đánh dấu "THIẾU" nếu vẫn dựng. Không bao giờ được điền bằng trí nhớ của AI.

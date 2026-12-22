@@ -6,13 +6,9 @@ Cách điền (dán ngay dưới mỗi tiêu đề ##, KHÔNG sửa dòng tiêu 
   Có "Thứ tự: C1, ĐK, C2, ĐK" thì theo thứ tự đó.
 - Bài đã có file .pptx: bỏ vào thư mục bai-hat/ (đặt tên theo tựa bài) và để trống mục ở đây.
 - Kinh Thánh: mỗi câu bắt đầu bằng số câu; ghi tên bản dịch trong ngoặc ở tiêu đề.
-- Mục "Thư viện": dán 1 lần, lần sau tự dùng lại (lưu vào library/noi-dung/).
+- Kinh Thánh Đối Đáp: tự lấy nguyên văn từ CSDL bài hát. Tín điều, Chúc phước chỉ có slide tựa (không cần dán).
 
 ## Thánh ca 26 - Chúc Cho Đấng Ngồi Trên Ngôi
-
-
-## Thư viện: tin-dieu-cac-su-do (Bài Tín Điều Các Sứ Đồ)
-(đọc đối đáp: mỗi dòng bắt đầu "HD:" người hướng dẫn hoặc "HT:" Hội Thánh; dòng trống = sang slide mới)
 
 
 ## Thánh ca 52 - Quanh Đêm Luôn Ngày
@@ -108,12 +104,13 @@ Tại cây gỗ, dấu hiệu Chúa tha tôi.
 Nợ xưa trả thảnh thơi trọn đời.
 
 
-## Thư viện: kinh-thanh-doi-dap-12 (Sự Cảm Tạ)
+## Kinh Thánh Đối Đáp số 12 (Sự Cảm Tạ)
+<!-- csdl:2e6bba07 KTDD#12 -->
 HD: Hãy cảm tạ Đức Giê-hô-va, vì Ngài là thiện; sự nhân từ Ngài còn đến đời đời.
-HT: Nguyện Y-sơ-ra-ên nói rằng, Sự nhân từ Ngài còn đến đời đời!
+HT: Nguyện Y-sơ-ra-ên nói rằng, sự nhân từ Ngài còn đến đời đời!
 
-HD: Nguyện nhà A-rôn nói rằng: Sự nhân từ Ngài còn đến đời đời!
-HT: Nguyện những người kính sợ Đức Giê-hô-va nói rằng: Sự nhân từ Ngài còn đến đời đời!
+HD: Nguyện nhà A-rôn nói rằng, sự nhân từ Ngài còn đến đời đời!
+HT: Nguyện những người kính sợ Đức Giê-hô-va nói rằng, sự nhân từ Ngài còn đến đời đời!
 
 HD: Trong gian truân tôi cầu khẩn Đức Giê-hô-va; Đức Giê-hô-va bèn đáp lời tôi, để tôi nơi rộng rãi.
 HT: Đức Giê-hô-va bênh vực tôi, tôi chẳng sợ; loài người sẽ làm chi tôi?
@@ -139,9 +136,7 @@ HT: Đức Giê-hô-va đã sửa phạt tôi cách nghiêm trang, nhưng không
 HD: Hãy mở cho tôi các cửa công bình, tôi sẽ vào ngợi khen Đức Giê-hô-va.
 HT: Đây là cửa của Đức Giê-hô-va; những người công bình sẽ vào đó.
 
-Tôi sẽ cảm tạ Chúa, vì Chúa đã đáp lời tôi, trở nên sự cứu rỗi cho tôi.
-— Thi-thiên 118:1-21
-
+HD: Tôi sẽ cảm tạ Chúa, vì Chúa đã đáp lời tôi, trở nên sự cứu rỗi cho tôi.
 
 ## Thánh ca 674 - Hãy Đếm Các Ơn Phước Chúa Ban
 Thánh Ca 674 - HÃY ÐẾM CÁC ƠN PHƯỚC CHÚA BAN
@@ -250,12 +245,6 @@ Thi-thiên 77:11-15
 15 Chúa dùng cánh tay mình mà chuộc dân sự Chúa, Tức là con trai của Gia-cốp và của Giô-sép. (Sê-la)
 
 
-
 ## Giảng luận (tuỳ chọn — dàn ý muốn chiếu)
 (vd: I. Ý thứ nhất — Giăng 3:16)
-
-
-## Thư viện: chuc-phuoc (Chúc phước)
-(dòng cuối có thể là tham chiếu, bắt đầu bằng "— ")
-
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Quét TOÀN BỘ CSDL bài hát (data/tccd.db, chỉ đọc) tìm lỗi dữ liệu còn sót sau khi làm sạch bằng db-clean.js
-// (cùng bộ làm sạch lookup-db.js dùng) — để phát hiện lỗi như "[note]…[/note]" trong câu Kinh Thánh hay hàng Đối Đáp
-// bị cắt bằng "…" TRƯỚC khi gặp chúng ở một chương trình thật. Chạy lại mỗi khi cập nhật CSDL mới (extract-db.sh).
+// (cùng bộ làm sạch lookup-db.js dùng) — để phát hiện lỗi như "[note]…[/note]" trong câu Kinh Thánh hay thẻ lạ trong
+// Đối Đáp TRƯỚC khi gặp chúng ở một chương trình thật. Chạy lại mỗi khi cập nhật CSDL mới (extract-db.sh).
 //   node lint-db.js [--db <file>] [--quick]      --quick: chỉ quét Bản Truyền Thống 1925 (nhanh hơn)
 //   Mã thoát: 0 = sạch, 1 = còn lỗi, 3 = không có CSDL.
 const fs = require("fs");
@@ -34,16 +34,16 @@ for (const s of songs) {
   for (const a of C.anomalies(lines.join("\n"))) note(`lời bài hát còn ${a}`, tag);
 }
 
-// 2) Kinh Thánh Đối Đáp (thể loại 3): sau khi ghép hàng bị cắt, không được còn "…" đầu/cuối hàng hay ký hiệu lạ
+// 2) Kinh Thánh Đối Đáp (thể loại 3): lời CSDL là chuẩn, giữ nguyên từng hàng (kể cả hàng nối bằng "…", ghi chú trong ngoặc);
+//    chỉ báo ký hiệu/thẻ lạ (dấu hiệu dữ liệu hỏng)
 const dd = q("SELECT c.So, l.ID_TC_ThanhCa AS bai, l.DiepKhuc AS dk, l.NoiDung AS nd FROM TC_Loi l JOIN TC_ThanhCa c ON c.ID=l.ID_TC_ThanhCa WHERE c.ID_TC_NgonNgu=1 AND c.ID_TC_TheLoai=3 ORDER BY c.So, l.ID");
 const byBai = new Map();
 for (const r of dd) { if (!byBai.has(r.so ?? r.So)) byBai.set(r.So, []); byBai.get(r.So).push(r); }
 for (const [so, rows] of byBai) {
   rows.shift(); // hàng đầu là tiêu đề
-  const merged = C.mergeSplitRows(rows.map((r) => ({ ht: Number(r.dk) === 1, t: String(r.nd).replace(/\s+/g, " ").trim() })).filter((r) => r.t));
-  for (const r of merged) {
-    if (C.ELL_START.test(r.t)) note("Đối Đáp: hàng mở đầu bằng “…” mà không ghép được với hàng trước", `Đối Đáp ${so}: ${clip(r.t)}`);
-    for (const a of C.anomalies(r.t)) note(`Đối Đáp còn ${a}`, `Đối Đáp ${so}: ${clip(r.t)}`);
+  for (const r of rows) {
+    const t = String(r.nd).replace(/\s+/g, " ").trim();
+    for (const a of C.anomalies(t)) note(`Đối Đáp còn ${a}`, `Đối Đáp ${so}: ${clip(t)}`);
   }
 }
 

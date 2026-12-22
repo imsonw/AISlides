@@ -1,4 +1,4 @@
-// Làm sạch dữ liệu thô của CSDL — các ca lỗi thật đã gặp (Giăng 3:28 dính [note], Đối Đáp bị cắt hàng bằng "…").
+// Làm sạch dữ liệu thô của CSDL — các ca lỗi thật đã gặp (Giăng 3:28 dính [note]). Đối Đáp giữ nguyên CSDL: doi-dap.test.js.
 const test = require("node:test");
 const assert = require("node:assert");
 const C = require("../.claude/skills/church-slides/scripts/db-clean");
@@ -16,19 +16,6 @@ test("anomalies báo ký hiệu lạ còn sót, không báo văn bản sạch", 
   assert.ok(C.anomalies("còn <i>x</i>").includes("thẻ <...>"));
 });
 
-test("mergeSplitRows ghép câu bị cắt bằng … giữa 2 hàng cùng người đọc", () => {
-  const r = C.mergeSplitRows([{ ht: false, t: "hãy làm công việc Chúa cách dư dật luôn,…" }, { ht: false, t: "… vì biết rằng công khó" }, { ht: true, t: "Cho nên chúng ta" }]);
-  assert.strictEqual(r.length, 2);
-  assert.strictEqual(r[0].t, "hãy làm công việc Chúa cách dư dật luôn, vì biết rằng công khó");
-});
-
-test("mergeSplitRows giữ dấu chấm sau “…” và không ghép hàng khác người đọc", () => {
-  const r = C.mergeSplitRows([{ ht: true, t: "mà khuyên bảo…." }, { ht: true, t: "… Chúng tôi nhơn danh" }]);
-  assert.strictEqual(r[0].t, "mà khuyên bảo. Chúng tôi nhơn danh");
-  const khac = C.mergeSplitRows([{ ht: false, t: "đoạn dở…" }, { ht: true, t: "… đoạn khác" }]);
-  assert.strictEqual(khac.length, 2);
-});
-
 test("songLines bỏ khoảng trắng cuối dòng và dòng trống đầu/cuối", () => {
   assert.deepStrictEqual(C.songLines("\r\n\r\nCâu 1:\r\nDòng một, \r\nDòng hai. \r\n\r\n"), ["Câu 1:", "Dòng một,", "Dòng hai."]);
 });
@@ -37,8 +24,12 @@ test("headings: định dạng tiêu đề dùng chung", () => {
   assert.strictEqual(H.prefixFor({ kind: "song", label: "Thánh ca 52", title: "Quanh Đêm Luôn Ngày" }), "## Thánh ca 52 - Quanh Đêm Luôn Ngày");
   assert.strictEqual(H.prefixFor({ kind: "song", title: "Sống Với Chúa" }), "## Sống Với Chúa");
   assert.strictEqual(H.headingFor({ kind: "scripture", ref: "Giăng 3:30", version: "Bản Truyền Thống 1925" }), "## Kinh Thánh - Giăng 3:30 (Bản Truyền Thống 1925)");
-  assert.strictEqual(H.prefixFor({ kind: "reading", content: "kinh-thanh-doi-dap-26" }), "## Thư viện: kinh-thanh-doi-dap-26");
-  assert.strictEqual(H.LIB_HEADING.exec("Thư viện: kinh-thanh-doi-dap-26 (Phục Sự Chúa)")[1], "kinh-thanh-doi-dap-26");
+  assert.strictEqual(H.prefixFor({ kind: "reading", content: "kinh-thanh-doi-dap-26" }), "## Kinh Thánh Đối Đáp số 26");
+  assert.strictEqual(H.headingFor({ kind: "reading", title: "Kinh Thánh đối đáp số 26", subtitle: "Phục Sự Chúa" }), "## Kinh Thánh Đối Đáp số 26 (Phục Sự Chúa)");
+  assert.strictEqual(H.DOI_DAP_HEADING.exec("Kinh Thánh Đối Đáp số 26 (Phục Sự Chúa)")[1], "26");
+  // Tín điều, Chúc phước: chỉ slide tựa → không có khối nội dung
+  assert.strictEqual(H.prefixFor({ kind: "reading", content: "tin-dieu-cac-su-do" }), null);
+  assert.strictEqual(H.prefixFor({ kind: "closing", title: "Chúc phước", content: "chuc-phuoc" }), null);
 });
 
 test("stripMarkup: dấu \")\" của chú thích nằm ngoài [/note] (Giăng 1:1 bản 1925) bị bỏ theo chú thích", () => {

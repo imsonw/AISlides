@@ -44,7 +44,7 @@ sizes:
   scriptureMax: 75    # Kinh Thánh: MỖI CÂU 1 SLIDE, cỡ chữ tự chọn trong [scriptureMin, scriptureMax] — lớn nhất mà vẫn hiện trọn câu
   scriptureMin: 65    # câu không vừa cả ở cỡ này → tách ở dấu câu, nối bằng "…"
   readingMax: 75      # Kinh Thánh đối đáp: cỡ chữ tự chọn lớn nhất trong [readingMin, readingMax] để hiện trọn đoạn/câu
-  readingMin: 65
+  readingMin: 60      # 60pt = tối đa 5 dòng; 65pt chỉ được 4 dòng (Đối Đáp ưu tiên 4–5 dòng mỗi slide)
   sermonPoint: 54
   announcementMax: 60 # thông báo: cỡ chữ lớn nhất trong [announcementMin, announcementMax] mà hiện trọn 1 thông báo/slide
   announcementMin: 55

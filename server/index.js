@@ -52,7 +52,6 @@ function appendMissingNoiDungHeadings(dir, logger) {
   const mdPath = path.join(dir, "noi-dung.md");
   if (!fs.existsSync(mdPath)) return;
   const prog = JSON.parse(fs.readFileSync(path.join(dir, "program.json"), "utf8"));
-  const root = noiDungHeadings.findRoot(dir);
   let md = fs.readFileSync(mdPath, "utf8");
   const added = [];
   for (const it of prog.items || []) {
@@ -60,10 +59,10 @@ function appendMissingNoiDungHeadings(dir, logger) {
     const needs =
       (it.kind === "song" && !it.lyrics && !it.pptx) ||
       (it.kind === "scripture" && !(it.verses && it.verses.length)) ||
-      (it.kind === "reading" && it.content && noiDungHeadings.libMissing(root, it.content));
+      (noiDungHeadings.doiDapNumber(it) && !(it.lines && it.lines.length));
     if (!needs) continue;
     const prefix = noiDungHeadings.prefixFor(it);
-    const heading = noiDungHeadings.headingFor(it, root);
+    const heading = noiDungHeadings.headingFor(it);
     if (!prefix || !heading || md.split("\n").some((l) => l === prefix || l.startsWith(prefix + " ("))) continue;
     md = md.replace(/\s*$/, "\n\n") + heading + "\n\n";
     added.push(heading);
@@ -77,7 +76,6 @@ function appendMissingNoiDungHeadings(dir, logger) {
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPTS = path.join(ROOT, ".claude/skills/church-slides/scripts");
 const PROGRAMS_DIR = path.join(ROOT, "programs");
-const LIBRARY_DIR = path.join(ROOT, "library/noi-dung");
 const DB_PATH = path.join(ROOT, "data/tccd.db");
 const WEB_DIST = path.join(ROOT, "web/dist");
 const TMP_JOBS_DIR = path.join(__dirname, ".tmp-jobs");
@@ -240,10 +238,44 @@ function queryDb(sql) {
   return out.trim() ? JSON.parse(out) : [];
 }
 
-// Tựa bài Kinh Thánh đối đáp số n: thư viện trước, rồi CSDL (để gộp dòng tựa AI tách thành mục riêng).
+// ---- Lịch sử cảnh ảnh nền: tránh các tuần liên tiếp ra cùng một cảnh ----
+// Mỗi chương trình ghi cảnh ảnh chính vừa tạo prompt vào anh-prompt.json; lần tạo sau (chương trình khác) đọc lại.
+const PROMPT_HISTORY_FILE = "anh-prompt.json";
+function recordPromptScene(dir, scene) {
+  if (!scene || !fs.existsSync(dir)) return;
+  try {
+    fs.writeFileSync(path.join(dir, PROMPT_HISTORY_FILE), JSON.stringify({ scene, at: new Date().toISOString() }, null, 2) + "\n");
+  } catch {
+    /* không ghi được lịch sử thì thôi */
+  }
+}
+/** Cảnh ảnh chính của tối đa 6 chương trình khác gần nhất (mới nhất trước). */
+function recentPromptScenes(currentDir, limit = 6) {
+  const out = [];
+  try {
+    for (const name of fs.readdirSync(PROGRAMS_DIR)) {
+      const dir = path.join(PROGRAMS_DIR, name);
+      if (currentDir && path.resolve(dir) === path.resolve(currentDir)) continue;
+      const f = path.join(dir, PROMPT_HISTORY_FILE);
+      if (!fs.existsSync(f)) continue;
+      try {
+        const h = JSON.parse(fs.readFileSync(f, "utf8"));
+        if (h.scene) out.push(h);
+      } catch {
+        /* bỏ file hỏng */
+      }
+    }
+  } catch {
+    return [];
+  }
+  return out
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .slice(0, limit)
+    .map((h) => h.scene);
+}
+
+// Tựa bài Kinh Thánh đối đáp số n từ CSDL (để gộp dòng tựa AI tách thành mục riêng).
 function doiDapTitle(n) {
-  const fromLib = noiDungHeadings.libTitle(ROOT, `kinh-thanh-doi-dap-${n}`);
-  if (fromLib) return fromLib;
   try {
     return songIndex().find((s) => s.cat === CAT_DOI_DAP && s.So === n)?.Ten || null;
   } catch {
@@ -255,7 +287,45 @@ function doiDapTitle(n) {
 function importNoiDung(dir, logger) {
   const r = runNodeScript("import-noi-dung.js", [dir], logger);
   fillKeyVerseFile(dir, logger);
+  markDbSources(dir);
   return r;
+}
+/**
+ * Gắn nguồn cho Mục vừa nhập từ noi-dung.md: khối có dòng <!-- csdl:… --> (lookup-db.js ghi khi điền từ CSDL) → "db".
+ * Chỉ gắn cho Mục chưa có nguồn: Mục người dùng đã dán/sửa trên web mang sẵn _source "manual" thì giữ nguyên.
+ * Không có dấu csdl → để trống, web hiểu là dán tay. Tìm khối theo headings.js (nguồn duy nhất của định dạng tiêu đề).
+ */
+function markDbSources(dir) {
+  const f = path.join(dir, "program.json");
+  const mdFile = path.join(dir, "noi-dung.md");
+  try {
+    const prog = JSON.parse(fs.readFileSync(f, "utf8"));
+    const lines = fs.readFileSync(mdFile, "utf8").split("\n");
+    const fromDb = (prefix) => {
+      const at = lines.findIndex((l) => l.trim() === prefix || l.trim().startsWith(prefix + " ("));
+      if (at < 0) return false;
+      for (let k = at + 1; k < lines.length && !lines[k].startsWith("## "); k++) {
+        if (/^<!--\s*csdl:/.test(lines[k].trim())) return true;
+      }
+      return false;
+    };
+    let changed = false;
+    for (const it of prog.items || []) {
+      const filled =
+        (it.kind === "song" && it.lyrics) ||
+        (it.kind === "scripture" && it.verses?.length) ||
+        (it.kind === "reading" && it.lines?.length);
+      if (!filled || it._source) continue;
+      const prefix = noiDungHeadings.prefixFor(it);
+      if (prefix && fromDb(prefix)) {
+        it._source = "db";
+        changed = true;
+      }
+    }
+    if (changed) fs.writeFileSync(f, JSON.stringify(prog, null, 2) + "\n", "utf8");
+  } catch {
+    /* thiếu noi-dung.md / program.json lỗi: để nguyên */
+  }
 }
 function fillKeyVerseFile(dir, logger) {
   const f = path.join(dir, "program.json");
@@ -360,28 +430,6 @@ function getProgramDetail(id) {
   };
 }
 
-function readLibraryItems() {
-  const out = [];
-  if (!fs.existsSync(LIBRARY_DIR)) return out;
-  for (const f of fs.readdirSync(LIBRARY_DIR)) {
-    if (!f.endsWith(".md")) continue;
-    const id = f.replace(/\.md$/, "");
-    const raw = fs.readFileSync(path.join(LIBRARY_DIR, f), "utf8");
-    const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(raw);
-    let title = id;
-    let status = "";
-    let body = raw;
-    if (fm) {
-      const meta = yaml.load(fm[1]) || {};
-      title = meta.title || id;
-      status = meta.status || "";
-      body = fm[2].replace(/<!--[\s\S]*?-->/g, "").trim();
-    }
-    const isMissing = Boolean(status) || /\[CẦN BỔ SUNG/.test(body) || !body;
-    out.push({ id, title, isMissing, body });
-  }
-  return out;
-}
 
 function makeUniqueProgramId(date, type) {
   const base = `${date || new Date().toISOString().slice(0, 10)}_${type || "tho-phuong"}`.replace(/[^a-zA-Z0-9_-]/g, "");
@@ -442,6 +490,23 @@ function searchDb(type, q) {
       .slice(0, 30)
       .map((s) => ({ ID: s.ID, So: s.So, Ten: s.Ten }));
     return { results: rows };
+  }
+  if (type === "bible-books") {
+    // gợi ý tên sách khi gõ "Đọc Kinh Thánh: …" (tên theo Bản Truyền Thống 1925, kèm số đoạn)
+    const rows = queryDb(
+      "SELECT s.TenSach, s.SoThuTu AS so, MAX(CAST(c.Doan AS INTEGER)) AS chapters FROM KT_Sach s JOIN KT_Cau c ON c.ID_KT_Sach=s.ID WHERE s.ID_KT_BanDich=1 GROUP BY s.ID ORDER BY s.SoThuTu"
+    );
+    return { results: rows };
+  }
+  if (type === "bible-chapter") {
+    // gợi ý số câu khi gõ "Giăng 3:" — q = "<Tên sách>|<đoạn>", lời Bản Truyền Thống 1925 đã làm sạch (chỉ để xem trước)
+    const [book, chap] = query.split("|");
+    const ch = parseInt(chap, 10);
+    if (!book || !(ch > 0)) return { results: [] };
+    const rows = queryDb(
+      `SELECT c.SoCau AS n, c.NoiDung AS text FROM KT_Cau c JOIN KT_Sach s ON s.ID=c.ID_KT_Sach WHERE s.ID_KT_BanDich=1 AND s.TenSach='${book.replace(/'/g, "''")}' AND CAST(c.Doan AS INTEGER)=${ch} ORDER BY CAST(c.SoCau AS INTEGER)`
+    );
+    return { results: rows.map((r) => ({ n: parseInt(r.n, 10), text: dbClean.stripMarkup(r.text) })).filter((r) => r.n > 0) };
   }
   if (type === "bible-versions") {
     const rows = queryDb("SELECT ID, Ma, Ten FROM KT_BanDich ORDER BY ID ASC");
@@ -767,13 +832,17 @@ async function handleApi(req, res, urlObj) {
 
     const channelId = body.programId ? logChannelForProgram(String(body.programId)) : "prompt";
     const logger = logStore.forJob(channelId);
+    const progDir = body.programId ? progPath(String(body.programId)) : null;
     const result = await generateBackgroundPrompt({
       program,
       slotIndex,
       openingHasText,
       refImageBase64,
+      variant: Number(body.variant) || 0,
+      recentScenes: recentPromptScenes(progDir),
       logger,
     });
+    if (progDir && slotIndex === 0 && String(body.programId) !== REFERENCE_PROGRAM) recordPromptScene(progDir, result.sceneEn);
     return sendJson(res, 200, result);
   }
 
@@ -911,20 +980,6 @@ async function handleApi(req, res, urlObj) {
     const targetPath = type === "zip" ? rawJob.result.zipPath : rawJob.result.pptxPath;
     const dlName = type === "zip" ? rawJob.result.zipName : rawJob.result.pptxName;
     return sendFile(res, targetPath, dlName);
-  }
-
-  if (pathname === "/api/library" && req.method === "GET") {
-    return sendJson(res, 200, { items: readLibraryItems() });
-  }
-
-  const libMatch = /^\/api\/library\/([a-zA-Z0-9_-]+)$/.exec(pathname);
-  if (libMatch && req.method === "PUT") {
-    const id = libMatch[1];
-    const { title, body } = await readJsonBody(req);
-    const content = `---\ntitle: "${String(title || id).replace(/"/g, '\\"')}"\n---\n${String(body || "").trim()}\n`;
-    fs.mkdirSync(LIBRARY_DIR, { recursive: true });
-    fs.writeFileSync(path.join(LIBRARY_DIR, `${id}.md`), content, "utf8");
-    return sendJson(res, 200, { ok: true, items: readLibraryItems() });
   }
 
   if (pathname === "/api/db/search" && req.method === "GET") {

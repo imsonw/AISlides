@@ -7,7 +7,6 @@ import type {
   BackgroundPromptResult,
   SeasonInfo,
   LibraryBackground,
-  LibraryItem,
   LogEntry,
   Program,
   ProgramDetail,
@@ -215,10 +214,52 @@ export async function searchDb(type: "song" | "doidap" | "bible-versions", q: st
   );
 }
 
-export async function getLibrary(): Promise<LibraryItem[]> {
-  const data = await fetchJson<{ items: LibraryItem[] }>("/api/library");
-  return data.items;
+export interface BibleBook {
+  TenSach: string;
+  so: number;
+  chapters: number;
 }
+export interface BibleVerseHint {
+  n: number;
+  text: string;
+}
+const chapterCache = new Map<string, Promise<BibleVerseHint[]>>();
+/** Các câu của một đoạn (Bản Truyền Thống 1925) để gợi ý số câu kèm vài chữ đầu — tải một lần mỗi đoạn. */
+export function getBibleChapter(book: string, chapter: number): Promise<BibleVerseHint[]> {
+  const key = `${book}|${chapter}`;
+  if (!chapterCache.has(key)) {
+    chapterCache.set(
+      key,
+      fetchJson<{ results: BibleVerseHint[] }>(`/api/db/search?type=bible-chapter&q=${encodeURIComponent(key)}`)
+        .then((r) => r.results || [])
+        .catch(() => {
+          chapterCache.delete(key);
+          return [];
+        })
+    );
+  }
+  return chapterCache.get(key)!;
+}
+
+let bibleBooksCache: Promise<BibleBook[]> | null = null;
+/** Danh sách 66 sách (Bản Truyền Thống 1925) kèm số đoạn — tải một lần. */
+export function getBibleBooks(): Promise<BibleBook[]> {
+  bibleBooksCache ||= fetchJson<{ results: BibleBook[] }>("/api/db/search?type=bible-books")
+    .then((r) => r.results || [])
+    .catch(() => {
+      bibleBooksCache = null;
+      return [];
+    });
+  return bibleBooksCache;
+}
+
+export async function searchDoiDap(q: string): Promise<Array<{ ID: number; So: number; Ten: string }>> {
+  const res = await fetchJson<{ results: Array<{ ID: number; So: number; Ten: string }> }>(
+    `/api/db/search?type=doidap&q=${encodeURIComponent(q)}`
+  );
+  return res.results || [];
+}
+
 
 export async function uploadProgramBackground(
   id: string,
@@ -292,6 +333,8 @@ export async function generateBackgroundPrompt(params: {
   programId?: string;
   slotIndex: number;
   openingHasText?: boolean;
+  /** số lần "Tạo lại" trong lần mở popup này: mỗi số một biến thể cảnh / ánh sáng / góc máy */
+  variant?: number;
 }): Promise<BackgroundPromptResult> {
   return fetchJson<BackgroundPromptResult>("/api/backgrounds/prompt", {
     method: "POST",

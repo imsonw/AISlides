@@ -18,7 +18,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 const { fixNames } = require("./divine-names");
-const H = require("./headings");   // định dạng tiêu đề noi-dung.md, thư viện (dùng chung với make-noi-dung / import)
+const H = require("./headings");   // định dạng tiêu đề noi-dung.md (dùng chung với make-noi-dung / import)
 const C = require("./db-clean");   // làm sạch văn bản thô của CSDL (dùng chung với lint-db.js)
 
 const args = process.argv.slice(2);
@@ -158,9 +158,33 @@ function parseRef(ref) {
   }
   return { book: m[1].trim(), chapter: m[2], verses: set };
 }
+// Gợi ý sửa: luôn ở cuối câu báo lỗi, dạng `Gợi ý: "Ref 1" | "Ref 2"` — web tách các tham chiếu trong ngoặc kép thành nút bấm.
+const suggest = (refs) => (refs.length ? ` — Gợi ý: ${refs.map((r) => `"${r}"`).join(" | ")}` : "");
+const versesText = (set) => {
+  const v = [...set].sort((a, b) => a - b);
+  return v.length > 1 && v[v.length - 1] - v[0] === v.length - 1 ? `${v[0]}-${v[v.length - 1]}` : v.join(",");
+};
+const editDist = (a, b) => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+};
+
 function scriptureTask(it) {
   const p = parseRef(it.ref);
-  if (!p) return { ok: false, why: `không đọc được tham chiếu "${it.ref}" (cần dạng "Giăng 17:3" hoặc "Thi Thiên 77:11-15")` };
+  if (!p) {
+    // "Giăng 3" (thiếu câu), "Giăng 3.16", "Giăng 3 16" → đề xuất dạng đúng
+    const raw = String(it.ref || "").trim();
+    const fix = [];
+    const dot = /^(.+?)\s+(\d+)\s*[.,;\s]\s*(\d+(?:\s*[-–]\s*\d+)?)$/.exec(raw);
+    const chap = /^(.+?)\s+(\d+)$/.exec(raw);
+    if (dot) fix.push(`${dot[1]} ${dot[2]}:${dot[3].replace(/\s+/g, "")}`);
+    else if (chap) fix.push(`${raw}:1`);
+    const hint = chap && !dot ? "thiếu số câu" : `không đọc được tham chiếu "${raw}"`;
+    return { ok: false, why: `${hint} (cần dạng "Giăng 17:3" hoặc "Thi Thiên 77:11-15")${suggest(fix)}` };
+  }
   const vers = q("SELECT ID, Ma, Ten FROM KT_BanDich");
   const want = BAN || it.version;
   const notes = [];
@@ -174,8 +198,38 @@ function scriptureTask(it) {
   // tìm tên ở bản đang chọn rồi ở các bản tiếng Việt khác, lấy số thứ tự, rồi chọn sách cùng số thứ tự trong bản đang chọn.
   const books = q(`SELECT ID, TenSach, SoThuTu, ID_KT_BanDich AS ban FROM KT_Sach WHERE ID_KT_BanDich IN (${[ver.ID, 1, 2, 3, 6, 7].join(",")})`);
   const hitBook = [ver.ID, 1, 2, 3, 6, 7].map((id) => books.find((b) => b.ban === id && canonBook(b.TenSach) === canonBook(p.book))).find(Boolean);
-  const book = hitBook && books.find((b) => b.ban === ver.ID && b.SoThuTu === hitBook.SoThuTu);
-  if (!book) return { ok: false, why: `không tìm thấy sách "${p.book}" trong ${ver.Ten}` };
+  let book = hitBook && books.find((b) => b.ban === ver.ID && b.SoThuTu === hitBook.SoThuTu);
+  const verseStr = versesText(p.verses);
+  if (!book) {
+    // Thiếu số thứ tự sách ("Cô-rinh-tô" mà CSDL chỉ có I/II Cô-rinh-tô): mặc định sách thứ nhất (người dùng đã chọn quy tắc này).
+    const first = books.find((b) => b.ban === ver.ID && canonBook(b.TenSach) === "1" + canonBook(p.book));
+    if (first) {
+      book = first;
+      const second = books.find((b) => b.ban === ver.ID && canonBook(b.TenSach) === "2" + canonBook(p.book));
+      it.ref = `${first.TenSach} ${p.chapter}:${verseStr}`;
+      // Câu gốc cùng sách viết thiếu I/II: đổi theo, để còn khớp với Mục đọc (điền chữ câu gốc từ các câu đã tra)
+      const fixBook = (ref) => {
+        const m = /^(.+?)\s+(\d+\s*:.*)$/.exec(String(ref || "").trim());
+        return m && canonBook(m[1]) === canonBook(p.book) ? `${first.TenSach} ${m[2]}` : ref;
+      };
+      if (prog.keyVerseRef) prog.keyVerseRef = fixBook(prog.keyVerseRef);
+      for (const x of prog.items) if (x.keyVerse?.ref) x.keyVerse = { ...x.keyVerse, ref: fixBook(x.keyVerse.ref) };
+      progChanged = true;
+      notes.push(`MẶC ĐỊNH: "${p.book}" hiểu là "${first.TenSach}" (đã sửa tham chiếu)${second ? `; nếu là sách thứ hai thì đổi thành "${second.TenSach} ${p.chapter}:${verseStr}"` : ""}`);
+    }
+  }
+  if (!book) {
+    // Gần đúng theo tên sách (bỏ dấu, bỏ gạch nối): khoảng cách sửa nhỏ, hoặc tên gõ là một phần của tên sách
+    const want = canonBook(p.book);
+    const own = books.filter((b) => b.ban === ver.ID);
+    const near = own
+      .map((b) => ({ b, d: editDist(want, canonBook(b.TenSach)), part: canonBook(b.TenSach).includes(want) && want.length >= 3 }))
+      .filter((x) => x.part || x.d <= Math.max(2, Math.floor(want.length / 3)))
+      .sort((x, y) => (y.part - x.part) || x.d - y.d)
+      .slice(0, 3)
+      .map((x) => `${x.b.TenSach} ${p.chapter}:${verseStr}`);
+    return { ok: false, why: `không tìm thấy sách "${p.book}" trong ${ver.Ten}${suggest(near)}` };
+  }
   const rows = q(`SELECT SoCau, NoiDung FROM KT_Cau WHERE ID_KT_Sach=${book.ID} AND Doan='${esc(p.chapter)}' ORDER BY SoThuTu`);
   const out = []; const got = new Set();
   for (const r of rows) {
@@ -191,14 +245,22 @@ function scriptureTask(it) {
   const odd = C.anomalies(out.join("\n"));
   if (odd.length) notes.push(`THIẾU kiểm tra: còn ${odd.join(", ")} lạ trong câu (xem noi-dung.md)`);
   const missing = [...p.verses].filter((v) => !got.has(v));
-  if (!out.length) return { ok: false, why: `không có ${book.TenSach} ${p.chapter}:${[...p.verses].join(",")} trong ${ver.Ten}` };
-  if (missing.length) notes.push(`THIẾU câu ${missing.join(", ")} (không có trong CSDL)`);
+  // số câu cao nhất của đoạn / số đoạn của sách — để đề xuất tham chiếu đúng
+  const maxVerse = rows.reduce((m, r) => Math.max(m, ...String(r.SoCau).split(/\D+/).filter(Boolean).map(Number)), 0);
+  if (!out.length) {
+    if (!rows.length) {
+      const nChap = q(`SELECT MAX(CAST(Doan AS INTEGER)) AS n FROM KT_Cau WHERE ID_KT_Sach=${book.ID}`)[0]?.n || 0;
+      return { ok: false, why: `${book.TenSach} không có đoạn ${p.chapter} (sách có ${nChap} đoạn)${suggest(nChap ? [`${book.TenSach} ${nChap}:1`] : [])}` };
+    }
+    const lo = Math.min(...p.verses);
+    return { ok: false, why: `${book.TenSach} ${p.chapter} chỉ có câu 1–${maxVerse}, không có câu ${verseStr}${suggest(lo <= maxVerse ? [] : [`${book.TenSach} ${p.chapter}:${maxVerse}`])}` };
+  }
+  if (missing.length) notes.push(`THIẾU câu ${missing.join(", ")} (không có trong CSDL${maxVerse && Math.max(...missing) > maxVerse ? `; đoạn ${p.chapter} chỉ có câu 1–${maxVerse}` : ""})`);
   return { ok: true, ver, out, notes, summary: `${it.ref} — ${ver.Ten}: ${out.length} câu. Câu đầu: "${clip(out[0], 90)}"` };
 }
 
 function doiDapTask(it) {
-  const m = /doi-?dap-(\d+)$/i.exec(it.content || "") || /(?:đối đáp|doi dap).*?(\d+)/i.exec(it.title || "");
-  const so = SO || (m && +m[1]);
+  const so = SO || H.doiDapNumber(it);
   if (!so) return { ok: false, why: "không biết số bài Kinh Thánh Đối Đáp" };
   const song = q(`SELECT ID, Ten FROM TC_ThanhCa WHERE ID_TC_TheLoai=3 AND ID_TC_NgonNgu=1 AND So=${so}`)[0];
   if (!song) return { ok: false, why: `không có Kinh Thánh Đối Đáp số ${so}` };
@@ -206,12 +268,13 @@ function doiDapTask(it) {
   const head = rows.shift();
   const heading = (head && head.NoiDung || "").replace(/\r/g, "").split("\n").map((s) => s.trim()).filter(Boolean);
   const topic = titleCase(heading[heading.length - 1] || song.Ten);
-  // CSDL cắt câu dài thành 2 hàng liên tiếp cùng người đọc, nối bằng "…": ghép lại (xem db-clean.js)
-  const merged = C.mergeSplitRows(rows
+  // Lời CSDL là chuẩn: giữ nguyên từng hàng (kể cả hàng nối bằng "…" và ghi chú), chỉ gộp khoảng trắng/xuống dòng giữa câu.
+  const merged = rows
     .map((r) => ({ ht: Number(r.DiepKhuc) === 1, t: String(r.NoiDung).replace(/\s+/g, " ").trim() }))
-    .filter((r) => r.t));
+    .filter((r) => r.t);
   const out = [];
-  merged.forEach((r) => { out.push(`${r.ht ? "HT" : "HD"}: ${r.t}`); if (r.ht) out.push(""); });
+  // dòng trống (= sang slide mới) sau lượt HT cuối, để 2 hàng HT liền nhau nối bằng "…" ở chung một slide
+  merged.forEach((r, i) => { out.push(`${r.ht ? "HT" : "HD"}: ${r.t}`); if (r.ht && !(merged[i + 1] && merged[i + 1].ht)) out.push(""); });
   const pairs = merged.filter((r) => r.ht).length;
   const odd = C.anomalies(out.join("\n"));
   const notes = odd.length ? [`THIẾU kiểm tra: còn ${odd.join(", ")} lạ trong lời (xem noi-dung.md)`] : [];
@@ -238,10 +301,10 @@ for (const it of prog.items || []) {
     if (!wantItem(prefix)) continue;
     if (it.verses && it.verses.length && !ONLY) { add("•", `Kinh Thánh ${it.ref}: đã có nội dung trong program.json, bỏ qua`); continue; }
     build = scriptureTask;
-  } else if (it.kind === "reading" && /doi-?dap-\d+$/i.test(it.content || "")) {
+  } else if (H.doiDapNumber(it)) {
     prefix = H.prefixFor(it);
-    if (!wantItem(prefix + " " + it.title)) continue;
-    if (!H.libMissing(root, it.content) && !ONLY) { add("•", `${it.title}: đã có trong thư viện (library/noi-dung/${it.content}.md), bỏ qua`); continue; }
+    if (!wantItem(`${prefix} ${it.title} ${it.content || ""}`)) continue; // --only nhận cả "doi-dap-26" lẫn "kinh-thanh-doi-dap-26"
+    if (it.lines && it.lines.length && !ONLY) { add("•", `${it.title}: đã có nội dung trong program.json, bỏ qua`); continue; }
     build = doiDapTask;
   } else continue;
 
@@ -266,7 +329,7 @@ for (const it of prog.items || []) {
   writeBlock(prefix, newHeading, src, r.out);
   const extra = r.notes && r.notes.length ? `  [${r.notes.join("; ")}]` : "";
   const chg = it.kind === "song" && SO ? `  (đã đổi tựa trong program.json thành "${it.title}")` : "";
-  add(r.notes && r.notes.some((n) => /THIẾU|không phải Thánh Ca|trùng tựa|gần đúng|gộp/.test(n)) ? "⚠️" : "✅", `${name} → ${r.summary}${extra}${chg}`);
+  add(r.notes && r.notes.some((n) => /THIẾU|MẶC ĐỊNH|không phải Thánh Ca|trùng tựa|gần đúng|gộp/.test(n)) ? "⚠️" : "✅", `${name} → ${r.summary}${extra}${chg}`);
 }
 
 if (!DRY) {

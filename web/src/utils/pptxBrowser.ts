@@ -1,5 +1,5 @@
 import PptxGenJS from "pptxgenjs";
-import type { LibraryItem, Program } from "../types";
+import type { Program } from "../types";
 import { buildPreviewSlides, resolvePalette } from "./slideModel";
 
 const W = 13.333;
@@ -9,7 +9,6 @@ const CW = W - 2 * MX;
 
 export async function downloadBrowserPptx(
   program: Program,
-  libraryItems: LibraryItem[],
   bgUrls: string[] = [],
   fileName = "AutoSlides.pptx"
 ): Promise<void> {
@@ -18,7 +17,7 @@ export async function downloadBrowserPptx(
   pres.title = program.title || "AutoSlides";
 
   const P = resolvePalette(program);
-  const slides = buildPreviewSlides(program, libraryItems, bgUrls);
+  const slides = buildPreviewSlides(program, bgUrls);
   const headingFont = program.design === "hien-dai" ? "Montserrat" : "Playfair Display";
   const bodyFont = "Be Vietnam Pro";
 

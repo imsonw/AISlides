@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, Sparkles, Copy, Check, Loader2, Plus } from "lucide-react";
 import { VI, fmt } from "../i18n/vi";
-import type { BackgroundPromptResult, LibraryBackground } from "../types";
-import { withAccessCodeUrl } from "../services/api";
+import type { BackgroundPromptResult, LibraryBackground, Program, SeasonInfo } from "../types";
+import { detectSeasons, withAccessCodeUrl } from "../services/api";
 
 interface LibraryModalProps {
   open: boolean;
@@ -128,19 +128,48 @@ interface PromptModalProps {
   loading: boolean;
   slotLabel: string;
   data: BackgroundPromptResult | null;
+  program: Program;
+  onChangeProgram: (p: Program) => void;
+  /** Tạo prompt với dịp + ý thêm đang chọn (lưu trong program.season / program.imageNote). */
+  onGenerate: () => void;
   onClose: () => void;
 }
 
+/** Prompt vẽ ảnh nền bằng AI: chọn Dịp (tự nhận theo ngày + chủ đề) và ý thêm trước, rồi mới tạo prompt. */
 export function PromptModal({
   open,
   loading,
   slotLabel,
   data,
+  program,
+  onChangeProgram,
+  onGenerate,
   onClose,
 }: PromptModalProps) {
+  const W = VI.ws;
   const [copied, setCopied] = useState(false);
+  const [seasonInfo, setSeasonInfo] = useState<SeasonInfo | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    detectSeasons(program).then((r) => alive && setSeasonInfo(r)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // chỉ nhận diện lại khi mở popup
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open) return null;
+
+  const seasonPick = program.season || "auto";
+  const detectedName = seasonInfo?.seasons.find((x) => x.id === seasonInfo.detected?.id)?.name;
+  const chip = (on: boolean) =>
+    `h-8 rounded-full border px-3 text-[12.5px] font-medium ${
+      on
+        ? "border-[var(--gold-primary)] bg-[var(--gold-primary)] text-white"
+        : "border-[var(--border-strong)] bg-[var(--bg-paper)] text-[var(--text-body)] hover:border-[var(--gold-primary)]"
+    }`;
 
   const handleCopy = async () => {
     if (!data?.promptEn) return;
@@ -177,6 +206,50 @@ export function PromptModal({
         </div>
 
         <div className="mt-4 flex-1 space-y-4 overflow-y-auto pr-1">
+          {/* Dịp + ý thêm: chọn trước khi tạo prompt */}
+          <div className="space-y-3 rounded-xl border border-[var(--border-warm)] p-3.5">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold" title={W.seasonHint}>
+                {W.seasonLabel}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" aria-pressed={seasonPick === "auto"} onClick={() => onChangeProgram({ ...program, season: undefined })} className={chip(seasonPick === "auto")}>
+                  {detectedName ? fmt(W.seasonAutoDetected, { name: detectedName }) : W.seasonAuto}
+                </button>
+                {(seasonInfo?.seasons || []).map((x) => (
+                  <button key={x.id} type="button" aria-pressed={seasonPick === x.id} onClick={() => onChangeProgram({ ...program, season: x.id })} className={chip(seasonPick === x.id)}>
+                    {x.name}
+                  </button>
+                ))}
+                <button type="button" aria-pressed={seasonPick === "none"} onClick={() => onChangeProgram({ ...program, season: "none" })} className={chip(seasonPick === "none")}>
+                  {W.seasonNone}
+                </button>
+              </div>
+              <p className="text-[11.5px] text-[var(--text-muted)]">{W.seasonHint}</p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold">{W.imageNoteLabel}</span>
+              <input
+                type="text"
+                value={program.imageNote || ""}
+                onChange={(e) => onChangeProgram({ ...program, imageNote: e.target.value || undefined })}
+                placeholder={W.imageNotePlaceholder}
+                className="h-9 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-paper)] px-2.5 text-[13px]"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              {!data && !loading ? <p className="text-[11.5px] text-[var(--text-muted)]">{W.promptSetupHint}</p> : <span />}
+              <button
+                type="button"
+                disabled={loading}
+                onClick={onGenerate}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--gold-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--gold-hover)] disabled:opacity-60"
+              >
+                <Sparkles className="h-4 w-4" />
+                {data ? W.promptRegenerate : W.promptGenerate}
+              </button>
+            </div>
+          </div>
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-sm text-[var(--text-muted)]">
               <Loader2 className="h-6 w-6 animate-spin text-[var(--gold-primary)]" />

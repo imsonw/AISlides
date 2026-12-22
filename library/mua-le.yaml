@@ -13,8 +13,10 @@
 #   colors    màu đặc trưng (tiếng Anh), ghép thêm vào bảng màu của prompt
 #   mood      cảm xúc (tiếng Anh)
 #   avoid     những thứ phải tránh (tiếng Anh)
-#   scene     cảnh mặc định khi AI không chạy được (tiếng Anh)
-#   palette   bảng màu slide gợi ý kèm (accent = màu nhấn, base = nền dự phòng)
+#   scenes    vài cảnh (tiếng Anh) dùng khi không có AI; mỗi chương trình / mỗi lần "Tạo lại" lấy một cảnh khác.
+#             Người trong cảnh luôn nhìn từ phía sau; không ghi giờ/ánh sáng nếu muốn để code tự luân phiên ánh sáng.
+#   palette   bảng màu slide gợi ý kèm (accent = màu nhấn, base = nền dự phòng) — dùng một trong các cặp
+#             PALETTE_PRESETS ở web/src/data/defaults.ts để giao diện nhận ra
 #
 # Thứ tự trong file là thứ tự ưu tiên khi hai dịp cùng khớp ngày mà không có từ khoá nào quyết định.
 
@@ -34,7 +36,12 @@ seasons:
     colors: [deep crimson, evergreen, warm candle gold, midnight blue]
     mood: [peaceful, hopeful, holy, joyful]
     avoid: [Santa Claus, reindeer, commercial Christmas trees, gift boxes, snowmen, cartoon style]
-    scene: A quiet night over the hills of Bethlehem with a single bright star shining above a humble stable, warm light glowing from within the manger; a shepherd seen from behind gazes toward the light.
+    scenes:
+      - A quiet night over the hills of Bethlehem with a single bright star shining above a humble stable, warm light glowing from within the manger; a shepherd seen from behind gazes toward the light.
+      - Wise travellers on camels crossing a moonlit desert toward a distant bright star, small silhouettes seen from behind.
+      - A small stone house in ancient Bethlehem at night, a warm glowing window and an oil lantern hanging by the wooden door.
+      - A shepherds' fire on a quiet hillside with sheep resting nearby, one shepherd seen from behind looking up at a bright opening in the night sky.
+      - A humble wooden manger filled with straw inside a simple stone stable, a single oil lamp and a few evergreen branches, no people.
     palette: { accent: F4D58D, base: 4A0E14 }
 
   - id: nam-moi
@@ -52,8 +59,13 @@ seasons:
     colors: [champagne gold, dawn peach, deep slate blue]
     mood: [hopeful, renewed, grateful, expectant]
     avoid: [fireworks with text, clocks with numbers, party scenes, champagne bottles]
-    scene: A fresh sunrise breaking over an open road that stretches toward distant hills, a traveller with a staff seen from behind taking the first step.
-    palette: { accent: F7DFA5, base: 1A1F2E }
+    scenes:
+      - A fresh sunrise breaking over an open road that stretches toward distant hills, a traveller with a staff seen from behind taking the first step.
+      - A calm lake at first light with a small wooden boat waiting at the shore, mist lifting slowly from the water.
+      - An open gate in an old stone wall leading onto fresh green fields, a path running toward far hills.
+      - A young olive shoot growing beside an old tree stump on a quiet hillside, new leaves catching the light.
+      - A traveller standing at the top of a hill, seen from behind, looking over a wide valley with a winding river.
+    palette: { accent: E9C46A, base: 14213D }
 
   - id: tet
     name: Tết
@@ -70,7 +82,12 @@ seasons:
     colors: [festive red, apricot yellow, warm gold, soft cream]
     mood: [joyful, grateful, warm, blessed]
     avoid: [lion dance, firecrackers, Chinese characters, calligraphy, lucky money envelopes with writing, zodiac animals, altars for ancestors]
-    scene: A bright spring morning over a peaceful Vietnamese village, branches of yellow apricot blossoms in the foreground, soft golden light falling from above on a winding path through the rice fields.
+    scenes:
+      - A bright spring morning over a peaceful Vietnamese village, branches of yellow apricot blossoms in the foreground, soft golden light falling from above on a winding path through the rice fields.
+      - The courtyard of a simple Vietnamese house with pots of yellow apricot blossoms and a low wooden table, a peaceful spring morning.
+      - A family walking together on a village path between green rice fields, seen from behind, apricot and peach blossoms along the way.
+      - A branch of pink peach blossoms in a clay vase beside an open wooden window overlooking green hills.
+      - A small country church at the edge of a Vietnamese village, blossoming trees around it and a quiet path leading to its door.
     palette: { accent: F7C948, base: 5A0F12 }
 
   - id: thuong-kho
@@ -88,7 +105,12 @@ seasons:
     colors: [deep violet, ash grey, muted crimson, dim gold]
     mood: [solemn, sorrowful, reverent, contemplative]
     avoid: [graphic wounds, blood, depicting the crucified body in detail, horror atmosphere]
-    scene: A lone wooden cross on a quiet hill under a heavy violet sky, a single shaft of light breaking through the clouds onto the cross; a few olive trees in the distance.
+    scenes:
+      - A lone wooden cross on a quiet hill under a heavy violet sky, a single shaft of light breaking through the clouds onto the cross; a few olive trees in the distance.
+      - The garden of Gethsemane at night, ancient twisted olive trees and a large rock where a lone figure kneels in prayer, seen from behind.
+      - A crown of thorns resting on a rough wooden beam, a single soft beam of side light, no people.
+      - A narrow stone street in old Jerusalem climbing toward a bare hill, long shadows across an empty path.
+      - Three empty crosses on a distant hill seen across a quiet valley under low heavy clouds.
     palette: { accent: D9B8F0, base: 24123A }
 
   - id: phuc-sinh
@@ -105,7 +127,12 @@ seasons:
     colors: [sunrise gold, soft peach, lily white, fresh spring green]
     mood: [triumphant, joyful, radiant, hopeful]
     avoid: [Easter bunny, painted eggs, cartoon style]
-    scene: Sunrise over a quiet garden, the stone rolled away from an empty rock-cut tomb, radiant golden light pouring out; white lilies in the foreground.
+    scenes:
+      - Sunrise over a quiet garden, the stone rolled away from an empty rock-cut tomb, radiant golden light pouring out; white lilies in the foreground.
+      - Women carrying jars of spices along a garden path toward a rock-cut tomb, seen from behind in the early morning.
+      - Inside an empty tomb, folded linen cloths resting on a stone ledge, light pouring through the open entrance.
+      - Two travellers walking on the road to Emmaus seen from behind, a third figure walking beside them, olive-covered hills around.
+      - The shore of the Sea of Galilee at dawn, a small charcoal fire with fish and bread, a fishing boat drawn up on the sand.
     palette: { accent: FFD9A0, base: 2B2340 }
 
   - id: ngu-tuan
@@ -121,8 +148,13 @@ seasons:
     colors: [flame orange, warm red, golden light, deep plum]
     mood: [powerful, joyful, alive, uplifting]
     avoid: [fire destruction, burning buildings]
-    scene: An upper room filled with warm golden light, soft tongues of flame hovering in the air and a gentle wind moving the curtains; a gathered crowd seen from behind.
-    palette: { accent: FFB37A, base: 2A1216 }
+    scenes:
+      - An upper room filled with warm golden light, soft tongues of flame hovering in the air and a gentle wind moving the curtains; a gathered crowd seen from behind.
+      - A crowd gathered in a sunlit Jerusalem courtyard seen from behind, a strong gentle wind lifting cloaks and plain fabric banners.
+      - Wind sweeping across a field of tall grass toward a city on a hill, small flames of light dancing in the air.
+      - A white dove gliding over the rooftops of an ancient city under a bright open sky.
+      - A row of oil lamps burning in a simple upper room, curtains moving in the wind, no people.
+    palette: { accent: F5B865, base: 2E1A0E }
 
   - id: ta-on
     name: Lễ Tạ ơn
@@ -138,7 +170,12 @@ seasons:
     colors: [harvest amber, wheat gold, deep wood brown, soft cream]
     mood: [grateful, warm, content, reverent]
     avoid: [turkey, pumpkins, American Thanksgiving dinner scenes]
-    scene: Golden harvested fields at sunset, a sheaf of wheat and a basket of fruit resting beside a simple stone altar, warm light falling from above.
+    scenes:
+      - Golden harvested fields at sunset, a sheaf of wheat and a basket of fruit resting beside a simple stone altar, warm light falling from above.
+      - A young woman gathering leftover grain in a golden field, seen from behind, sheaves standing in rows around her.
+      - Baskets of fruit and loaves of bread on a wooden table in a simple home, an open window looking onto ripe fields.
+      - A traveller kneeling in gratitude beside a stream on a country path, seen from behind, wide fields all around.
+      - Terraced rice fields in the Vietnamese countryside ready for harvest, a conical hat resting on a bundle of rice.
     palette: { accent: F5B865, base: 2E1A0E }
 
   - id: tiec-thanh
@@ -152,8 +189,13 @@ seasons:
     colors: [deep wine red, warm bread brown, candle gold]
     mood: [reverent, intimate, quiet, holy]
     avoid: [modern glassware, restaurant scenes, depicting the face of Jesus]
-    scene: A simple loaf of bread broken beside a clay cup on a rough wooden table, soft warm window light falling across a plain linen cloth.
-    palette: { accent: EBC98A, base: 3A0F1C }
+    scenes:
+      - A simple loaf of bread broken beside a clay cup on a rough wooden table, soft warm window light falling across a plain linen cloth.
+      - A cup and broken bread on a stone table in an upper room, oil lamps glowing and an open window onto the evening city.
+      - A hillside vineyard beside a wheat field, a single grapevine heavy with dark fruit in the foreground.
+      - A clay pitcher, a basin and a folded towel resting on the floor beside a low table in a quiet room.
+      - A long simple table set for a shared meal with empty benches, bread and a clay cup at its centre.
+    palette: { accent: F4D58D, base: 4A0E14 }
 
   - id: bap-tem
     name: Báp-têm
@@ -166,8 +208,13 @@ seasons:
     colors: [river teal, sky blue, soft white, morning gold]
     mood: [pure, peaceful, renewed, joyful]
     avoid: [swimming pools, beach holiday scenes]
-    scene: The calm Jordan river at dawn, soft light reflecting on the water, reeds along the bank and a white dove descending from a bright sky.
-    palette: { accent: 9FD3E6, base: 0D2236 }
+    scenes:
+      - The calm Jordan river at dawn, soft light reflecting on the water, reeds along the bank and a white dove descending from a bright sky.
+      - A person standing waist-deep in a calm river, seen from behind, hands lifted toward a bright sky.
+      - A clear spring flowing over smooth stones into a quiet pool, reeds and small wildflowers along its edge.
+      - Footprints leading from a sandy riverbank into clear shallow water at dawn.
+      - A white dove resting on a branch above a peaceful river winding through green hills.
+    palette: { accent: 8FD3F4, base: 0D2236 }
 
   - id: truyen-giang
     name: Truyền giảng
@@ -181,7 +228,12 @@ seasons:
     colors: [ocean blue, warm light gold, soft white]
     mood: [welcoming, hopeful, warm, inviting]
     avoid: [crowds of identifiable faces, political imagery]
-    scene: A wooden door opening onto a path flooded with warm golden light, a traveller seen from behind stepping toward the light.
+    scenes:
+      - A wooden door opening onto a path flooded with warm golden light, a traveller seen from behind stepping toward the light.
+      - A lighthouse on a rocky shore sending its beam across a dark sea, a small boat heading toward it.
+      - A shepherd carrying a lost lamb on his shoulders along a mountain path, seen from behind.
+      - An oil lamp on a stand in a simple room, its light spilling through an open door into a dark street.
+      - A wide field of ripe wheat ready for harvest, a few workers walking into it, seen from behind.
     palette: { accent: 8FD3F4, base: 0D2236 }
 
 # Mùng 1 Tết (dương lịch). Thêm năm mới vào cuối danh sách.

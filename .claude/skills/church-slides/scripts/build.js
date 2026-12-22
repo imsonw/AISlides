@@ -62,6 +62,8 @@ const CW = W - 2 * MX; // bề rộng vùng nội dung
 // (0,46–0,55 em ở tiếng Việt), nên đếm ký tự không đủ chính xác.
 // "spec" = quy cách 1 dòng: { w: bề rộng khả dụng (inch), pt, family, bold }
 const Mz = require("./measure");
+const { doiDapNumber } = require("./headings");
+const { packRows } = require("./reading-pack");
 Mz.init(path.join(ROOT, "assets/fonts"));
 const KINDS = { body: { bold: false }, bodyBold: { bold: true }, heading: { bold: true, heading: true }, headingCaps: { bold: true, heading: true } };
 const cpl = (widthIn, pt, kind = "body", family) =>
@@ -346,19 +348,6 @@ function fitTitle(t, widthIn, startPt, maxLines, kind, minPt, family) {
       if (titleLines(t, cpl(widthIn, pt, kind, family)) <= L) return pt;
   }
   return minPt;
-}
-
-function readLibrary(name) {
-  const f = path.join(ROOT, "library/noi-dung", name + ".md");
-  if (!fs.existsSync(f)) return { missing: true, lines: [], meta: {} };
-  const raw = fs.readFileSync(f, "utf8");
-  let meta = {}, body = raw;
-  const fm = /^---\n([\s\S]*?)\n---\n?/.exec(raw);
-  if (fm) { meta = yaml.load(fm[1]) || {}; body = raw.slice(fm[0].length); }
-  body = body.replace(/<!--[\s\S]*?-->/g, "");
-  const isMissing = !!meta.status || /\[CẦN BỔ SUNG/.test(body);
-  const lines = body.split("\n").map((l) => l.trim());
-  return { missing: isMissing, lines, meta };
 }
 
 // ---------- ảnh nền slide đặc trưng (assets/backgrounds/<nhóm>/) ----------
@@ -916,12 +905,9 @@ async function readingSlides(pres, add, it, idx, notesFor) {
   if (it.subtitle) await titleSlide(pres, add, { ...it, title: it.subtitle, showPerson: false }, idx, notesFor, it.title);
   else await titleSlide(pres, add, { ...it, showPerson: false }, idx, notesFor);
   if (it.titleOnly) return; // Hội Thánh đọc thuộc lòng (vd Tín điều): chỉ 1 slide tựa
-  let lines = it.lines;
-  if (!lines && it.content) {
-    const lib = readLibrary(it.content);
-    if (lib.missing) missing.push(`Thư viện "${it.content}.md": chưa có nội dung chính thức (library/noi-dung/${it.content}.md)`);
-    else lines = lib.lines;
-  }
+  const lines = it.lines;
+  // chỉ Kinh Thánh Đối Đáp có lời (tra CSDL / dán tay); mục đọc khác (Tín điều…) không có lời → chỉ slide tựa
+  if ((!lines || !lines.length) && !doiDapNumber(it)) return;
   if (!lines || !lines.length) {
     const s = add("CONTENT");
     text(s, `[THIẾU NỘI DUNG: ${it.title}]`, { x: MX, y: 2.8, w: CW, h: 1.4, fontSize: 44, bold: true, color: "FF8A80", align: "center" });
@@ -939,30 +925,34 @@ async function readingSlides(pres, add, it, idx, notesFor) {
   }
   if (block.length) parsed.push(block);
   // Phần Hội Thánh đọc = màu vàng + đậm (không có dòng chú thích "Hướng dẫn · Hội Thánh"). Lề hẹp như Kinh Thánh.
-  // Nguyên tắc giống Kinh Thánh — ưu tiên hiện TRỌN nội dung, không sang trang:
-  //   1) cả đoạn (cặp HD/HT giữa 2 dòng trống) vừa 1 slide ở cỡ chữ lớn nhất trong readingMax → readingMin
-  //   2) không vừa → mỗi câu đọc 1 slide, cỡ lớn nhất vừa trọn câu
-  //   3) câu vẫn không vừa ở readingMin → tách ở dấu câu, nối "…" cuối slide trước / đầu slide sau
+  // Nhiều chữ trên mỗi slide, ưu tiên 4–5 dòng (reading-pack.js):
+  //   1) cả lượt đọc (giữa 2 dòng trống) vừa 1 slide (≤ 5 dòng) ở cỡ chữ lớn nhất trong readingMax → readingMin
+  //   2) không vừa → dồn các câu vào slide tới 4–5 dòng; câu làm slide vượt 5 dòng thì tách ở dấu câu để slide
+  //      đủ 4 dòng (không được thì 5), phần còn lại sang slide sau, nối "…"
+  //   3) không có dấu câu hợp → tách theo từ
+  // Dòng được đếm ở readingMin (cỡ nhỏ nhất); mỗi slide tự chọn cỡ lớn nhất vừa trọn nội dung của nó.
   // AREA_H chừa lề trong của khung chữ + khoảng 8pt sau đoạn cuối (khung cao 6.6in) — đo thực tế trên Keynote
   const RX = 0.35, RW = W - 2 * RX, AREA_H = 6.15, GAP = 8 / 72, REF_H = 0.7;
   const RMAX = S.readingMax || 75, RMIN = S.readingMin || 65;
   const fit = (texts, extra = 0) => fitBlock(texts, RW, "bodyBold", RMAX, RMIN, AREA_H, GAP, extra);
+  const perMin = cpl(RW, RMIN, "bodyBold");
+  const pack = {
+    lines: (t) => wrapCount(t, perMin),
+    fits: (texts, extra) => !!fit(texts, extra),
+    splitWords: (t) => splitLong(t, RW, "bodyBold", RMIN, AREA_H),
+  };
   const slides = [];
   for (const b0 of parsed) {
     const refs = b0.filter((l) => l.role === "REF").map((l) => l.text);
     const b = b0.filter((l) => l.role !== "REF");
     if (!b.length) { if (refs.length && slides.length) slides[slides.length - 1].refs = refs; continue; }
     const extra = refs.length ? REF_H : 0;
-    const whole = fit(b.map((l) => l.text), extra);
-    if (whole) { slides.push({ lines: b, ...whole, refs }); continue; }
-    b.forEach((l, li) => {
-      const ex = li === b.length - 1 ? extra : 0;
-      const f = fit([l.text], ex);
-      if (f) { slides.push({ lines: [l], ...f }); return; }
-      const parts = splitLong(l.text, RW, "bodyBold", RMIN, AREA_H - ex);
-      parts.forEach((t, pi) => slides.push({ lines: [{ role: l.role, text: t }], ...(fit([t], pi === parts.length - 1 ? ex : 0) || { pt: RMIN, ls: 0.92 }) }));
+    const groups = packRows(b, { ...pack, extraLast: extra });
+    groups.forEach((g, gi) => {
+      const last = gi === groups.length - 1;
+      const f = fit(g.map((l) => l.text), last ? extra : 0) || fit(g.map((l) => l.text)) || { pt: RMIN, ls: 0.92 };
+      slides.push({ lines: g, ...f, ...(last && refs.length ? { refs } : {}) });
     });
-    if (refs.length) slides[slides.length - 1].refs = refs;
   }
   slides.forEach((sl, i) => {
     const s = add("CONTENT");
@@ -1101,12 +1091,7 @@ async function closingSlide(pres, add, it, idx, notesFor, logo) {
   s.addNotes(notesFor(idx));
 }
 function closingBody(s, it, logo) {
-  let body = it.text;
-  if (!body && it.content) {
-    const lib = readLibrary(it.content);
-    if (lib.missing) missing.push(`Thư viện "${it.content}.md": chưa có nội dung (slide ${it.title} chỉ hiện tựa)`);
-    else body = lib.lines.filter(Boolean).join("\n");
-  }
+  const body = it.text; // Chúc phước, Thông công…: chỉ tựa, trừ khi chương trình tự ghi chữ (it.text)
   if (fs.existsSync(logo)) s.addImage({ path: logo, x: W / 2 - 0.55, y: body ? 0.5 : 1.3, w: 1.1, h: 1.1, altText: "Logo Hội Thánh" });
   text(s, UP(it.title), { x: MX, y: body ? 1.7 : 2.6, w: CW, h: 1.3, fontFace: F.heading, fontSize: 66, color: P.accent, bold: true, align: "center", valign: "middle", glow: { size: 10, opacity: 0.3, color: P.accent }, shadow: shadow() });
   if (body) text(s, body, { x: MX + 0.6, y: 3.1, w: CW - 1.2, h: 3.2, fontFace: F.heading, fontSize: 30, italic: true, color: P.ivory, align: "center", valign: "middle", shadow: shadow() });

@@ -6,7 +6,7 @@ import { BIBLE_VERSIONS, Segmented } from "./ItemRow";
 import { SongSearch } from "./SongSearch";
 
 type Mode = "song" | "scripture" | "reading" | "plain" | "other";
-const OTHER_KINDS: ItemKind[] = ["sermon", "announcements", "closing"];
+const OTHER_KINDS: ItemKind[] = ["sermon", "announcements"];
 
 interface Props {
   heading: string;

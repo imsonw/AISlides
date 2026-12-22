@@ -1,6 +1,6 @@
 # Các mục lặp lại trong chương trình. Skill dùng file này để nhận diện mục, chọn loại slide và nhóm ảnh nền.
 #   kind: item      → 1 slide tựa
-#   kind: reading   → slide nội dung lấy từ library/noi-dung/<content>.md (có HD:/HT: cho đối đáp)
+#   kind: reading   → mục đọc: Kinh Thánh Đối Đáp tra lời từ CSDL (HD:/HT:); mục đọc khác (Tín điều) chỉ slide tựa
 #   kind: closing   → slide kết (có logo)
 #   bg:   thư mục ảnh nền trong assets/backgrounds/ (trống → dùng nền chủ đề)
 #   showPerson: có hiện tên người phụ trách trên slide không (mặc định false)
@@ -19,6 +19,7 @@
   aliases: ["Bài Tín Điều Các Sứ Đồ", "Tín điều các sứ đồ"]
   kind: reading
   content: "tin-dieu-cac-su-do"
+  titleOnly: true                 # Hội Thánh đọc thuộc lòng: chỉ slide tựa
   bg: kinh-thanh
 - name: "Cầu nguyện"
   aliases: ["Cầu nguyện khai lễ", "Cầu nguyện kết thúc", "Cầu nguyện đáp ứng lời Chúa", "Cầu nguyện chung"]

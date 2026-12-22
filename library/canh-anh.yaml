@@ -1,0 +1,167 @@
+# Kho cảnh ảnh nền cho Chúa nhật thường (không có dịp lễ) — dùng khi KHÔNG có AI, và làm gợi ý hướng cho AI.
+# Code ghép prompt (server/image-prompt.js) chọn nhóm theo thứ tự:
+#   1) từ khoá trong chủ đề / tựa bài giảng / lời câu gốc / tiêu đề (nhóm khớp nhiều từ khoá nhất)
+#      (đừng dùng từ có sẵn trong tiêu đề mặc định, vd "thờ phượng" — sẽ khớp mọi Chúa nhật)
+#   2) sách của đoạn Kinh Thánh đọc (hoặc câu gốc) → nhóm có sách đó trong `books`
+#   3) nhóm "chung"
+# Trong nhóm, mỗi chương trình lấy một cảnh khác (theo ngày + chủ đề), bấm "Tạo lại" sang cảnh kế; cảnh đã dùng ở các
+# chương trình gần đây được bỏ qua nếu còn cảnh khác. Ánh sáng, góc máy, hậu cảnh, bố cục do code luân phiên thêm.
+#
+# Viết cảnh (tiếng Anh): một câu, cụ thể (nơi chốn, đồ vật, nhân vật Kinh Thánh); người luôn "seen from behind";
+# không ghi giờ trong ngày nếu muốn code tự đổi ánh sáng; không chữ, không biển hiệu, không mặt Chúa Giê-xu.
+# Tên sách viết đúng như CSDL (Bản Truyền Thống 1925), vd "Thi-thiên", "I Cô-rinh-tô".
+
+groups:
+  - id: binh-an
+    keywords: [bình an, bình yên, yên nghỉ, an nghỉ, nghỉ ngơi, sóng gió, bão tố, lo lắng, an ủi, yên lặng]
+    scenes:
+      - A calm lake perfectly reflecting the surrounding hills, a small wooden boat resting at a quiet jetty.
+      - A fishing boat on the Sea of Galilee drifting on still water just after a storm, dark clouds breaking apart.
+      - A quiet meadow beside still waters, a few sheep lying in the soft grass.
+      - A simple bench beneath an old olive tree on a hillside overlooking a peaceful valley.
+      - A sheltered cove where gentle waves touch smooth stones, a calm sea stretching to the horizon.
+
+  - id: chan-chien
+    keywords: [chăn chiên, chăn giữ, đấng chăn, người chăn, chiên con, bầy chiên, con chiên, đồng cỏ, chiên lạc]
+    scenes:
+      - A shepherd with a wooden staff leading a flock along a winding hillside path, seen from behind.
+      - A stone sheepfold on a hillside with a narrow open gateway, sheep resting inside.
+      - A shepherd carrying a small lamb in his arms across a rocky slope, seen from behind.
+      - A flock of sheep drinking from a quiet stream in a green valley, a shepherd's staff leaning on a rock.
+      - A lone lamb on a grassy ridge, a shepherd's figure approaching in the distance.
+
+  - id: anh-sang
+    keywords: [ánh sáng, sự sáng, soi sáng, ngọn đèn, đèn, tối tăm, bóng tối, chiếu sáng, muối và ánh sáng]
+    scenes:
+      - An oil lamp set on a stand in a simple stone room, its light filling the space.
+      - A city on a hill glowing with warm windows, seen across a dark valley.
+      - A path through a dark forest where light falls in a clear opening ahead.
+      - A small candle flame sheltered by a hand in a dim room, the hand seen from behind.
+      - Light breaking over a mountain ridge and spilling down into a shadowed valley.
+
+  - id: duc-tin
+    keywords: [đức tin, tin cậy, nương cậy, nương náu, vững vàng, vầng đá, hòn đá, nền tảng, can đảm, không sợ]
+    scenes:
+      - A sturdy stone house standing on a rock above a rushing river, waves breaking below it.
+      - A traveller stepping onto a narrow stone bridge across a deep gorge, seen from behind.
+      - A great rock rising from a wide plain, a small figure sheltering in its shade, seen from behind.
+      - A fortress on a high cliff above the sea, strong walls and a winding path leading up to it.
+      - A man walking on water toward a figure in the distance across a wide lake, seen from behind.
+
+  - id: hy-vong
+    keywords: [hy vọng, trông cậy, chờ đợi, lời hứa, phục hồi, đổi mới, sự sống mới, trông đợi]
+    scenes:
+      - A rainbow arching over a quiet valley after rain, wet grass and a distant village.
+      - Green shoots breaking through dry cracked ground in a wide field.
+      - An eagle soaring high above a mountain valley, wings spread wide.
+      - A watchman standing on an ancient city wall looking toward the horizon, seen from behind.
+      - A blossoming almond branch over a stone wall in early spring.
+
+  - id: tinh-yeu
+    keywords: [tình yêu, yêu thương, thương xót, tha thứ, ân điển, ân sủng, trở về, đứa con, hòa thuận]
+    scenes:
+      - A father running down a country road toward a returning son, both seen from a distance from behind.
+      - Two travellers helping each other along a mountain path, one leaning on the other, seen from behind.
+      - A welcoming open door of a simple home at the end of a path, warm light inside.
+      - A traveller on a desert road bending to help a wounded stranger, a donkey waiting nearby, seen from behind.
+      - A well in a village square where a woman draws water, seen from behind, a quiet street beyond.
+
+  - id: cau-nguyen
+    keywords: [cầu nguyện, kêu cầu, ca ngợi, ngợi khen, tôn vinh, dâng hiến, thánh khiết, phòng cầu nguyện]
+    scenes:
+      - A lone figure kneeling in prayer on a mountainside, seen from behind, a wide valley below.
+      - Hands lifted in worship within a gathered congregation, seen from behind, a simple sanctuary.
+      - A quiet inner room with a small window and a wooden stool, a figure praying, seen from behind.
+      - A harp resting beside a stream under willow trees.
+      - Incense smoke rising slowly from a simple altar in a stone courtyard.
+
+  - id: nuoc-song
+    keywords: [nước sống, nguồn nước, khát, suối, dòng sông, mạch nước, giếng]
+    scenes:
+      - A spring of clear water bursting from rocks in a desert, green plants springing up along its course.
+      - An ancient stone well in a quiet Samaritan village, a clay water jar resting on its edge.
+      - A river flowing through a dry valley with trees growing thick along both banks.
+      - A deer drinking from a clear forest stream.
+      - A waterfall pouring into a quiet green pool between rocks.
+
+  - id: con-duong
+    keywords: [con đường, dẫn dắt, đi theo, hành trình, bước đi, theo chúa, lối đi, ý muốn chúa]
+    scenes:
+      - A narrow path climbing through mountains toward a bright pass, a traveller seen from behind.
+      - A fork in a country road, one way leading up toward a hilltop in the light.
+      - Footprints along a sandy shore stretching into the distance.
+      - A pillar of cloud moving over a desert camp of simple tents.
+      - A traveller with a lantern walking a forest road, seen from behind.
+
+  - id: gat-hai
+    keywords: [mùa gặt, gặt hái, gieo, hạt giống, kết quả, trái, cây nho, nhánh nho, người gieo, đồng lúa]
+    scenes:
+      - A sower scattering seed across a ploughed field, seen from behind.
+      - A vine with heavy clusters of grapes growing over a wooden frame on a hillside.
+      - A mustard tree with birds resting in its wide branches beside a field.
+      - Ripe rice fields in a Vietnamese valley, a farmer with a conical hat walking along a dyke, seen from behind.
+      - A fig tree full of leaves and fruit beside a village wall.
+
+  # ---- theo sách của đoạn đọc ----
+  - id: cuu-uoc-lich-su
+    books: [Sáng-thế Ký, Xuất Ê-díp-tô Ký, Lê-vi Ký, Dân-số Ký, Phục-truyền Luật-lệ Ký, Giô-suê, Các Quan Xét, Ru-tơ, I Sa-mu-ên, II Sa-mu-ên, I Các Vua, II Các Vua, I Sử-ký, II Sử-ký, E-xơ-ra, Nê-hê-mi, Ê-xơ-tê]
+    scenes:
+      - A camp of simple tents in a wide desert beneath a vast sky, a pillar of cloud in the distance.
+      - A path opening through the divided waters of a sea, high walls of water on both sides.
+      - A stone altar built from twelve uncut stones beside a river.
+      - An ancient city with high walls on a plain, a small group of travellers approaching it, seen from behind.
+      - A young shepherd with a sling standing on a hillside above a valley, seen from behind.
+
+  - id: tho-ca
+    books: [Gióp, Thi-thiên, Châm-ngôn, Truyền-đạo, Nhã-ca, Ca-thương]
+    scenes:
+      - Green pastures beside still waters in a gentle valley, a shepherd's staff leaning on a rock.
+      - Mountains rising above a sea of morning mist, a traveller on a ridge seen from behind.
+      - A harp beside a stream beneath a willow tree.
+      - A vast starry sky over quiet desert hills.
+      - A tree planted by flowing streams, its leaves green and full.
+
+  - id: tien-tri
+    books: [Ê-sai, Giê-rê-mi, Ê-xê-chi-ên, Đa-ni-ên, Ô-sê, Giô-ên, A-mốt, Áp-đia, Giô-na, Mi-chê, Na-hum, Ha-ba-cúc, Sô-phô-ni, A-ghê, Xa-cha-ri, Ma-la-chi]
+    scenes:
+      - A desert blooming with flowers along a new stream running through the sand.
+      - A potter's wheel with a half-formed clay jar in a simple workshop.
+      - A watchman on a tall city wall looking toward the horizon, seen from behind.
+      - Ruined city walls being rebuilt with fresh stones and scaffolding.
+      - A highway made level through the wilderness, leading toward distant mountains.
+
+  - id: phuc-am
+    books: [Ma-thi-ơ, Mác, Lu-ca, Giăng]
+    scenes:
+      - A fishing boat with nets on the Sea of Galilee, fishermen hauling a full net, seen from behind.
+      - A crowd seated on a grassy hillside by a lake, listening to a distant teacher, all seen from behind.
+      - A dusty village road in Galilee winding between olive trees and stone houses.
+      - Baskets of bread and fish resting on the grass beside a lake.
+      - A small boat pulled up on a pebble shore, nets drying on the rocks.
+
+  - id: cong-vu-thu-tin
+    books: [Công-vụ các Sứ-đồ, Rô-ma, I Cô-rinh-tô, II Cô-rinh-tô, Ga-la-ti, Ê-phê-sô, Phi-líp, Cô-lô-se, I Tê-sa-lô-ni-ca, II Tê-sa-lô-ni-ca, I Ti-mô-thê, II Ti-mô-thê, Tít, Phi-lê-môn, Hê-bơ-rơ, Gia-cơ, I Phi-e-rơ, II Phi-e-rơ, I Giăng, II Giăng, III Giăng, Giu-đe]
+    scenes:
+      - An ancient sailing ship crossing the Mediterranean, wind filling its sails.
+      - A Roman stone road stretching across hills toward a distant city, a traveller seen from behind.
+      - An early church gathering in a simple house courtyard with oil lamps, people seen from behind.
+      - A rolled-up scroll tied with cord and an oil lamp on a wooden table beside a window.
+      - A runner on a long stadium track in an ancient city, seen from behind.
+
+  - id: khai-huyen
+    books: [Khải-huyền]
+    scenes:
+      - A crystal-clear river flowing between trees heavy with fruit toward a radiant city.
+      - A golden city with open gates on a high mountain, seen from afar.
+      - A sea like glass reflecting a vast bright sky.
+      - An open door high in a luminous sky above clouds.
+      - A white horse standing on a hill against a brilliant sky.
+
+  - id: chung
+    scenes:
+      - A quiet country road leading to a small white church on a hill.
+      - An old olive tree on a hillside with a wide valley below.
+      - A wooden cross standing on a gentle hill above fields.
+      - A calm sea horizon with gentle waves and a wide sky.
+      - Mountains rising above layers of mist, a single path winding upward.
+      - A lamp glowing in the window of a small house at the edge of a village.

@@ -1,3 +1,4 @@
+import { scriptureNoteFromReport, type LookupNote } from "../utils/lookupNote";
 import { Fragment, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -20,7 +21,6 @@ import type {
   DbSongHit,
   ItemKind,
   LibraryBackground,
-  LibraryItem,
   Program,
   ProgramDetail,
   ProgramItem,
@@ -32,6 +32,7 @@ import type {
 import {
   normText,
   fixDivineNames,
+  titleFromDb,
   getItemSourceStatus,
   lyricsToEditableText,
   parseScriptureText,
@@ -48,11 +49,11 @@ import { PreviewPanel, groupSlides } from "./stage2/PreviewPanel";
 import { CheckPanel } from "./stage2/CheckPanel";
 import { AddItemPanel } from "./stage2/AddItemPanel";
 import { hitLabel } from "./stage2/SongSearch";
+import { BibleRefInput } from "./BibleRefInput";
 
 interface Props {
   detail: ProgramDetail;
   program: Program;
-  libraryItems: LibraryItem[];
   standardItems?: StandardItemRule[];
   church: { denomination: string; branch: string; address: string };
   hasDb: boolean;
@@ -63,7 +64,6 @@ interface Props {
   onBack: () => void;
   onOpenSystem: () => void;
   onToggleDark: () => void;
-  onLibraryChanged: () => void;
 }
 
 function slotNameAt(index: number): string {
@@ -88,7 +88,6 @@ const FIELD_INPUT =
 export function Stage2Workspace({
   detail,
   program,
-  libraryItems,
   standardItems = [],
   church,
   hasDb,
@@ -99,7 +98,6 @@ export function Stage2Workspace({
   onBack,
   onOpenSystem,
   onToggleDark,
-  onLibraryChanged,
 }: Props) {
   const W = VI.ws;
 
@@ -109,6 +107,8 @@ export function Stage2Workspace({
   const [openIdx, setOpenIdx] = useState<number | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [showMeta, setShowMeta] = useState(false);
+  // ô "Kinh Thánh" trong Thông tin buổi lễ: nháp tham chiếu của mục Đọc Kinh Thánh đầu tiên, áp dụng khi đóng hộp
+  const [metaReading, setMetaReading] = useState("");
   const [logOpen, setLogOpen] = useState(false);
 
   // Sửa nội dung
@@ -124,6 +124,8 @@ export function Stage2Workspace({
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState("");
   const [busyLookup, setBusyLookup] = useState(false);
+  /** lời báo + tham chiếu đề xuất sau lần tra Kinh Thánh gần nhất, gắn với một Mục */
+  const [refNote, setRefNote] = useState<{ idx: number; note: LookupNote } | null>(null);
 
   // Ảnh nền
   const initialMaxIdx = Math.max(
@@ -142,6 +144,7 @@ export function Stage2Workspace({
   const [promptModalSlot, setPromptModalSlot] = useState<string | null>(null);
   const [promptModalLoading, setPromptModalLoading] = useState(false);
   const [promptModalData, setPromptModalData] = useState<BackgroundPromptResult | null>(null);
+  const [promptVariant, setPromptVariant] = useState(0);
 
   // Dựng & xem trước
   const [busyBuild, setBusyBuild] = useState(false);
@@ -149,8 +152,8 @@ export function Stage2Workspace({
   const [selectedSlideIdx, setSelectedSlideIdx] = useState(0);
 
   const statuses = useMemo(
-    () => program.items.map((it) => getItemSourceStatus(it, libraryItems)),
-    [program.items, libraryItems]
+    () => program.items.map((it) => getItemSourceStatus(it)),
+    [program.items]
   );
   const missingIdx = statuses.flatMap((s, i) => (s.source === "missing" ? [i] : []));
   const missingCount = missingIdx.length;
@@ -176,8 +179,8 @@ export function Stage2Workspace({
   );
 
   const slides = useMemo(
-    () => buildPreviewSlides(program, libraryItems, availableBgUrls, church),
-    [program, libraryItems, availableBgUrls, church]
+    () => buildPreviewSlides(program, availableBgUrls, church),
+    [program, availableBgUrls, church]
   );
   const groups = useMemo(() => groupSlides(slides), [slides]);
   const slideCountByItem = useMemo(() => {
@@ -276,9 +279,6 @@ export function Stage2Workspace({
     return { next, at };
   };
 
-  const titleFromDb = (t: string) =>
-    fixDivineNames(t.toLocaleLowerCase("vi").replace(/(^|\s)(\p{L})/gu, (_m, a: string, b: string) => a + b.toLocaleUpperCase("vi")));
-
   /** Mục bài hát từ một kết quả tìm CSDL (lời đã làm sạch ở server qua db-clean). */
   // bài hát có quy tắc "chỉ slide tựa" trong muc-chuan.yaml (vd Chúc Cho Đấng Ngồi Trên Ngôi)
   const songTitleOnly = (title: string) => {
@@ -319,7 +319,10 @@ export function Stage2Workspace({
     }
     onUpdateDetail(res.detail);
     onChangeProgram(prog);
-    onLibraryChanged();
+    if (scriptureIdx !== undefined) {
+      const note = scriptureNoteFromReport(res.report);
+      setRefNote(note ? { idx: scriptureIdx, note } : null);
+    }
     return prog;
   };
 
@@ -341,7 +344,8 @@ export function Stage2Workspace({
       const after = await lookupOne(next, ref, { ban: version, override: true }, at);
       if (after.items[at]?.verses?.length) setAddAt(null);
       else {
-        setAddError(W.add.lookupFail);
+        setAddError(W.add.lookupFailRef);
+        setOpenIdx(at);
         setAddAt(at + 1);
       }
     } catch {
@@ -358,9 +362,8 @@ export function Stage2Workspace({
     if (!hasDb) return setAddAt(null);
     setAddBusy(true);
     try {
-      await lookupOne(next, content);
-      const lib = await api.getLibrary();
-      if (lib.some((l) => l.id === content && !l.isMissing)) setAddAt(null);
+      const after = await lookupOne(next, content);
+      if (after.items[at]?.lines?.length) setAddAt(null);
       else {
         setAddError(W.add.lookupFail);
         setAddAt(at + 1);
@@ -387,11 +390,7 @@ export function Stage2Workspace({
       setDraftText(versesToEditableText(it.verses));
     } else if (it.kind === "reading" || it.kind === "closing") {
       if (it.lines?.length) setDraftText(it.lines.join("\n"));
-      else if (it.text) setDraftText(it.text);
-      else {
-        const lib = it.content ? libraryItems.find((l) => l.id === it.content) : undefined;
-        setDraftText(lib && !lib.isMissing ? lib.body : "");
-      }
+      else setDraftText(it.text || "");
     } else if (it.kind === "announcements") {
       setDraftText((it.announcements || []).join("\n"));
     } else if (it.kind === "sermon") {
@@ -460,7 +459,37 @@ export function Stage2Workspace({
       const res = await api.lookupDbForProgram(detail.id, { autoImport: true });
       onUpdateDetail(res.detail);
       onChangeProgram(res.detail.program);
-      onLibraryChanged();
+    } finally {
+      setBusyLookup(false);
+    }
+  };
+
+  const firstReadingIdx = () => program.items.findIndex((it) => it.kind === "scripture");
+  const openMeta = () => {
+    const i = firstReadingIdx();
+    setMetaReading(i >= 0 ? program.items[i].ref || "" : "");
+    setShowMeta(true);
+  };
+  /** Đóng hộp Thông tin buổi lễ; ô Kinh Thánh đổi → sửa tham chiếu mục Đọc Kinh Thánh đầu tiên (chưa có thì thêm trước bài giảng) rồi tra CSDL. */
+  const closeMeta = async () => {
+    setShowMeta(false);
+    const ref = metaReading.trim();
+    const i = firstReadingIdx();
+    if (i >= 0) {
+      const it = program.items[i];
+      if (ref && ref !== (it.ref || "")) await handleScriptureLookup(i, ref, it.version || "Bản Truyền Thống 1925");
+      return;
+    }
+    if (!ref) return;
+    const sermon = program.items.findIndex((it) => it.kind === "sermon");
+    const at = sermon >= 0 ? sermon : program.items.length;
+    const items = [...program.items];
+    items.splice(at, 0, { kind: "scripture", title: W.add.scriptureTitle, ref, version: "Bản Truyền Thống 1925" });
+    const next = commitItems(items);
+    if (!hasDb) return;
+    setBusyLookup(true);
+    try {
+      await lookupOne(next, ref, { ban: "Bản Truyền Thống 1925", override: true }, at);
     } finally {
       setBusyLookup(false);
     }
@@ -556,15 +585,26 @@ export function Stage2Workspace({
     }
   };
 
-  const handleOpenPromptAi = async (slot: string) => {
+  // Mở popup trước để chọn Dịp / ý thêm; chỉ tạo prompt khi bấm "Tạo prompt"
+  const handleOpenPromptAi = (slot: string) => {
     setPromptModalSlot(slot);
+    setPromptModalLoading(false);
+    setPromptModalData(null);
+    setPromptVariant(0);
+  };
+  const handleGeneratePrompt = async () => {
+    if (promptModalSlot === null) return;
+    // lần đầu = biến thể 0; mỗi lần "Tạo lại" sang biến thể kế (cảnh / ánh sáng / góc máy khác)
+    const variant = promptModalData ? promptVariant + 1 : promptVariant;
+    setPromptVariant(variant);
     setPromptModalLoading(true);
     setPromptModalData(null);
     try {
       const res = await api.generateBackgroundPrompt({
         program,
         programId: detail.id,
-        slotIndex: slotIndexFromName(slot),
+        slotIndex: slotIndexFromName(promptModalSlot),
+        variant,
         openingHasText: Boolean(program.openingHasText),
       });
       setPromptModalData(res);
@@ -679,7 +719,7 @@ export function Stage2Workspace({
 
         <button
           type="button"
-          onClick={() => setShowMeta(true)}
+          onClick={openMeta}
           className="flex min-h-11 flex-[1_1_320px] flex-wrap items-center gap-2.5 rounded-[10px] border border-[var(--border-warm)] bg-[var(--bg-tint)] px-3.5 py-1.5 text-left text-[13px] text-[var(--text-body)] hover:border-[var(--ring-gold)]"
         >
           <strong className="font-semibold">{program.theme || program.title}</strong>
@@ -790,6 +830,7 @@ export function Stage2Workspace({
                     onEditContent={() => openEditor(idx)}
                     onPickSong={(hit) => updateItem(idx, songPatchFromHit(hit))}
                     onScriptureLookup={(ref, v) => void handleScriptureLookup(idx, ref, v)}
+                    lookupNote={refNote?.idx === idx ? refNote.note : null}
                     onInsertBelow={() => openAddPanel(idx + 1)}
                     onDragStart={() => setDragIdx(idx)}
                     onDragEnd={() => setDragIdx(null)}
@@ -876,7 +917,7 @@ export function Stage2Workspace({
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-t-2xl border border-[var(--border-warm)] bg-[var(--bg-paper)] p-4 shadow-2xl sm:rounded-2xl sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-heading-classic text-lg font-bold sm:text-xl">{W.metaModalTitle}</h3>
-              <button type="button" onClick={() => setShowMeta(false)} className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]">
+              <button type="button" onClick={() => void closeMeta()} className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -905,6 +946,7 @@ export function Stage2Workspace({
                 [
                   ["title", VI.stage2.fieldTitle],
                   ["theme", VI.stage2.fieldTheme],
+                  ["reading", VI.stage2.fieldReading],
                   ["keyVerseRef", VI.stage2.fieldKeyVerse],
                   ["speaker", VI.stage2.fieldSpeaker],
                   ["host", VI.stage2.fieldHost],
@@ -912,19 +954,41 @@ export function Stage2Workspace({
               ).map(([key, label]) => (
                 <div key={key} className={key === "title" ? "sm:col-span-2" : ""}>
                   <label className={FIELD_LABEL}>{label}</label>
-                  <input
-                    type="text"
-                    value={program[key] || ""}
-                    onChange={(e) => onChangeProgram({ ...program, [key]: e.target.value })}
-                    className={FIELD_INPUT}
-                  />
+                  {key === "reading" ? (
+                    <>
+                      <BibleRefInput
+                        value={metaReading}
+                        onChange={setMetaReading}
+                        hasDb={hasDb}
+                        placeholder={VI.stage1.info.fields.reading.placeholder}
+                        className={FIELD_INPUT}
+                      />
+                      <p className="mt-1 text-[11.5px] text-[var(--text-muted)]">{VI.stage2.fieldReadingHint}</p>
+                    </>
+                  ) : key === "keyVerseRef" ? (
+                    <BibleRefInput
+                      value={program.keyVerseRef || ""}
+                      onChange={(v) => onChangeProgram({ ...program, keyVerseRef: v })}
+                      relatedRef={metaReading}
+                      hasDb={hasDb}
+                      placeholder={VI.stage1.info.fields.keyVerse.placeholder}
+                      className={FIELD_INPUT}
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={program[key] || ""}
+                      onChange={(e) => onChangeProgram({ ...program, [key]: e.target.value })}
+                      className={FIELD_INPUT}
+                    />
+                  )}
                 </div>
               ))}
             </div>
             <div className="mt-5 flex justify-end">
               <button
                 type="button"
-                onClick={() => setShowMeta(false)}
+                onClick={() => void closeMeta()}
                 className="rounded-[10px] bg-[var(--gold-primary)] px-5 py-2 text-sm font-semibold text-[var(--on-gold)] hover:bg-[var(--gold-hover)]"
               >
                 {W.close}
@@ -1059,6 +1123,9 @@ export function Stage2Workspace({
         loading={promptModalLoading}
         slotLabel={promptModalSlot === "background.png" ? VI.stage2.mainBgTitle : `${VI.stage2.extraBgTitle} (${promptModalSlot || ""})`}
         data={promptModalData}
+        program={program}
+        onChangeProgram={onChangeProgram}
+        onGenerate={() => void handleGeneratePrompt()}
         onClose={() => setPromptModalSlot(null)}
       />
     </div>

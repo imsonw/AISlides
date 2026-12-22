@@ -17,7 +17,8 @@ test("mua-le.yaml: đủ trường bắt buộc, id không trùng", () => {
     assert.ok(/^[a-z0-9-]+$/.test(s.id), s.id);
     assert.ok(!ids.has(s.id), `trùng id ${s.id}`);
     ids.add(s.id);
-    for (const k of ["name", "nameEn", "scene"]) assert.ok(s[k], `${s.id} thiếu ${k}`);
+    for (const k of ["name", "nameEn"]) assert.ok(s[k], `${s.id} thiếu ${k}`);
+    assert.ok(Array.isArray(s.scenes) && s.scenes.length >= 4, `${s.id}: cần ≥ 4 cảnh (scenes) để không lặp`);
     assert.ok(/^[0-9A-F]{6}$/i.test(s.palette?.accent || "") && /^[0-9A-F]{6}$/i.test(s.palette?.base || ""), `${s.id} palette`);
   }
   assert.ok(cfg.tetDates.includes("2027-02-06"));
@@ -106,4 +107,21 @@ test("prompt Giáng Sinh: hình ảnh + điều cần tránh + màu của dịp;
   assert.match(r.promptEn, /deep crimson/);
   assert.deepStrictEqual(r.palette, { accent: "F2C46D", base: "14213D" }); // giữ bảng màu slide (mặc định)
   assert.match(r.ideaVi, /Giáng Sinh/);
+});
+
+test("bảng màu: dịp lễ dùng đúng cặp màu chọn lọc của web, mỗi dịp có bảng màu nhận nó", () => {
+  const fs = require("fs");
+  const src = fs.readFileSync(path.join(ROOT, "web/src/data/defaults.ts"), "utf8");
+  const block = src.slice(src.indexOf("export const PALETTE_PRESETS"), src.indexOf("];", src.indexOf("export const PALETTE_PRESETS")));
+  const presets = [...block.matchAll(/accent: "([0-9A-F]{6})", base: "([0-9A-F]{6})"(?:, seasons: \[([^\]]*)\])?/g)].map((m) => ({
+    pair: `${m[1]}/${m[2]}`,
+    seasons: (m[3] || "").match(/[a-z-]+/g) || [],
+  }));
+  assert.ok(presets.length >= 6 && presets.length <= 10, `bảng màu gọn: ${presets.length}`);
+  for (const s of cfg.seasons) {
+    const pair = `${s.palette.accent}/${s.palette.base}`.toUpperCase();
+    const p = presets.find((x) => x.seasons.includes(s.id));
+    assert.ok(p, `${s.id}: không bảng màu nào nhận dịp này`);
+    assert.strictEqual(pair, p.pair, `${s.id}: palette trong mua-le.yaml khác bảng màu web`);
+  }
 });

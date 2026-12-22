@@ -12,7 +12,6 @@ Thư mục gốc dự án (`AutoSlides/`) là nơi chứa `config/hoi-thanh.yaml
 ```
 config/hoi-thanh.yaml      thông tin HT, font, cỡ chữ, màu, số dòng tối đa
 library/muc-chuan.yaml     các mục lặp lại → loại slide
-library/noi-dung/*.md      nội dung cố định (Tín điều, Chúc phước, KT đối đáp số N...)
 data/tccd.db               CSDL bài hát + Kinh Thánh (SQLite, CHỈ ĐỌC, không đưa lên git) — nguồn tự điền lời
 assets/logo.png, fonts/
 programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
@@ -44,8 +43,8 @@ programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
    `node .claude/skills/church-slides/scripts/extract-pptx.js programs/<dir>/bai-hat/<file>.pptx`
    Ghép file với bài hát theo tên gần đúng (bỏ dấu, không phân biệt hoa thường). Không chắc → hỏi ở bước duyệt.
 4. Viết `program.json` theo [schema](#programjson) bên dưới.
-4b. Dựng khung nội dung cho người dùng dán: `node .claude/skills/church-slides/scripts/make-noi-dung.js programs/<dir>` → tạo `noi-dung.md` có sẵn tiêu đề mọi bài hát / Kinh Thánh / mục thư viện còn thiếu theo đúng thứ tự chương trình (không ghi đè nếu file đã có — chỉ báo mục còn thiếu tiêu đề).
-4c. **Tự tra CSDL** (mọi mục còn trống: bài hát, Kinh Thánh, Kinh Thánh Đối Đáp chưa có trong thư viện): xem [Tự tra CSDL](#tự-tra-csdl-datatccddb) bên dưới.
+4b. Dựng khung nội dung cho người dùng dán: `node .claude/skills/church-slides/scripts/make-noi-dung.js programs/<dir>` → tạo `noi-dung.md` có sẵn tiêu đề mọi bài hát / Kinh Thánh / Kinh Thánh Đối Đáp còn thiếu theo đúng thứ tự chương trình (không ghi đè nếu file đã có — chỉ báo mục còn thiếu tiêu đề).
+4c. **Tự tra CSDL** (mọi mục còn trống: bài hát, Kinh Thánh, Kinh Thánh Đối Đáp): xem [Tự tra CSDL](#tự-tra-csdl-datatccddb) bên dưới.
     `node .claude/skills/church-slides/scripts/lookup-db.js programs/<dir>`
     Script điền vào `noi-dung.md` và in báo cáo ✅/⚠️/•. Chưa có `data/tccd.db` (mã thoát 3) → chạy `bash .claude/skills/church-slides/scripts/extract-db.sh` (lấy từ ứng dụng Trình Chiếu Cơ Đốc đã cài; báo người dùng cài ứng dụng nếu thiếu) rồi tra lại; sau mỗi lần cập nhật CSDL chạy `node .claude/skills/church-slides/scripts/lint-db.js`.
 5. Viết `image-prompt.md` theo [mẫu prompt ảnh](#prompt-ảnh-nền) — **3 prompt cùng một cảnh, khác góc nhìn/khoảnh khắc** (cùng nhân vật, bảng màu, phong cách) cho `background.png`, `background-2.png`, `background-3.png`. Nếu người dùng đã có ảnh 1 → XEM ảnh rồi viết prompt 2, 3 khớp với nó.
@@ -53,7 +52,7 @@ programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
    - Bảng dàn slide: STT · mục · loại slide · nguồn nội dung (✅ có / ⚠️ thiếu) · ước tính số slide.
    - Ý tưởng hình ảnh (2–3 câu tiếng Việt) + đường dẫn `image-prompt.md`.
    - **Kết quả tra CSDL để người dùng XÁC NHẬN** (đặt trước danh sách cần bổ sung): bảng mỗi bài hát / đoạn Kinh Thánh / Đối Đáp đã tìm được gồm *mục → bài tìm được (thể loại + số + tựa), bản dịch, số câu, dòng mở đầu*; ⚠️ nêu rõ lý do (số bài không khớp tựa, trùng tựa ở bộ khác, không tìm thấy, thiếu câu Kinh Thánh, ngoài Thánh Ca 903). Hỏi: "Đúng các bài này chưa? Bài nào muốn đổi (số khác, bản dịch khác) hoặc tự dán lời?". Cách xử lý câu trả lời nằm ở mục [Tự tra CSDL](#tự-tra-csdl-datatccddb).
-   - Danh sách cần bổ sung (lời bài hát, Kinh Thánh, nội dung thư viện) — chỉ những mục CSDL cũng không có.
+   - Danh sách cần bổ sung (lời bài hát, Kinh Thánh, Kinh Thánh Đối Đáp) — chỉ những mục CSDL cũng không có.
    - Nhắc: vẽ ảnh bằng prompt, lưu thành `programs/<dir>/background.png`, rồi bảo "dựng slide".
    - **HỎI phong cách thiết kế** (AskUserQuestion, luôn hỏi trước khi dựng — trừ khi `program.json` đã có `design` do người dùng chọn): xem [Phong cách thiết kế](#phong-cách-thiết-kế-design). Ghi lựa chọn vào `"design"` trong `program.json`. Người dùng muốn so sánh → dựng thử cả 3 bằng `--design=<mode>`, render, cho xem slide mở đầu + vài slide tựa/lời của mỗi bản.
    - Hỏi luôn mục nào **chỉ cần slide tựa** (Hội Thánh hát theo sách / đọc thuộc lòng) → `titleOnly: true`.
@@ -65,7 +64,8 @@ programs/<YYYY-MM-DD>_<tho-phuong|truyen-giang>/
 
 - **Bài hát**: số trong nhãn ("Thánh ca 52", "TVCHH 12") hoặc, nếu không có số, tựa bài (bỏ dấu/hoa thường, ưu tiên Thánh Ca 903 → Tôn Vinh Chúa Hằng Hữu → bộ khác). Số và tựa không khớp → ⚠️ và **không điền** (chống gõ nhầm số). Bài ngoài Thánh Ca 903 → ⚠️ (slide tựa sẽ không ghi số).
 - **Kinh Thánh**: theo `ref` ("Giăng 17:3", "Thi Thiên 77:11-15", "1 Cô-rinh-tô 9:19-27"); bản dịch theo `version`, **mặc định Bản Truyền Thống 1925** và ghi tên bản vào tiêu đề. Tên sách khác nhau giữa các bản được xử lý (Thi-thiên / Thánh Thi). Câu gộp ("1-2") và câu thiếu trong CSDL được báo ⚠️.
-- **Kinh Thánh Đối Đáp số N** (mục `reading` có `content: kinh-thanh-doi-dap-N`): chỉ khi thư viện `library/noi-dung/` chưa có; điền dạng `HD:` / `HT:`.
+- **Kinh Thánh Đối Đáp số N** (mục `reading` có `content: kinh-thanh-doi-dap-N`, tiêu đề `## Kinh Thánh Đối Đáp số N (Tựa)`): điền dạng `HD:` / `HT:`, **nguyên văn CSDL** — giữ từng hàng, kể cả hàng nối bằng "…" và ghi chú trong ngoặc; chỉ gộp khoảng trắng/xuống dòng giữa câu. Không ghép, không sửa chữ. `import-noi-dung.js` nhập vào `lines` của mục.
+- **Tín điều, Chúc phước**: luôn chỉ slide tựa (Hội Thánh đọc thuộc lòng) — không tra, không dán, không báo thiếu.
 - **Ưu tiên**: nội dung dán tay > CSDL > trống. Mục đã điền từ CSDL có dòng `<!-- csdl:<mã> ... -->` dưới tiêu đề. Người dùng sửa chữ trong mục đó (kể cả một chữ) thì chạy lại script vẫn **giữ nguyên**. Mục đã có `lyrics`/`verses` trong `program.json` bị bỏ qua.
 
 Xử lý câu trả lời của người dùng (luôn chạy lại báo cáo và cho xem lại các mục đổi):
@@ -80,7 +80,7 @@ Xử lý câu trả lời của người dùng (luôn chạy lại báo cáo và
 
 `--dry` chỉ in báo cáo, không ghi file. Script không bao giờ ghi vào CSDL.
 
-Khi người dùng đưa nội dung cố định mới (Tín điều, KT đối đáp số N, Chúc phước...) → lưu vào `library/noi-dung/<id>.md` (bỏ dòng `status:`), để lần sau tự dùng. Khi gặp mục lặp lại chưa có trong `muc-chuan.yaml` → thêm vào.
+Khi gặp mục lặp lại chưa có trong `muc-chuan.yaml` → thêm vào.
 
 ## Bước 2 — Dựng và tự kiểm tra
 
@@ -90,7 +90,7 @@ Nếu có `noi-dung.md` mới/đã sửa (kể cả phần tự điền từ CSD
 node .claude/skills/church-slides/scripts/import-noi-dung.js programs/<dir>
 ```
 
-Script ghép theo tên bài, hiểu cả `[C1]/[ĐK]` lẫn `Câu 1:/Điệp khúc:` (điệp khúc chép lặp lại vẫn đúng thứ tự), bỏ dòng tựa "Thánh Ca 516 - ...", chỉ sửa định dạng (Ð→Đ, "Giê - xu"→"Giê-xu", tách 2 câu chung 1 dòng). Đọc báo cáo: `⚠️` = không khớp tên bài hoặc thiếu tên bản dịch Kinh Thánh → báo người dùng. Mục "Thư viện" mà `library/noi-dung/<id>.md` đã có nội dung khác thì **giữ nguyên file thư viện** và báo ⚠️ kèm chỗ khác; chỉ khi người dùng muốn thay mới chạy lại với `--ghi-de-thu-vien`. Sau đó nếu Kinh Thánh có câu gốc trùng chủ đề, chép `keyVerseText` vào mục `sermon`.
+Script ghép theo tên bài, hiểu cả `[C1]/[ĐK]` lẫn `Câu 1:/Điệp khúc:` (điệp khúc chép lặp lại vẫn đúng thứ tự), bỏ dòng tựa "Thánh Ca 516 - ...", chỉ sửa định dạng (Ð→Đ, "Giê - xu"→"Giê-xu", tách 2 câu chung 1 dòng). Đọc báo cáo: `⚠️` = không khớp tên bài hoặc thiếu tên bản dịch Kinh Thánh → báo người dùng. Mục `## Thư viện: …` của `noi-dung.md` cũ được bỏ qua (không còn thư viện nội dung). Sau đó nếu Kinh Thánh có câu gốc trùng chủ đề, chép `keyVerseText` vào mục `sermon`.
 
 ```bash
 node .claude/skills/church-slides/scripts/build.js programs/<dir>
@@ -130,7 +130,7 @@ Trường cấp chương trình: `"design": "co-dien" | "hien-dai" | "pha-cach"`
 | `item` | — | 1 slide tựa |
 | `song` | `label` ("Thánh ca 26", "Đơn ca", "Hát kêu gọi"...), `performer`, `performerRole`, và **một trong**: `lyrics: {order: ["C1","ĐK","C2","ĐK"], sections: {"C1": [dòng...], "ĐK": [...]}}` hoặc `pptx: "bai-hat/x.pptx"` | slide tựa + slide lời (ĐK in nghiêng). Dòng `""` trong section = gợi ý ngắt slide. File pptx: giữ cách chia slide gốc, bỏ slide tựa nếu trùng tên bài |
 | `scripture` | `ref`, `version`, `verses: [{n: 19, text}]`, `keyVerse: {ref, text}` | slide tham chiếu + **mỗi câu 1 slide** + slide câu gốc. Cỡ chữ tự chọn **lớn nhất trong 75→65pt** (`sizes.scriptureMax/Min`) mà vẫn hiện trọn câu; câu dài hơn cả ở 65pt → tách ở dấu câu, mỗi mảnh lại phóng to tối đa, nối bằng "…" cuối/đầu slide. Tên bản dịch **không hiện trên slide** (chỉ ở speaker notes; bật lại: `scripture.showVersion: true` trong config) |
-| `reading` | `subtitle`, `content` (id trong library) hoặc `lines: ["HD: ...", "HT: ...", ""]` | slide tựa + slide đối đáp (HT màu vàng đậm — **không** có dòng chú thích "Hướng dẫn · Hội Thánh"). **Ưu tiên hiện trọn, không sang trang**: cả đoạn (cặp HD/HT giữa 2 dòng trống) 1 slide ở cỡ lớn nhất trong 75→65pt (`sizes.readingMax/Min`) → không vừa thì mỗi câu đọc 1 slide, cỡ lớn nhất vừa trọn → câu vẫn không vừa ở 65pt mới tách ở dấu câu — **một câu đọc bị tách sang slide mới thì có "…" ở cuối slide trước và đầu slide sau**; dòng "— Thi-thiên 118:1-21" đi kèm slide cuối (chữ nhỏ màu nhấn) |
+| `reading` | `subtitle`, `content` (`kinh-thanh-doi-dap-N`, hoặc `tin-dieu-cac-su-do` = chỉ tựa), `lines: ["HD: ...", "HT: ...", ""]` | slide tựa + slide đối đáp (HT màu vàng đậm — **không** có dòng chú thích "Hướng dẫn · Hội Thánh"). **Không bao giờ để chữ trắng (HD) và chữ vàng (HT) chung một slide** — mỗi lượt HD/HT liền nhau dồn riêng. **Nhiều chữ mỗi slide, ưu tiên 4–5 dòng** (`reading-pack.js`, người dùng chốt): cả lượt đọc (giữa 2 dòng trống) ≤ 5 dòng → 1 slide; không thì dồn các câu tới 4–5 dòng, câu làm slide vượt 5 dòng thì **tách ở dấu câu để slide đủ 4 dòng** (không được thì 5), phần còn lại sang slide sau — **có "…" ở cuối slide trước và đầu slide sau**; hai hàng CSDL nối bằng "…" mà nằm chung một slide thì nối lại thành một câu, bỏ "…" (chỉ lúc hiển thị, dữ liệu giữ nguyên); slide đã ≥ 4 dòng thì câu kế sang slide mới; không tách nếu chỉ còn mẩu 1 dòng ở cuối lượt. Cỡ chữ 75→60pt (`sizes.readingMax/Min`; 60pt = 5 dòng, 65pt chỉ 4). Web xem trước theo cùng quy tắc (`web/src/utils/readingPack.ts`, số dòng ước lượng). Dòng "— Thi-thiên 118:1-21" đi kèm slide cuối (chữ nhỏ màu nhấn) |
 | `sermon` | `kicker` ("Giảng lời Chúa"/"Giảng Tin Lành"), `ref`, `keyVerseText`, `keyVerseRef`, `points: [{marker: "I", text, ref}]` | slide tựa bài giảng (+ slide dàn ý nếu có `points`) |
 | `announcements` | `announcements: [câu...]` (mỗi ý một câu gọn, viết lại từ bản tin) | slide tựa + các slide thông báo **canh trái, chấm tròn màu nhấn làm đầu dòng**; nhãn trước dấu ":" (mốc thời gian, "Bài đọc Kinh Thánh"…) nằm riêng 1 dòng màu nhấn đậm (tự thu nhỏ riêng nhãn để vừa 1 dòng), nội dung ở dòng dưới. **Mỗi thông báo hiện trọn trên 1 slide**: cỡ chữ lớn nhất trong 60→55pt (`sizes.announcementMax/Min`); tối đa 3 thông báo liền nhau vừa chung ở 60pt thì gộp; chỉ khi ở 55pt vẫn không vừa mới tách ở dấu câu (slide đầu chừa dòng nhãn), nối "…". Viết `announcements` dạng "<mốc>: <nội dung>" để có nhãn |
 | `closing` | `content` (id library) hoặc `text` | slide kết có logo |
@@ -144,8 +144,8 @@ Mục con không đánh số (vd 2 thánh ca dưới "Giới thiệu và tôn vi
 ```
 <Chất liệu theo design>, 16:9 landscape, high resolution[, same style, palette and characters as the previous image].
 <Hoàn thiện theo design>.
-Theme: "<chủ đề tiếng Anh>" (<tham chiếu>). <Cảnh chính: nhân vật/biểu tượng lấy từ đoạn Kinh Thánh>. Main figure or symbol placed in the right 40% of the frame; any person is seen from behind or in gentle profile, face not visible.
-<Hậu cảnh, biểu tượng phụ mờ ảo>. <Ánh sáng: nguồn sáng ấm từ trên cao tượng trưng ân điển>.
+Theme: "<chủ đề tiếng Anh>" (<tham chiếu>). [<Góc máy>.] <Cảnh chính: nhân vật/biểu tượng lấy từ đoạn Kinh Thánh>. <Bố cục: chủ thể trong 40% bên phải; có người thì nhìn từ phía sau, không thấy mặt — hoặc "no people in the scene">.
+<Hậu cảnh>. <Ánh sáng — đổi theo tuần: bình minh, hoàng hôn, trời mây, sau mưa, chạng vạng, đêm trăng, đèn dầu…>.
 [Seasonal atmosphere: <dịp> — subtle touches such as <2–3 motifs trong library/mua-le.yaml>.]
 [Additional request: <ý thêm của người dùng>.]
 Color palette: <màu nền + màu nhấn của bảng màu slide, thêm ≤2 màu của dịp>. <Ánh sáng theo design>, <cảm xúc>, uncluttered.
@@ -161,13 +161,15 @@ Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy det
 | `hien-dai` | Modern cinematic fine-art photograph, minimalist composition | shallow depth of field, soft natural light, gentle film grain, clean negative space |
 | `pha-cach` | Contemporary textured gouache and watercolor illustration, artistic editorial style | visible paper grain, bold simplified shapes, layered translucent washes |
 
+**Không lặp nhàm chán.** Mỗi dịp lễ có nhiều cảnh (`scenes` trong `library/mua-le.yaml`); Chúa nhật thường lấy cảnh trong `library/canh-anh.yaml` theo từ khoá chủ đề, rồi theo sách của đoạn đọc (Thi-thiên → thơ ca, Phúc Âm → Ga-li-lê…). Góc máy, ánh sáng, hậu cảnh, bố cục luân phiên theo ngày + chủ đề của chương trình; "Tạo lại prompt" sang biến thể kế. Cảnh ảnh chính đã dùng ghi ở `programs/<dir>/anh-prompt.json`; chương trình sau tránh cảnh của 6 chương trình gần nhất (có AI: gửi danh sách đó để AI không vẽ na ná, nhiệt độ 0,8). Làm tay cũng vậy: đừng dùng lại cảnh và ánh sáng của tuần trước.
+
 **Dịp lễ** (Giáng Sinh, Thương khó, Phục Sinh, Tết, Tạ ơn…): `library/mua-le.yaml` — từ khoá, khoảng ngày (theo tháng, theo Phục Sinh, theo Tết), motifs, màu, điều cần tránh, bảng màu slide. Tự nhận diện theo ngày + chủ đề/tên bài hát (`server/seasons.js`); `program.json` ghi `"season": "<id>"` hoặc `"none"` để chọn tay, `"imageNote"` cho ý thêm. Thêm dịp mới chỉ cần thêm mục vào file yaml.
 
 Chọn `palette.accent` (màu chữ nhấn) hợp với ảnh: nền ấm/vàng → accent vàng kim nhạt `F2C46D`; nền xanh lạnh → vàng ấm `E9C46A`; nền đỏ/đất → kem `F6E7C1`. Chữ chính luôn trắng — biến thể nền đã được làm tối để đảm bảo tương phản.
 
 ## Điều chỉnh thường gặp
 
-- Cỡ chữ, số dòng/slide, độ mờ/tối nền, viết hoa tựa: `config/hoi-thanh.yaml` (người dùng chốt: lời bài hát **70pt** tối đa 4 dòng/slide; Kinh Thánh & đối đáp **75→65pt**, thông báo **60→55pt** — tự chọn cỡ lớn nhất mà hiện trọn nội dung, xem `fitBlock()`; vùng chữ tính có chừa lề + khoảng sau đoạn, đã đo thực tế trên Keynote; **mọi tựa viết HOA** — `uppercaseTitles: true`). Trong `program.json` cứ ghi tựa bình thường, script tự viết hoa.
+- Cỡ chữ, số dòng/slide, độ mờ/tối nền, viết hoa tựa: `config/hoi-thanh.yaml` (người dùng chốt: lời bài hát **70pt** tối đa 4 dòng/slide; Kinh Thánh **75→65pt**, đối đáp **75→60pt** (4–5 dòng/slide), thông báo **60→55pt** — tự chọn cỡ lớn nhất mà hiện trọn nội dung, xem `fitBlock()`; vùng chữ tính có chừa lề + khoảng sau đoạn, đã đo thực tế trên Keynote; **mọi tựa viết HOA** — `uppercaseTitles: true`). Trong `program.json` cứ ghi tựa bình thường, script tự viết hoa.
 - Font: Playfair Display (tiêu đề) + Be Vietnam Pro (nội dung); slide đặc trưng có thể dùng Cormorant Garamond / Montserrat. File ở `assets/fonts/` — **phải cài trên máy chiếu**. **Chỉ dùng font TĨNH** (mỗi độ đậm 1 file, vd `Montserrat-Bold.ttf`), không dùng file `[wght]` (variable) — hệ điều hành đăng ký sai tên họ → PowerPoint/Keynote thay font khác. Thêm font mới: tải bản tĩnh (Google Fonts CSS API với UA cũ trả về .ttf tĩnh), kiểm tra đủ dấu tiếng Việt, thêm vào `measure.js` (FILES) và `config fonts.available`.
 - **Ngắt dòng** (`balance()` trong build.js) là quy hoạch động trên toàn đoạn, số dòng ít nhất, chọn chỗ ngắt có chi phí nhỏ nhất: các dòng đều nhau; thưởng ngắt sau dấu câu / trước hư từ / trước danh xưng viết hoa; phạt hư từ cuối dòng ("của", "và"…), mẩu ngắn treo sau dấu câu ("lên, tay"), dòng 1 chữ. **Không bao giờ tách**: danh xưng/tên riêng viết hoa liền nhau ("Đức Giê-hô-va", "Đức Chúa Trời"), số câu với chữ sau nó, và từ ghép trong `COMPOUNDS` ("công tác", "bênh vực", "tay hữu"…). Thấy từ ghép bị tách trong slide → thêm vào `COMPOUNDS` rồi dựng lại. "(Sê-la)" và mẩu 1 chữ tự dính vào mệnh đề trước khi chia slide Kinh Thánh.
 - Ngắt dòng/chia slide dùng **bề rộng thật của chữ** đo từ file font (`measure.js`, opentype.js) và chiều cao dòng theo metrics font — không đếm ký tự. Keynote đôi khi giữ cache font cũ sau khi thay font (hiện font thay thế dù file đúng): kiểm chứng bằng `qlmanage -t -s 1600 -o <dir> file.pptx` (Quick Look render slide 1); khởi động lại máy là hết.
@@ -176,7 +178,7 @@ Chọn `palette.accent` (màu chữ nhấn) hợp với ảnh: nền ấm/vàng 
 - **Mục cầu nguyện chỉ có 1 slide tựa** (người dùng đã bỏ slide tĩnh nền đen sau tựa — không thêm lại).
 - **Tựa có dấu gạch** ("Thông báo – Cảm tạ – Cầu thay", "Cầu nguyện chung - Hát tôn vinh"): khi phải xuống dòng, script ngắt ở dấu gạch ĐẦU TIÊN và bỏ dấu đó → "THÔNG BÁO" / "CẢM TẠ – CẦU THAY". Tựa ưu tiên ít dòng (thu nhỏ tới 80% trước khi xuống thêm dòng).
 - **Thư mục ảnh đặc trưng còn trống**: mỗi nhóm có `assets/backgrounds/<nhóm>/prompt.md` (3 prompt gợi ý) — nhắc người dùng khi slide đặc trưng đang dùng nền chủ đề.
-- **Mục "Thư viện" trong noi-dung.md** (`## Thư viện: <id> (Tên)`): `import-noi-dung.js` lưu vào `library/noi-dung/<id>.md` để các tuần sau tự dùng.
+- **Mục đọc** (`reading`): chỉ Kinh Thánh Đối Đáp có slide lời (từ `lines`; thiếu → slide `[THIẾU]`). Mục đọc khác (Tín điều) và slide kết (Chúc phước, Thông công) chỉ có tựa, trừ khi chương trình tự ghi `lines`/`text`.
 - **Kinh Thánh**: thứ tự ưu tiên = (1) mỗi câu 1 slide → (2) chữ to nhất có thể (75pt) → (3) thu nhỏ dần tới 65pt (giãn dòng 1.0, rồi 0.92) để câu khỏi sang trang → (4) chỉ khi 65pt vẫn không vừa mới tách câu ở dấu câu, nối "…". Lề Kinh Thánh hẹp (0,35in).
 
 ## Phong cách thiết kế (design)

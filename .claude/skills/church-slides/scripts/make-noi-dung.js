@@ -4,12 +4,10 @@
 // KHÔNG ghi đè file đã có: nếu noi-dung.md tồn tại, chỉ in ra các mục còn thiếu tiêu đề trong file.
 const fs = require("fs");
 const path = require("path");
-const H = require("./headings"); // định dạng tiêu đề + thư viện: dùng chung với lookup-db.js / import-noi-dung.js
+const H = require("./headings"); // định dạng tiêu đề: dùng chung với lookup-db.js / import-noi-dung.js
 
 const dir = path.resolve(process.argv[2] || ".");
 const prog = JSON.parse(fs.readFileSync(path.join(dir, "program.json"), "utf8"));
-const root = H.findRoot(dir);
-const libMissing = (id) => H.libMissing(root, id);
 
 const out = [];
 const headings = [];
@@ -21,23 +19,22 @@ out.push(
   "  Có \"Thứ tự: C1, ĐK, C2, ĐK\" thì theo thứ tự đó.",
   "- Bài đã có file .pptx: bỏ vào thư mục bai-hat/ (đặt tên theo tựa bài) và để trống mục ở đây.",
   "- Kinh Thánh: mỗi câu bắt đầu bằng số câu; ghi tên bản dịch trong ngoặc ở tiêu đề.",
-  "- Mục \"Thư viện\": dán 1 lần, lần sau tự dùng lại (lưu vào library/noi-dung/).",
+  "- Kinh Thánh Đối Đáp: tự lấy nguyên văn từ CSDL bài hát. Tín điều, Chúc phước chỉ có slide tựa (không cần dán).",
   "- Mục có dòng <!-- csdl:... --> được tự điền từ CSDL bài hát: xem lại cho đúng bài; muốn đổi thì dán lời của bạn đè lên (nội dung bạn dán luôn được ưu tiên).",
   ""
 );
 
-const seenLib = new Set();
 for (const it of prog.items || []) {
   if (it.titleOnly) continue; // chỉ slide tựa → không cần dán lời/nội dung
   if (it.kind === "song") {
-    const h = H.headingFor(it, root);
+    const h = H.headingFor(it);
     headings.push(h);
     out.push(h);
     if (it.lyrics || it.pptx) out.push("✅ đã có lời — không cần dán (dán lại ở đây nếu muốn thay)");
     else out.push("", "");
     out.push("");
   } else if (it.kind === "scripture") {
-    const h = H.headingFor(it, root);
+    const h = H.headingFor(it);
     headings.push(h);
     out.push(h);
     if (it.verses?.length) out.push("✅ đã có nội dung");
@@ -46,17 +43,14 @@ for (const it of prog.items || []) {
       out.push(m ? `${m[1]} ` : "", "");
     }
     out.push("");
-  } else if ((it.kind === "reading" || it.kind === "closing") && it.content && !seenLib.has(it.content)) {
-    seenLib.add(it.content);
-    if (!libMissing(it.content)) continue; // thư viện đã có → không cần dán
-    const h = H.headingFor(it, root);
+  } else if (H.doiDapNumber(it)) {
+    const h = H.headingFor(it);
     headings.push(h);
     out.push(h);
-    out.push(it.kind === "reading"
-      ? "(đọc đối đáp: mỗi dòng bắt đầu \"HD:\" người hướng dẫn hoặc \"HT:\" Hội Thánh; dòng trống = sang slide mới)"
-      : "(dòng cuối có thể là tham chiếu, bắt đầu bằng \"— \")", "", "");
+    if (it.lines?.length) out.push("✅ đã có nội dung");
+    else out.push("(đọc đối đáp: mỗi dòng bắt đầu \"HD:\" người hướng dẫn hoặc \"HT:\" Hội Thánh; dòng trống = sang slide mới)", "", "");
   } else if (it.kind === "sermon") {
-    const h = H.headingFor(it, root);
+    const h = H.headingFor(it);
     headings.push(h);
     out.push(h, "(vd: I. Ý thứ nhất — Giăng 3:16)", "", "");
   }

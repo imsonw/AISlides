@@ -1,6 +1,5 @@
 import type {
   ContentSource,
-  LibraryItem,
   Program,
   ProgramItem,
   ProgramType,
@@ -355,10 +354,14 @@ function buildItemFromText(
   };
 }
 
-export function getItemSourceStatus(
-  item: ProgramItem,
-  libraryItems: LibraryItem[]
-): { source: ContentSource; summary: string } {
+/** Số bài Kinh Thánh Đối Đáp của mục reading; không phải Đối Đáp → null (giống doiDapNumber trong headings.js của lõi). */
+export function doiDapNumber(it: ProgramItem): number | null {
+  if (it.kind !== "reading") return null;
+  const m = /doi-?dap-(\d+)$/i.exec(it.content || "") || /(?:đối đáp|doi dap)\D*(\d+)/i.exec(it.title || "");
+  return m ? Number(m[1]) : null;
+}
+
+export function getItemSourceStatus(item: ProgramItem): { source: ContentSource; summary: string } {
   if (item.titleOnly) {
     return { source: "titleOnly", summary: "Chỉ slide tựa" };
   }
@@ -385,23 +388,18 @@ export function getItemSourceStatus(
     }
     return { source: "missing", summary: "Chưa có câu Kinh Thánh" };
   }
-  if (item.kind === "reading" || item.kind === "closing") {
-    if (item.lines?.length || item.text) {
-      return { source: "manual", summary: "Nội dung dán tay" };
+  if (item.kind === "reading") {
+    if (item.lines?.length) {
+      const n = item.lines.filter((l) => l.trim()).length;
+      return { source: item._source === "db" ? "db" : "manual", summary: `${n} dòng đọc` };
     }
-    if (item.content) {
-      const lib = libraryItems.find((l) => l.id === item.content);
-      if (lib && !lib.isMissing) {
-        return { source: "library", summary: `Thư viện: ${lib.title}` };
-      }
-      if (item.kind === "closing") {
-        return { source: "missing", summary: `Thư viện ${item.content} trống` };
-      }
-      return { source: "missing", summary: `Chưa có ${item.content}` };
-    }
-    return item.kind === "closing"
-      ? { source: "none", summary: "Slide kết" }
-      : { source: "missing", summary: "Chưa có nội dung đọc" };
+    // Đối Đáp chưa tra được; mục đọc khác (Tín điều…) Hội Thánh đọc thuộc lòng → chỉ slide tựa
+    return doiDapNumber(item)
+      ? { source: "missing", summary: "Chưa có lời Đối Đáp" }
+      : { source: "titleOnly", summary: "Chỉ slide tựa" };
+  }
+  if (item.kind === "closing") {
+    return item.text ? { source: "manual", summary: "Nội dung dán tay" } : { source: "none", summary: "Slide kết" };
   }
   if (item.kind === "announcements") {
     if (item.announcements && item.announcements.length > 0) {
@@ -447,38 +445,9 @@ export function estimateItemSlides(item: ProgramItem): number {
   return 1;
 }
 
-export function buildNoiDungMd(program: Program, libraryItems: LibraryItem[]): string {
-  const out: string[] = [`# Nội dung — ${program.title || ""} ${program.date || ""}`.trim(), ""];
-  const seenLib = new Set<string>();
-
-  for (const it of program.items || []) {
-    if (it.titleOnly) continue;
-    if (it.kind === "song") {
-      out.push(`## ${it.label ? it.label + " - " : ""}${it.title}`);
-      if (it.lyrics) {
-        out.push(lyricsToEditableText(it.lyrics));
-      } else {
-        out.push("");
-      }
-      out.push("");
-    } else if (it.kind === "scripture") {
-      out.push(`## Kinh Thánh - ${it.ref || it.title} (${it.version || "Bản Truyền Thống 1925"})`);
-      if (it.verses?.length) {
-        out.push(versesToEditableText(it.verses));
-      } else {
-        out.push("");
-      }
-      out.push("");
-    } else if ((it.kind === "reading" || it.kind === "closing") && it.content && !seenLib.has(it.content)) {
-      seenLib.add(it.content);
-      const lib = libraryItems.find((l) => l.id === it.content);
-      if (lib && !lib.isMissing && !it.lines?.length && !it.text) continue;
-      out.push(`## Thư viện: ${it.content} (${it.subtitle || it.title})`);
-      if (it.lines?.length) out.push(it.lines.join("\n"));
-      else if (it.text) out.push(it.text);
-      else out.push("");
-      out.push("");
-    }
-  }
-  return out.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
+/** Tựa trong CSDL viết HOA ("QUANH ĐÊM LUÔN NGÀY") → "Quanh Đêm Luôn Ngày", giữ đúng danh xưng. */
+export function titleFromDb(t: string): string {
+  return fixDivineNames(
+    t.toLocaleLowerCase("vi").replace(/(^|\s)(\p{L})/gu, (_m, a: string, b: string) => a + b.toLocaleUpperCase("vi"))
+  );
 }

@@ -59,8 +59,8 @@ test("mọi bảng màu đủ tương phản giữa màu nhấn và nền", () =
   const src = fs.readFileSync(path.join(ROOT, "web/src/data/defaults.ts"), "utf8");
   const start = src.indexOf("export const PALETTE_PRESETS");
   const block = src.slice(start, src.indexOf("\n];", start));
-  const pairs = [...block.matchAll(/name: "([^"]+)", accent: "([0-9A-F]{6})", base: "([0-9A-F]{6})"/g)];
-  assert.ok(pairs.length >= 12, `có ${pairs.length} bảng màu`);
+  const pairs = [...block.matchAll(/name: "([^"]+)",[^}]*?accent: "([0-9A-F]{6})", base: "([0-9A-F]{6})"/g)];
+  assert.ok(pairs.length >= 6, `có ${pairs.length} bảng màu`);
   const lum = (hex) => {
     const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];

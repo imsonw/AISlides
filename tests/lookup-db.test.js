@@ -1,5 +1,5 @@
 // Tự tra CSDL: so với "bản chuẩn" là lời người dùng đã dán tay ở chương trình 29/11 (tests/fixtures/golden-2026-11-29.json),
-// và các ca lỗi dữ liệu thật (Giăng 3:25-30 dính [note]; Đối Đáp 26 bị cắt hàng bằng "…"). Bỏ qua nếu chưa có data/tccd.db.
+// và các ca lỗi dữ liệu thật (Giăng 3:25-30 dính [note]). Đối Đáp: xem doi-dap.test.js. Bỏ qua nếu chưa có data/tccd.db.
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -52,24 +52,6 @@ test("Giăng 3:25-30: không còn chú thích [note] trong câu 28", opt, () => 
   } finally { t.cleanup(); }
 });
 
-test("Đối Đáp số 26: câu bị cắt bằng … được ghép lại (không còn hàng mở đầu bằng …)", opt, () => {
-  const id = "kinh-thanh-doi-dap-26";
-  const t = tempProgram("dd", { type: "tho-phuong", date: "2026-01-01", title: "Thử", items: [{ kind: "reading", title: "Kinh Thánh đối đáp số 26", subtitle: "Phục Sự Chúa", content: id }] });
-  try {
-    run(path.join(SCRIPTS, "make-noi-dung.js"), [t.dir]);
-    // make-noi-dung không tạo khối nếu thư viện đã có → tự thêm tiêu đề để thử lookup
-    const mdFile = path.join(t.dir, "noi-dung.md");
-    if (!fs.readFileSync(mdFile, "utf8").includes("## Thư viện: " + id)) fs.appendFileSync(mdFile, `\n## Thư viện: ${id} (Phục Sự Chúa)\n`);
-    const r = run(path.join(SCRIPTS, "lookup-db.js"), [t.dir, "--only", "doi-dap-26"]);
-    assert.ok(/Đối Đáp số 26/.test(r.out), r.out);
-    const body = fs.readFileSync(mdFile, "utf8").split("## Thư viện: " + id)[1];
-    const lines = body.split("\n").filter((l) => /^(HD|HT):/.test(l));
-    assert.ok(lines.length >= 14, `quá ít dòng: ${lines.length}`);
-    assert.ok(lines.every((l) => !/^(HD|HT):\s*(…|\.\.\.)/.test(l)), "còn hàng mở đầu bằng …");
-    assert.ok(lines.some((l) => l.includes("luôn, vì biết rằng công khó")), "không thấy câu đã ghép");
-  } finally { t.cleanup(); }
-});
-
 test("số bài không khớp tựa → không điền, báo ⚠️ (chống gõ nhầm số)", opt, () => {
   const { t, prog, lookup } = pipeline([{ kind: "song", label: "Thánh ca 26", title: "Một Bài Không Có Thật Xyz" }]);
   try {
@@ -94,4 +76,36 @@ test("nội dung đã dán/sửa tay không bao giờ bị CSDL ghi đè", opt, 
 test("lint-db: dữ liệu (bản 1925, bài hát, Đối Đáp) sạch sau khi làm sạch", opt, () => {
   const r = run(path.join(SCRIPTS, "lint-db.js"), ["--quick"]);
   assert.strictEqual(r.code, 0, r.out);
+});
+
+// Thiếu số thứ tự sách → mặc định sách thứ nhất (người dùng chọn quy tắc này); sai tham chiếu → báo kèm "Gợi ý: ..."
+test("Kinh Thánh 'Cô-rinh-tô 13:4-7' thiếu I/II → mặc định I Cô-rinh-tô, sửa tham chiếu (cả câu gốc), điền đủ câu", opt, () => {
+  const { t, prog, lookup } = pipeline([
+    { kind: "scripture", title: "Đọc Kinh Thánh", ref: "Cô rinh tô 13:4-7", keyVerse: { ref: "Cô-rinh-tô 13:4", text: "" } },
+  ]);
+  try {
+    const it = prog.items[0];
+    assert.strictEqual(it.ref, "I Cô-rinh-tô 13:4-7");
+    assert.strictEqual(it.keyVerse.ref, "I Cô-rinh-tô 13:4");
+    assert.deepStrictEqual(it.verses.map((v) => v.n), [4, 5, 6, 7]);
+    assert.match(lookup, /MẶC ĐỊNH.*"II Cô-rinh-tô 13:4-7"/);
+  } finally { t.cleanup(); }
+});
+
+test("Kinh Thánh sai tham chiếu → báo lỗi kèm gợi ý tham chiếu đúng", opt, () => {
+  const cases = [
+    ["Giăng 3", /thiếu số câu.*Gợi ý: "Giăng 3:1"/],
+    ["Giăng 3.16", /Gợi ý: "Giăng 3:16"/],
+    ["Ê-phê-xô 2:8", /không tìm thấy sách "Ê-phê-xô".*Gợi ý: "Ê-phê-sô 2:8"/],
+    ["Giăng 30:1", /không có đoạn 30 \(sách có 21 đoạn\).*Gợi ý: "Giăng 21:1"/],
+    ["Giăng 3:99", /chỉ có câu 1–36/],
+  ];
+  const { t, lookup } = pipeline(cases.map(([ref]) => ({ kind: "scripture", title: "Đọc Kinh Thánh", ref })));
+  try {
+    for (const [ref, re] of cases) {
+      const line = lookup.split("\n").find((l) => l.includes(`Kinh Thánh ${ref}:`));
+      assert.ok(line, `${ref}: không thấy dòng báo`);
+      assert.match(line, re, `${ref}: ${line}`);
+    }
+  } finally { t.cleanup(); }
 });

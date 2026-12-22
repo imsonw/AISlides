@@ -2,7 +2,7 @@ import { BookmarkPlus, Check, ImageIcon, Library, Loader2, Upload, Wand2, X } fr
 import { useEffect, useState } from "react";
 import { VI, fmt } from "../../i18n/vi";
 import * as api from "../../services/api";
-import { PALETTE_PRESETS, suggestPalettes } from "../../data/defaults";
+import { PALETTE_PRESETS, autoPalette, isPaletteAuto, suggestPalettes } from "../../data/defaults";
 import type { Program, ProgramPalette, SeasonInfo, SlideDesign } from "../../types";
 import { Segmented } from "./ItemRow";
 
@@ -44,8 +44,9 @@ export function ThemePanel({
   const W = VI.ws;
   const accent = `#${pal.accent}`;
   const base = `#${pal.base}`;
+  // chọn tay → tắt chế độ tự động
   const setPal = (patch: Partial<ProgramPalette>) =>
-    onChangeProgram({ ...program, palette: { ...pal, ...patch } });
+    onChangeProgram({ ...program, paletteAuto: false, palette: { ...pal, ...patch } });
 
   // nút biểu tượng + chữ nhỏ bên dưới
   const isOn = (p: { accent: string; base: string }) =>
@@ -75,7 +76,10 @@ export function ThemePanel({
   useEffect(() => {
     let alive = true;
     const t = setTimeout(() => {
-      api.detectSeasons(program).then((r) => alive && setSeasonInfo(r)).catch(() => {});
+      api
+        .detectSeasons(program)
+        .then((r) => alive && setSeasonInfo(r))
+        .catch(() => alive && setSeasonInfo({ seasons: [], detected: null }));
     }, 400);
     return () => {
       alive = false;
@@ -84,23 +88,20 @@ export function ThemePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seasonKey]);
   const seasonPick = program.season || "auto";
-  const detectedName = seasonInfo?.seasons.find((x) => x.id === seasonInfo.detected?.id)?.name;
-  // bảng màu gợi ý: bảng màu của dịp đang dùng (nếu có) đứng đầu, rồi gợi ý theo từ khoá/tháng
   const activeSeason = seasonInfo?.seasons.find((x) => x.id === (seasonPick === "auto" ? seasonInfo.detected?.id : seasonPick));
-  const suggested = (() => {
-    const base = suggestPalettes(program);
-    const sp = seasonPick !== "none" && activeSeason?.palette;
-    if (!sp) return base;
-    const same = (p: { accent: string; base: string }) => p.accent.toUpperCase() === sp.accent.toUpperCase() && p.base.toUpperCase() === sp.base.toUpperCase();
-    return [{ name: activeSeason.name, ...sp }, ...base.filter((p) => !same(p))].slice(0, 3);
-  })();
-  const chip = (on: boolean) =>
-    `h-7 rounded-full border px-2.5 text-[12px] font-medium ${
-      on
-        ? "border-[var(--gold-primary)] bg-[var(--gold-primary)] text-white"
-        : "border-[var(--border-strong)] bg-[var(--bg-paper)] text-[var(--text-body)] hover:border-[var(--gold-primary)]"
-    }`;
-
+  const seasonId = seasonPick === "none" ? null : activeSeason?.id || null;
+  // bảng màu hợp chủ đề: dịp lễ đang dùng > từ khoá ở chủ đề / tiêu đề / tên mục > tháng
+  const suggested = suggestPalettes(program, seasonId);
+  const auto = isPaletteAuto(program);
+  const autoPick = autoPalette(program, seasonId);
+  // Tự động: đổi bảng màu theo gợi ý đứng đầu (đợi nhận diện dịp xong để không nhảy màu hai lần)
+  useEffect(() => {
+    if (!auto || !seasonInfo || isOn(autoPick)) return;
+    onChangeProgram({ ...program, paletteAuto: true, palette: { ...pal, accent: autoPick.accent, base: autoPick.base } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, seasonInfo, autoPick.name]);
+  const current = PALETTE_PRESETS.find((p) => isOn(p));
+  const [customOpen, setCustomOpen] = useState(false);
   return (
     <div className="flex flex-col gap-5 p-4">
       {/* Phong cách */}
@@ -251,95 +252,93 @@ export function ThemePanel({
           {W.addExtraSlot}
         </button>
 
-        {/* Dịp cho ảnh AI + ý thêm */}
-        <div className="mt-1 flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-semibold" title={W.seasonHint}>
-            {W.seasonLabel}
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" title={W.seasonHint} aria-pressed={seasonPick === "auto"} onClick={() => onChangeProgram({ ...program, season: undefined })} className={chip(seasonPick === "auto")}>
-              {detectedName ? fmt(W.seasonAutoDetected, { name: detectedName }) : W.seasonAuto}
-            </button>
-            {(seasonInfo?.seasons || []).map((x) => (
-              <button key={x.id} type="button" aria-pressed={seasonPick === x.id} onClick={() => onChangeProgram({ ...program, season: x.id })} className={chip(seasonPick === x.id)}>
-                {x.name}
-              </button>
-            ))}
-            <button type="button" aria-pressed={seasonPick === "none"} onClick={() => onChangeProgram({ ...program, season: "none" })} className={chip(seasonPick === "none")}>
-              {W.seasonNone}
-            </button>
-          </div>
-          <input
-            type="text"
-            value={program.imageNote || ""}
-            onChange={(e) => onChangeProgram({ ...program, imageNote: e.target.value || undefined })}
-            placeholder={W.imageNotePlaceholder}
-            className="h-9 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-paper)] px-2.5 text-[12.5px]"
-          />
-        </div>
       </div>
 
-      {/* Bảng màu: gọn, ở cuối */}
+      {/* Bảng màu: một hàng ô màu chọn lọc; dấu chấm = hợp chủ đề */}
       <div className="flex flex-col gap-2">
-        <span className={HEAD}>{W.paletteTitle}</span>
-        {suggested.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[12px] font-semibold text-[var(--gold-ink)]">{W.paletteSuggest}</span>
-            {suggested.map((p) => (
+        <div className="flex items-center justify-between gap-2">
+          <span className={HEAD}>{W.paletteTitle}</span>
+          <button
+            type="button"
+            aria-pressed={auto}
+            title={W.paletteAutoHint}
+            onClick={() => onChangeProgram({ ...program, paletteAuto: !auto })}
+            className={`flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-semibold ${
+              auto
+                ? "border-[var(--gold-primary)] bg-[var(--bg-tint)] text-[var(--gold-ink)]"
+                : "border-[var(--border-strong)] bg-[var(--bg-paper)] text-[var(--text-muted)]"
+            }`}
+          >
+            {auto && <Check size={12} />}
+            {W.paletteAuto}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {PALETTE_PRESETS.map((p) => {
+            const hit = suggested.some((x) => x.name === p.name);
+            return (
               <button
                 key={p.name}
                 type="button"
+                title={`${p.name} — ${p.hint}${hit ? ` · ${W.paletteFits}` : ""}`}
+                aria-label={`${p.name} — ${p.hint}`}
                 aria-pressed={isOn(p)}
                 onClick={() => setPal({ accent: p.accent, base: p.base })}
-                className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-paper)] pr-2.5 pl-1 text-[12px] font-medium"
-                style={{ boxShadow: isOn(p) ? "0 0 0 2px var(--gold-primary)" : "none" }}
+                className="relative rounded-full"
+                style={{ boxShadow: isOn(p) ? "0 0 0 2px var(--bg-paper), 0 0 0 4px var(--gold-primary)" : "none" }}
               >
-                {swatch(p, 24)}
-                {p.name}
+                {swatch(p, 30)}
+                {hit && (
+                  <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-paper)] bg-[var(--gold-primary)]" />
+                )}
               </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center justify-between gap-2 text-[12px]">
+          <span className="min-w-0 truncate text-[var(--text-body)]">
+            {current ? (
+              <>
+                <b className="font-semibold">{current.name}</b>
+                <span className="text-[var(--text-muted)]"> · {current.hint}</span>
+              </>
+            ) : (
+              <span className="text-[var(--text-muted)]">{W.paletteCustom}</span>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCustomOpen((v) => !v)}
+            className="shrink-0 text-[11.5px] font-semibold text-[var(--gold-primary)] hover:underline"
+          >
+            {customOpen ? W.paletteCustomClose : W.paletteCustomOpen}
+          </button>
+        </div>
+        {customOpen && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ["accent", W.accent, accent],
+                ["base", W.fallbackBg, base],
+              ] as const
+            ).map(([key, label, color]) => (
+              <label
+                key={key}
+                title={`${label} ${color.toUpperCase()}`}
+                className="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-paper)] px-2 text-[12px] text-[var(--text-body)]"
+              >
+                <span className="h-4 w-4 rounded-[4px] border border-black/10" style={{ background: color }} />
+                {label}
+                <input
+                  type="color"
+                  value={color}
+                  onChange={(e) => setPal({ [key]: e.target.value.slice(1).toUpperCase() })}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+              </label>
             ))}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {PALETTE_PRESETS.map((p) => (
-            <button
-              key={p.name}
-              type="button"
-              title={p.name}
-              aria-label={p.name}
-              aria-pressed={isOn(p)}
-              onClick={() => setPal({ accent: p.accent, base: p.base })}
-              className="rounded-full"
-              style={{ boxShadow: isOn(p) ? "0 0 0 2px var(--bg-paper), 0 0 0 4px var(--gold-primary)" : "none" }}
-            >
-              {swatch(p, 32)}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-
-          {(
-            [
-              ["accent", W.accent, accent],
-              ["base", W.fallbackBg, base],
-            ] as const
-          ).map(([key, label, color]) => (
-            <label
-              key={key}
-              title={`${label} ${color.toUpperCase()}`}
-              className="relative flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-paper)] px-2 text-[12px] text-[var(--text-body)]"
-            >
-              <span className="h-4 w-4 rounded-[4px] border border-black/10" style={{ background: color }} />
-              {label}
-              <input
-                type="color"
-                value={color}
-                onChange={(e) => setPal({ [key]: e.target.value.slice(1).toUpperCase() })}
-                className="absolute inset-0 cursor-pointer opacity-0"
-              />
-            </label>
-          ))}
-        </div>
       </div>
     </div>
   );

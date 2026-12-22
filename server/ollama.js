@@ -17,7 +17,7 @@ const { alignWithSource } = require("./program-source");
 const { applyKeyVerse } = require("./key-verse");
 const { getAiProfile } = require("./ai-profiles");
 const { resolveSeason } = require("./seasons");
-const { IMAGE_STYLES, assembleBackgroundPrompt, fallbackFields, slotRole } = require("./image-prompt");
+const { IMAGE_STYLES, assembleBackgroundPrompt, fallbackFields, slotRole, pickVariation, compositionFor } = require("./image-prompt");
 
 const OLLAMA_MODEL = getActiveModel();
 const NUM_CTX = parseInt(process.env.OLLAMA_NUM_CTX || "4096", 10);
@@ -195,7 +195,7 @@ function parseProgramFallback(rawText, style = "co-dien", standardItems = []) {
   const prog = {
     type,
     date: new Date().toISOString().slice(0, 10),
-    title: type === "truyen-giang" ? "CHƯƠNG TRÌNH THÁNH NHẠC VÀ CHIA SẺ NIỀM TIN" : "LỄ THỜ PHƯỢNG CHÚA",
+    title: type === "truyen-giang" ? "Chương trình Thánh nhạc & Chia sẻ niềm tin" : "LỄ THỜ PHƯỢNG CHÚA",
     theme: "",
     keyVerseRef: "",
     speakerLabel: type === "truyen-giang" ? "Diễn giả" : "Giảng lời Chúa",
@@ -444,14 +444,15 @@ function fallbackIdeaVi({ program, season, style, role, coverOnly }) {
   return parts.join(", ") + ".";
 }
 
-function buildFallbackBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText = false }) {
+function buildFallbackBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText = false, variant = 0, recentScenes = [] }) {
   const ctx = backgroundPromptContext({ program, slotIndex, openingHasText });
-  const fields = fallbackFields({ program, slotIndex, season: ctx.season });
+  const fields = fallbackFields({ program, slotIndex, season: ctx.season, variant, recentScenes });
   return {
     ideaVi: fallbackIdeaVi({ program, ...ctx }),
     promptEn: assembleBackgroundPrompt({ program, slotIndex, openingHasText, season: ctx.season, fields }),
     palette: ctx.palette,
     season: ctx.season ? { id: ctx.season.id, name: ctx.season.name } : null,
+    sceneEn: fields.sceneBase,
   };
 }
 
@@ -460,11 +461,15 @@ async function generateBackgroundPrompt({
   slotIndex = 0,
   openingHasText = false,
   refImageBase64 = null,
+  variant = 0,
+  recentScenes = [],
   logger,
 }) {
   const isMain = slotIndex === 0;
   const ctx = backgroundPromptContext({ program, slotIndex, openingHasText });
-  const fallbackPrompt = () => buildFallbackBackgroundPrompt({ program, slotIndex, openingHasText });
+  const fallbackPrompt = () => buildFallbackBackgroundPrompt({ program, slotIndex, openingHasText, variant, recentScenes });
+  // hướng gợi ý luân phiên (góc máy, ánh sáng, cảnh mẫu) để mỗi chương trình / mỗi lần "Tạo lại" một hướng khác
+  const vr = pickVariation({ program, season: ctx.season, variant, recentScenes });
 
   const status = await getAiStatus();
   if (!status.ready) {
@@ -478,9 +483,11 @@ async function generateBackgroundPrompt({
 Chất liệu ảnh đã chọn: ${style.medium}.
 Ô ảnh: ${role.en}${isMain ? "" : " — giữ CÙNG nhân vật, trang phục, bối cảnh với ảnh chính, chỉ đổi góc nhìn/khoảnh khắc"}.
 ${season ? `Dịp: ${season.nameEn}. Có thể dùng các hình ảnh: ${(season.motifs || []).join("; ")}. Tránh: ${(season.avoid || []).join(", ")}.` : "Không có dịp lễ đặc biệt."}
+Hướng gợi ý lần này (theo nếu hợp, đổi nếu không hợp đoạn Kinh Thánh): góc máy "${vr.view}"; ánh sáng "${vr.light}"${vr.scene ? `; một cảnh tham khảo: "${vr.scene}"` : ""}.${recentScenes.length ? `\nCảnh các chương trình gần đây — KHÔNG lặp lại hoặc vẽ na ná:\n${recentScenes.slice(0, 6).map((x) => `- ${x}`).join("\n")}` : ""}
 
 Quy tắc:
-- Cảnh lấy từ đoạn Kinh Thánh / chủ đề / câu gốc: nhân vật Kinh Thánh, nơi chốn, biểu tượng cụ thể (vd người chăn chiên, con đường, đồi, đống đá ghi nhớ…), không chung chung.
+- Cảnh lấy từ đoạn Kinh Thánh / chủ đề / câu gốc: nhân vật, nơi chốn, đồ vật, biểu tượng CỤ THỂ của chính đoạn đó, không chung chung. Tránh hình sáo mòn lặp lại tuần nào cũng có (tia sáng xuyên mây, đồi sương mù) trừ khi đoạn Kinh Thánh nói đến.
+- Có thể chọn cảnh không có người (chỉ đồ vật/phong cảnh) nếu hợp hơn.
 - Người trong ảnh nhìn từ phía sau hoặc nghiêng, không thấy rõ mặt; không bao giờ vẽ mặt Chúa Giê-xu.
 - Không có chữ, biển hiệu, sách mở có chữ trong cảnh.
 - Không nói về vị trí trái/phải hay bảng màu (hệ thống tự thêm).
@@ -522,6 +529,7 @@ Trả về JSON:
         { role: "user", content: userMsg },
       ],
       images: !isMain && refImageBase64 && profile.supportsVision ? [refImageBase64] : undefined,
+      temperature: 0.8, // ý tưởng ảnh cần đa dạng (các lệnh khác giữ nhiệt độ thấp của hồ sơ AI)
       validate: (obj) => {
         if (!obj || str(obj.scene).length < 15) throw new Error("thiếu scene.");
         return {
@@ -536,11 +544,13 @@ Trả về JSON:
       },
       logger,
     });
+    const full = { ...fields, view: vr.view, composition: compositionFor(fields.scene, vr.compositionSeed) };
     return {
       ideaVi: fields.ideaVi || fallbackIdeaVi({ program, ...ctx }),
-      promptEn: assembleBackgroundPrompt({ program, slotIndex, openingHasText, season, fields }),
+      promptEn: assembleBackgroundPrompt({ program, slotIndex, openingHasText, season, fields: full }),
       palette: ctx.palette,
       season: season ? { id: season.id, name: season.name } : null,
+      sceneEn: fields.scene,
     };
   } catch (err) {
     logger?.warn(`AI tạo ý tưởng ảnh lỗi (${err.message}), ghép prompt theo khung chuẩn.`);

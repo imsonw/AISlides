@@ -1,15 +1,14 @@
 #!/usr/bin/env node
-// Đọc noi-dung.md và ghép lời bài hát / Kinh Thánh vào program.json (theo tên bài).
-//   node import-noi-dung.js programs/<dir> [--ghi-de-thu-vien]   (mặc định KHÔNG ghi đè file thư viện đã có nội dung)
+// Đọc noi-dung.md và ghép lời bài hát / Kinh Thánh / Kinh Thánh Đối Đáp vào program.json (theo tên bài, tham chiếu, số bài).
+//   node import-noi-dung.js programs/<dir>
 // Hỗ trợ nhãn đoạn: [C1] [ĐK] | "Câu 1:" "Điệp khúc:" "ĐK:" | không nhãn (cả bài = 1 đoạn).
 // "Thứ tự:" tuỳ chọn — không có thì lấy theo thứ tự xuất hiện (điệp khúc chép lặp lại vẫn đúng).
 // Chỉ sửa định dạng, KHÔNG sửa chữ: bỏ khoảng trắng thừa, Ð (U+00D0) → Đ, tách 2 câu chung 1 dòng.
 const fs = require("fs");
 const path = require("path");
 const { fixNames, findAmbiguous } = require("./divine-names");
-const H = require("./headings"); // định dạng tiêu đề + thư viện: dùng chung với make-noi-dung.js / lookup-db.js
+const H = require("./headings"); // định dạng tiêu đề: dùng chung với make-noi-dung.js / lookup-db.js
 
-const GHI_DE_THU_VIEN = process.argv.includes("--ghi-de-thu-vien"); // mặc định KHÔNG ghi đè thư viện đã có nội dung
 const dir = path.resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || ".");
 const progFile = path.join(dir, "program.json");
 const prog = JSON.parse(fs.readFileSync(progFile, "utf8"));
@@ -98,6 +97,20 @@ function parseScripture(heading, lines) {
 const report = [];
 for (const b of blocks) {
   const content = b.lines.filter((l) => clean(l));
+  // "## Kinh Thánh Đối Đáp số <N> (Tựa)" → it.lines của mục reading cùng số (phải xét trước "## Kinh Thánh - <ref>")
+  const dd = H.DOI_DAP_HEADING.exec(b.heading);
+  if (dd) {
+    const it = prog.items.find((x) => H.doiDapNumber(x) === +dd[1]);
+    if (!it) { report.push(`⚠️  Không thấy mục Kinh Thánh Đối Đáp số ${dd[1]} trong chương trình`); continue; }
+    // bỏ dòng hướng dẫn "(…)" và "✅ đã có nội dung"; chỉ gộp khoảng trắng, KHÔNG sửa chữ
+    const body = b.lines.map((l) => l.replace(/\s+$/, "")).filter((l) => !/^\(.*\)$/.test(l.trim()) && !/^✅/.test(l.trim()));
+    while (body.length && !body[0].trim()) body.shift();
+    while (body.length && !body[body.length - 1].trim()) body.pop();
+    if (!body.length) { report.push(`·  ${it.title}: trống (giữ nguyên)`); continue; }
+    it.lines = body.map((l) => (l.trim() ? names(clean(l).replace(/^(HD|HT)\s*:\s*/i, (m, r) => r.toUpperCase() + ": "), it.title) : ""));
+    report.push(`✅ ${it.title}: ${it.lines.filter(Boolean).length} dòng`);
+    continue;
+  }
   if (/^Kinh Thánh\b/i.test(b.heading)) {
     const it = prog.items.find((x) => x.kind === "scripture" && b.heading.includes(x.ref));
     if (!it) { report.push(`⚠️  Không thấy mục Kinh Thánh khớp với "${b.heading}"`); continue; }
@@ -110,31 +123,8 @@ for (const b of blocks) {
     continue;
   }
   if (/^Giảng luận/i.test(b.heading)) continue;
-  // "## Thư viện: <id> (Tên)" → lưu vào library/noi-dung/<id>.md để dùng lại các tuần sau
-  const lib = H.LIB_HEADING.exec(b.heading);
-  if (lib) {
-    const body = b.lines.map((l) => l.replace(/\s+$/, "")).filter((l) => !/^\(.*\)$/.test(l.trim()));
-    while (body.length && !body[0].trim()) body.shift();
-    while (body.length && !body[body.length - 1].trim()) body.pop();
-    if (!body.length) { report.push(`·  Thư viện ${lib[1]}: trống (giữ nguyên)`); continue; }
-    const root = H.findRoot(dir);
-    const title = (/\((.*)\)\s*$/.exec(b.heading) || [])[1] || lib[1];
-    const text = body.map((l) => (l.trim() ? names(clean(l).replace(/^(HD|HT)\s*:\s*/i, (m, r) => r.toUpperCase() + ": "), lib[1]) : ""));
-    const content = `---\ntitle: "${title}"\n---\n${text.join("\n")}\n`;
-    const libPath = H.libFile(root, lib[1]);
-    // Thư viện dùng chung cho mọi chương trình: file đã có nội dung thật thì KHÔNG ghi đè trừ khi người dùng yêu cầu rõ
-    if (fs.existsSync(libPath) && !H.libMissing(root, lib[1]) && !GHI_DE_THU_VIEN) {
-      const cur = fs.readFileSync(libPath, "utf8");
-      if (cur === content) { report.push(`·  Thư viện ${lib[1]}: đã có, nội dung giống hệt (không đổi)`); continue; }
-      const a = cur.split("\n"), n = content.split("\n"), diff = [];
-      for (let i = 0; i < Math.max(a.length, n.length) && diff.length < 4; i++) if ((a[i] || "") !== (n[i] || "")) diff.push(`   dòng ${i + 1}: "${(a[i] || "").slice(0, 60)}" → "${(n[i] || "").slice(0, 60)}"`);
-      report.push(`⚠️  Thư viện ${lib[1]}: đã có file library/noi-dung/${lib[1]}.md khác với mục này trong noi-dung.md — GIỮ NGUYÊN file thư viện. Khác ở:`, ...diff, `   Muốn thay bằng nội dung trong noi-dung.md: chạy lại với --ghi-de-thu-vien`);
-      continue;
-    }
-    fs.writeFileSync(libPath, content);
-    report.push(`✅ Thư viện ${lib[1]}: đã lưu ${text.filter(Boolean).length} dòng vào library/noi-dung/${lib[1]}.md`);
-    continue;
-  }
+  // định dạng cũ "## Thư viện: <id>" (đã bỏ thư viện nội dung: Đối Đáp tra CSDL, Tín điều/Chúc phước chỉ slide tựa)
+  if (/^Thư viện:/i.test(b.heading)) { report.push(`·  Bỏ qua mục cũ "${b.heading}" (không còn thư viện nội dung — chạy lookup-db.js để tra Đối Đáp)`); continue; }
   const title = b.heading.includes(" - ") ? b.heading.split(" - ").slice(1).join(" - ") : b.heading;
   const it = prog.items.find((x) => x.kind === "song" && norm(x.title) === norm(title))
     || prog.items.find((x) => x.kind === "song" && (norm(title).includes(norm(x.title)) || norm(x.title).includes(norm(title))));

@@ -1,6 +1,7 @@
-import { DEFAULT_CHURCH, DEFAULT_PALETTE } from "../data/defaults";
-import type { LibraryItem, PdfDeck, Program, ProgramItem, SlideDesign } from "../types";
-import { inferPerformerRole } from "./parser";
+import { DEFAULT_CHURCH, DEFAULT_PALETTE, DEFAULT_TITLE } from "../data/defaults";
+import type { PdfDeck, Program, ProgramItem, SlideDesign } from "../types";
+import { doiDapNumber, inferPerformerRole } from "./parser";
+import { packRows } from "./readingPack";
 
 export type SlideLayoutKind =
   | "opening"
@@ -91,7 +92,6 @@ function splitLyricsIntoChunks(lines: string[]): string[][] {
 
 export function buildPreviewSlides(
   program: Program,
-  libraryItems: LibraryItem[],
   bgUrls: string[] = [],
   church = DEFAULT_CHURCH
 ): PreviewSlide[] {
@@ -122,7 +122,7 @@ export function buildPreviewSlides(
     bgUrl: mainBg,
     openingHasText: textInMain,
     kicker: `${church.denomination} · ${church.branch}`,
-    subtitle: program.title || (program.type === "truyen-giang" ? "CHƯƠNG TRÌNH THÁNH NHẠC VÀ CHIA SẺ NIỀM TIN" : "LỄ THỜ PHƯỢNG CHÚA"),
+    subtitle: program.title || DEFAULT_TITLE[program.type === "truyen-giang" ? "truyen-giang" : "tho-phuong"],
     title: (program.theme || program.title || "CHƯƠNG TRÌNH").toLocaleUpperCase("vi"),
     footerRef: program.keyVerseRef,
     dateText: formatDateVi(program.date),
@@ -269,8 +269,9 @@ export function buildPreviewSlides(
       });
       if (it.titleOnly) continue;
 
-      const lib = it.content ? libraryItems.find((l) => l.id === it.content) : undefined;
-      const lines = it.lines?.length ? it.lines : lib && !lib.isMissing ? lib.body.split(/\r?\n/) : [];
+      const lines = it.lines || [];
+      // chỉ Kinh Thánh Đối Đáp có lời (CSDL / dán tay); mục đọc khác (Tín điều…) chỉ có slide tựa
+      if (!lines.length && !doiDapNumber(it)) continue;
       if (!lines.length) {
         pushSlide({
           kind: "missing",
@@ -292,19 +293,26 @@ export function buildPreviewSlides(
           blocks[blocks.length - 1].push(l.trim());
         }
       }
+      // chia giống bản dựng: dồn 4–5 dòng mỗi slide, tách ở dấu câu (utils/readingPack.ts ↔ lõi reading-pack.js)
       for (const blk of blocks.filter((b) => b.length)) {
-        const runs: SlideRun[] = blk.map((line) => ({
-          text: line,
-          accent: /^HT:/i.test(line),
-          bold: /^HT:/i.test(line),
-        }));
-        pushSlide({
-          kind: "reading",
-          bgSlot: "content",
-          bgUrl: itemBg,
-          header: `${it.subtitle ? it.subtitle + " · " : ""}${it.title}`.toLocaleUpperCase("vi"),
-          runs,
-          notes: `${it.title}`,
+        const isRef = (l: string) => /^[—–-]\s/.test(l);
+        const rows = blk.filter((l) => !isRef(l)).map((l) => {
+          const m = /^(HD|HT):\s*(.*)$/i.exec(l);
+          return m ? { role: m[1].toUpperCase(), text: m[2] } : { role: "", text: l };
+        });
+        const refs = blk.filter(isRef);
+        const groups = rows.length ? packRows(rows, refs.length > 0) : [];
+        groups.forEach((g, gi) => {
+          const runs: SlideRun[] = g.map((r) => ({ text: r.text, accent: r.role === "HT", bold: r.role === "HT" }));
+          if (gi === groups.length - 1) refs.forEach((r) => runs.push({ text: r, accent: true }));
+          pushSlide({
+            kind: "reading",
+            bgSlot: "content",
+            bgUrl: itemBg,
+            header: `${it.subtitle ? it.subtitle + " · " : ""}${it.title}`.toLocaleUpperCase("vi"),
+            runs,
+            notes: `${it.title}`,
+          });
         });
       }
       continue;
@@ -388,8 +396,7 @@ export function buildPreviewSlides(
     }
 
     if (it.kind === "closing") {
-      const lib = it.content ? libraryItems.find((l) => l.id === it.content) : undefined;
-      const body = it.text || (lib && !lib.isMissing ? lib.body : "");
+      const body = it.text || ""; // Chúc phước, Thông công…: chỉ tựa
       pushSlide({
         kind: "closing",
         bgSlot: "title",
