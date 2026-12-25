@@ -95,7 +95,8 @@ export function buildPreviewSlides(
   bgUrls: string[] = [],
   church = DEFAULT_CHURCH
 ): PreviewSlide[] {
-  const design: SlideDesign = program.design || "co-dien";
+  // phong cách cũ "pha-cach" (đã bỏ) → co-dien, như build.js
+  const design: SlideDesign = program.design === "hien-dai" ? "hien-dai" : "co-dien";
   const slides: PreviewSlide[] = [];
   const mainBg = bgUrls[0];
   // Ảnh chính đã có chữ sẵn → chỉ dùng cho slide mở đầu; các slide khác luân phiên nền phụ
@@ -159,7 +160,7 @@ export function buildPreviewSlides(
         kind: "song-title",
         bgSlot: "title",
         bgUrl: sBg,
-        splitImage: Boolean(sBg),
+        // nền slide tựa thánh ca cùng một kiểu với mọi slide tựa khác (xem SlideCanvas)
         kicker,
         title: it.title.toLocaleUpperCase("vi"),
         person: songPerformerText(it),

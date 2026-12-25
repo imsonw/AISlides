@@ -99,7 +99,7 @@ _Avoid_: hình nền chung
 _Avoid_: nền riêng
 
 **Phong cách**:
-Một trong ba cách thiết kế toàn bộ slide: cổ điển, hiện đại, phá cách.
+Một trong hai cách thiết kế toàn bộ slide: cổ điển (mọi khối chữ căn giữa, kể cả slide mở đầu) và hiện đại (căn trái). "Phá cách" đã bỏ.
 _Avoid_: theme, giao diện
 
 **Xem trước**:

@@ -65,7 +65,7 @@ test("tên màu từ mã hex", () => {
 });
 
 test("prompt theo phong cách, luôn đủ dòng bắt buộc", () => {
-  const mediums = { "co-dien": /oil-painting/, "hien-dai": /photograph/, "pha-cach": /watercolor/ };
+  const mediums = { "co-dien": /oil-painting/, "hien-dai": /photograph/ };
   for (const [design, re] of Object.entries(mediums)) {
     for (const slotIndex of [0, 1, 2]) {
       const p = prog({ design, theme: "Tạ ơn Chúa", palette: { accent: "F2C46D", base: "14213D" } });
@@ -74,11 +74,24 @@ test("prompt theo phong cách, luôn đủ dòng bắt buộc", () => {
       assert.ok(text.includes(NO_TEXT));
       assert.match(text, /face of Jesus/);
       assert.match(text, /deep navy blue/);
-      assert.match(text, /right 40%/);
       if (slotIndex > 0) assert.match(text, /same style, palette and characters/);
-      if (design === "pha-cach") assert.match(text, /BOTTOM third/);
+      // vùng đặt chữ theo bố cục: co-dien căn giữa (chừa vùng giữa), hien-dai căn trái (chủ thể bên phải)
+      if (design === "co-dien") {
+        assert.match(text, /CENTRE of the frame/);
+        assert.doesNotMatch(text, /right 40%|LEFT 55%/);
+      } else {
+        assert.match(text, /right 40%/);
+        assert.match(text, /LEFT 55%/);
+      }
     }
   }
+});
+
+test("phong cách đã bỏ (pha-cach) → prompt theo co-dien", () => {
+  const p = prog({ design: "pha-cach" });
+  const text = assembleBackgroundPrompt({ program: p, slotIndex: 0, fields: fallbackFields({ program: p, slotIndex: 0 }) });
+  assert.match(text, /oil-painting/);
+  assert.match(text, /CENTRE of the frame/);
 });
 
 test("tham chiếu không lặp khi themeEn đã có", () => {

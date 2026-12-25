@@ -132,7 +132,7 @@ async function bundleWithFonts(pptxFile, outDir) {
 async function renderPdfDeckToPptx(deck, outDir, options = {}) {
   fs.mkdirSync(outDir, { recursive: true });
   const P = { ...loadDefaultPalette(), ...(options.palette || {}) };
-  const design = ["co-dien", "hien-dai", "pha-cach"].includes(options.design) ? options.design : "hien-dai";
+  const design = ["co-dien", "hien-dai"].includes(options.design) ? options.design : "hien-dai";
   const headingFont = design === "hien-dai" ? "Montserrat" : "Playfair Display";
   const bodyFont = "Be Vietnam Pro";
 

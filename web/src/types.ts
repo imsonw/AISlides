@@ -1,5 +1,5 @@
 export type ProgramType = "tho-phuong" | "truyen-giang";
-export type SlideDesign = "co-dien" | "hien-dai" | "pha-cach";
+export type SlideDesign = "co-dien" | "hien-dai";
 export type ItemKind =
   | "item"
   | "song"

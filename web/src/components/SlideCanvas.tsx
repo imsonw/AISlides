@@ -28,6 +28,9 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
     slide.design === "hien-dai" ? "font-heading-modern" : "font-heading-classic";
 
   const scale = compact ? "text-[10px]" : "text-base";
+  // mọi slide tựa (mục, Kinh Thánh, thánh ca) dùng chung một kiểu nền:
+  // co-dien = mờ nhẹ + tối nhẹ sau chữ ở giữa; hien-dai = tối/mờ nhẹ dần bên trái, rõ bên phải
+  const isTitleKind = slide.kind === "title" || slide.kind === "song-title" || slide.kind === "scripture-title";
 
   return (
     <div
@@ -49,7 +52,7 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
           <div
             className="absolute inset-0"
             style={{
-              background: `linear-gradient(90deg, ${base} 42%, ${base}e6 55%, ${base}22 100%)`,
+              background: `linear-gradient(90deg, ${base} 40%, ${base}b3 52%, ${base}00 100%)`,
             }}
           />
         </>
@@ -59,16 +62,40 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
             className="absolute inset-0 bg-cover bg-center"
             style={{
               backgroundImage: `url(${slide.bgUrl})`,
-              filter: slide.bgSlot === "content" ? "blur(6px)" : "blur(2px)",
+              // như build: mở đầu thấy trọn ảnh; MỌI slide tựa mờ nhẹ cùng một kiểu; slide lời mờ mạnh
+              filter:
+                slide.bgSlot === "content"
+                  ? "blur(6px)"
+                  : slide.bgSlot === "opening"
+                    ? "none"
+                    : isTitleKind
+                      ? slide.design === "hien-dai"
+                        ? "none" // hien-dai: chỉ mờ nửa trái (lớp phủ bên dưới)
+                        : "blur(1px)"
+                      : "blur(2px)",
               transform: "scale(1.06)",
             }}
           />
+          {slide.design === "hien-dai" && (slide.bgSlot === "opening" || isTitleKind) && (
+            // nửa trái mờ, rõ đều dần sang phải — như leftFade trong build (solid 50%, clearAt 95%)
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: "blur(5px)",
+                WebkitBackdropFilter: "blur(5px)",
+                maskImage: "linear-gradient(90deg, #000 50%, transparent 95%)",
+                WebkitMaskImage: "linear-gradient(90deg, #000 50%, transparent 95%)",
+              }}
+            />
+          )}
           <div
             className="absolute inset-0"
             style={{
               background:
-                slide.bgSlot === "opening"
-                  ? `linear-gradient(90deg, ${base}e6 0%, ${base}cc 52%, ${base}44 100%)`
+                slide.bgSlot === "opening" || isTitleKind
+                  ? slide.design === "hien-dai"
+                    ? `linear-gradient(90deg, #00000080 0%, #00000080 50%, #00000000 95%)`
+                    : `radial-gradient(ellipse 55% 62% at 50% 50%, #00000066 0%, #0000004d 55%, #00000000 100%)`
                   : slide.bgSlot === "content"
                     ? `${base}b8`
                     : `${base}96`,
@@ -85,11 +112,17 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
       )}
 
       {/* Content */}
-      <div className="relative z-10 flex h-full w-full flex-col justify-between p-[6%]">
+      <div
+        className="relative z-10 flex h-full w-full flex-col justify-between p-[6%]"
+        style={{
+          // chữ đặt thẳng trên ảnh rõ (co-dien) → bóng đổ đậm, như shadowStrong trong build
+          textShadow: slide.design !== "hien-dai" && slide.bgUrl ? "0 2px 10px rgba(0,0,0,0.8)" : undefined,
+        }}
+      >
         {slide.kind === "opening" && !slide.openingHasText && (
           <div
             className={`flex h-full flex-col justify-between ${
-              slide.design === "hien-dai" || slide.design === "pha-cach" || slide.bgUrl
+              slide.design === "hien-dai"
                 ? "max-w-[66%] items-start text-left"
                 : "items-center text-center"
             }`}
@@ -115,9 +148,7 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
 
             <div>
               <h2
-                className={`${headingFont} text-[2.5em] leading-[1.08] font-bold ${
-                  slide.design === "pha-cach" ? "italic" : ""
-                }`}
+                className={`${headingFont} text-[2.5em] leading-[1.08] font-bold`}
                 style={{ color: accent }}
               >
                 {slide.title}
@@ -163,11 +194,7 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
             )}
             {slide.kicker && (
               <p
-                className={`mb-2 text-[0.95em] tracking-[0.14em] uppercase ${
-                  slide.design === "pha-cach"
-                    ? "font-accent-italic text-[1.25em] italic tracking-normal normal-case"
-                    : `${headingFont} font-bold`
-                }`}
+                className={`mb-2 text-[0.95em] tracking-[0.14em] uppercase ${headingFont} font-bold`}
                 style={{ color: accent }}
               >
                 {slide.kicker}
@@ -198,11 +225,7 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
                 }`}
               >
                 <span
-                  className={`${
-                    slide.design === "pha-cach"
-                      ? "font-accent-italic text-[1em] italic"
-                      : `${headingFont} text-[0.78em] font-semibold tracking-[0.12em] uppercase`
-                  }`}
+                  className={`${headingFont} text-[0.78em] font-semibold tracking-[0.12em] uppercase`}
                   style={{ color: accent }}
                 >
                   {slide.header}

@@ -80,7 +80,9 @@ const PROFILE_RULES = [
 
 function getAiProfile(modelName) {
   const name = String(modelName || getLocalModel()).trim();
-  const matched = PROFILE_RULES.find((r) => r.match.test(name));
+  // Router kiểu OpenRouter/TokenRouter đặt tên "nhà-cung-cấp/model" — bỏ tiền tố khi so profile.
+  const bare = name.replace(/^[^/:]+\//, "");
+  const matched = PROFILE_RULES.find((r) => r.match.test(bare));
   const base = matched
     ? matched.profile
     : {

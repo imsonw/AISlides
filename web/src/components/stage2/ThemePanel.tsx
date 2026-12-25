@@ -108,9 +108,9 @@ export function ThemePanel({
       <div className="flex flex-col gap-2">
         <span className={HEAD}>{W.styleTitle}</span>
         <Segmented<SlideDesign>
-          value={program.design || "co-dien"}
+          value={program.design === "hien-dai" ? "hien-dai" : "co-dien"}
           onChange={(d) => onChangeProgram({ ...program, design: d })}
-          options={(["co-dien", "hien-dai", "pha-cach"] as const).map((d) => ({
+          options={(["co-dien", "hien-dai"] as const).map((d) => ({
             value: d,
             label: VI.stage1.styles[d].name,
           }))}

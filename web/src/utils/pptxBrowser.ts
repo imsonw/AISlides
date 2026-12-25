@@ -66,7 +66,7 @@ export async function downloadBrowserPptx(
     }
 
     if (sl.kind === "opening" && !sl.openingHasText) {
-      const isLeft = sl.design === "hien-dai" || sl.design === "pha-cach" || Boolean(sl.bgUrl);
+      const isLeft = sl.design === "hien-dai";
       const x = isLeft ? 0.75 : MX;
       const w = isLeft ? 7.2 : CW;
       const align = isLeft ? "left" : "center";
@@ -105,7 +105,6 @@ export async function downloadBrowserPptx(
         fontSize: 54,
         color: P.accent,
         bold: true,
-        italic: sl.design === "pha-cach",
         align,
         valign: "middle",
       });
@@ -159,11 +158,10 @@ export async function downloadBrowserPptx(
           y: 1.85,
           w,
           h: 0.55,
-          fontFace: sl.design === "pha-cach" ? "Cormorant Garamond" : headingFont,
+          fontFace: headingFont,
           fontSize: 22,
           color: P.accent,
-          bold: sl.design !== "pha-cach",
-          italic: sl.design === "pha-cach",
+          bold: true,
           align,
         });
       }

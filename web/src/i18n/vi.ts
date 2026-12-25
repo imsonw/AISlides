@@ -133,15 +133,11 @@ export const VI = {
     styles: {
       "co-dien": {
         name: "Cổ điển",
-        desc: "Căn giữa, thập tự trang trí, Playfair Display — trang nghiêm.",
+        desc: "Mọi khối chữ căn giữa (kể cả slide mở đầu), thập tự trang trí, Playfair Display — trang nghiêm.",
       },
       "hien-dai": {
         name: "Hiện đại",
         desc: "Căn trái, thanh màu nhấn dọc, Montserrat — gọn, rõ mạch.",
-      },
-      "pha-cach": {
-        name: "Phá cách",
-        desc: "Bố cục luân phiên, Cormorant nghiêng + Montserrat đậm.",
       },
     },
     submitBtn: "Phân tích & Lên khung Chương trình",

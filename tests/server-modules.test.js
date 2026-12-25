@@ -27,6 +27,13 @@ test("ai-profiles nhận diện đúng năng lực qwen2.5-coder:14b và gemma4:
   assert.strictEqual(gemma.think, false);
 });
 
+test("ai-profiles bỏ tiền tố nhà cung cấp kiểu router (deepseek/..., openai/...)", () => {
+  const ds = getAiProfile("deepseek/deepseek-v4.1-flash-1214-free");
+  assert.strictEqual(ds.family, "deepseek-v4");
+  assert.strictEqual(ds.model, "deepseek/deepseek-v4.1-flash-1214-free");
+  assert.strictEqual(getAiProfile("openai/gpt-6.2").family, "gpt-6");
+});
+
 const AI_ENV_KEYS = [
   "AI_PROVIDER",
   "AI_API_KEY",
@@ -167,6 +174,7 @@ test("ai-openai gửi Bearer token, ảnh thành image_url và yêu cầu JSON",
     const body = JSON.parse(calls[0].init.body);
     assert.strictEqual(body.model, "gpt-6.2-sol");
     assert.strictEqual(body.response_format.type, "json_object");
+    assert.ok(body.max_tokens > 0 && body.max_tokens <= 16384, "luôn gửi trần max_tokens");
     const userMsg = body.messages[body.messages.length - 1];
     assert.ok(Array.isArray(userMsg.content));
     assert.strictEqual(userMsg.content[1].type, "image_url");
@@ -324,5 +332,53 @@ test("server HTTP API trả về /api/health và /api/backgrounds/library đúng
     assert.ok(Array.isArray(lib.items));
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("ai-openai báo hết giờ rõ ràng khi router gửi 200 sớm rồi chậm trả nội dung", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    text: () => Promise.reject(Object.assign(new Error("aborted"), { name: "TimeoutError" })),
+  });
+  try {
+    await assert.rejects(
+      () =>
+        chatCompletion({
+          baseUrl: "https://openrouter.ai/api/v1",
+          apiKey: "sk-secret",
+          model: "nvidia/nemotron-3.5-super-vl:free",
+          messages: [{ role: "user", content: "x" }],
+          timeoutMs: 1000,
+        }),
+      (err) => {
+        assert.match(err.message, /quá lâu/);
+        assert.match(err.message, /AI_TIMEOUT_MS/);
+        return true;
+      }
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("ai-openai chấp nhận khoảng trắng giữ kết nối trước JSON và báo lỗi nằm trong body 200", async () => {
+  const originalFetch = global.fetch;
+  let body = '\n   \n{"choices":[{"message":{"content":"{\\"ok\\":true}"}}]}';
+  global.fetch = async () => new Response(body, { status: 200 });
+  const call = () =>
+    chatCompletion({
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "sk-secret",
+      model: "x/y",
+      messages: [{ role: "user", content: "x" }],
+    });
+  try {
+    assert.strictEqual(await call(), '{"ok":true}');
+    body = '\n  \n{"error":{"code":429,"message":"rate limited upstream"}}';
+    await assert.rejects(call, /429/);
+  } finally {
+    global.fetch = originalFetch;
   }
 });

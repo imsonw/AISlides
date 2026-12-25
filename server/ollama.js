@@ -80,9 +80,9 @@ function dropSongsOnlyTitles(items, standardItems = []) {
 
 function normalizeProgramAgainstRules(rawProg, standardItems = [], style = "co-dien") {
   const prog = validateProgramJson(rawProg);
-  prog.design = ["co-dien", "hien-dai", "pha-cach"].includes(style)
+  prog.design = ["co-dien", "hien-dai"].includes(style)
     ? style
-    : ["co-dien", "hien-dai", "pha-cach"].includes(prog.design)
+    : ["co-dien", "hien-dai"].includes(prog.design)
       ? prog.design
       : "co-dien";
 
@@ -440,7 +440,14 @@ function fallbackIdeaVi({ program, season, style, role, coverOnly }) {
   const theme = program.theme || program.title || "chương trình";
   const parts = [`${style.ideaVi.charAt(0).toUpperCase() + style.ideaVi.slice(1)} cho chủ đề "${theme}"`];
   if (season) parts.push(`mang không khí ${season.name}`);
-  parts.push(coverOnly ? "bố cục cân đối, chừa khoảng trống để đặt tựa" : `${role.vi}; nhân vật ở bên phải, bên trái dịu tối để chữ dễ đọc`);
+  const centered = program.design !== "hien-dai";
+  parts.push(
+    coverOnly
+      ? centered ? "bố cục cân đối, chừa khoảng trống ở giữa để đặt tựa" : "bố cục cân đối, chừa khoảng trống để đặt tựa"
+      : centered
+        ? `${role.vi}; tông sáng, ấm, tươi vui; vùng giữa thoáng, ít chi tiết để chữ căn giữa dễ đọc, nhân vật/chi tiết ở phía dưới hoặc sát hai mép`
+        : `${role.vi}; nhân vật ở bên phải, bên trái dịu tối để chữ dễ đọc`
+  );
   return parts.join(", ") + ".";
 }
 
@@ -544,7 +551,7 @@ Trả về JSON:
       },
       logger,
     });
-    const full = { ...fields, view: vr.view, composition: compositionFor(fields.scene, vr.compositionSeed) };
+    const full = { ...fields, view: vr.view, composition: compositionFor(fields.scene, vr.compositionSeed, program.design) };
     return {
       ideaVi: fields.ideaVi || fallbackIdeaVi({ program, ...ctx }),
       promptEn: assembleBackgroundPrompt({ program, slotIndex, openingHasText, season, fields: full }),

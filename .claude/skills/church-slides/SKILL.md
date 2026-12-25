@@ -123,7 +123,7 @@ node .claude/skills/church-slides/scripts/build.js programs/<dir>
 
 Trường chung của mỗi item: `kind`, `title`, `n` (số thứ tự nếu chương trình có đánh số), `person` (người phụ trách → speaker notes), `showPerson` (ghi đè), `notes` (ghi chú thêm cho người bấm slide), `titleOnly` (`song`/`reading`: chỉ 1 slide tựa, không chiếu lời, không báo thiếu — vd thánh ca mở đầu Hội Thánh hát theo sách, **Bài Tín Điều Các Sứ Đồ** (Hội Thánh đọc thuộc lòng — mặc định `titleOnly: true`)).
 
-Trường cấp chương trình: `"design": "co-dien" | "hien-dai" | "pha-cach"` — phong cách thiết kế (xem dưới).
+Trường cấp chương trình: `"design": "co-dien" | "hien-dai"` — phong cách thiết kế (xem dưới). `"pha-cach"` đã bỏ: chương trình cũ còn ghi giá trị này được dựng bằng `co-dien`.
 
 | kind | Trường riêng | Sinh ra |
 |---|---|---|
@@ -144,12 +144,12 @@ Mục con không đánh số (vd 2 thánh ca dưới "Giới thiệu và tôn vi
 ```
 <Chất liệu theo design>, 16:9 landscape, high resolution[, same style, palette and characters as the previous image].
 <Hoàn thiện theo design>.
-Theme: "<chủ đề tiếng Anh>" (<tham chiếu>). [<Góc máy>.] <Cảnh chính: nhân vật/biểu tượng lấy từ đoạn Kinh Thánh>. <Bố cục: chủ thể trong 40% bên phải; có người thì nhìn từ phía sau, không thấy mặt — hoặc "no people in the scene">.
+Theme: "<chủ đề tiếng Anh>" (<tham chiếu>). [<Góc máy>.] <Cảnh chính: nhân vật/biểu tượng lấy từ đoạn Kinh Thánh>. <Bố cục theo design — co-dien: chủ thể thấp trong khung hoặc sát hai mép, chừa vùng giữa; hien-dai: chủ thể trong 40% bên phải. Có người thì nhìn từ phía sau, không thấy mặt — hoặc "no people in the scene">.
 <Hậu cảnh>. <Ánh sáng — đổi theo tuần: bình minh, hoàng hôn, trời mây, sau mưa, chạng vạng, đêm trăng, đèn dầu…>.
 [Seasonal atmosphere: <dịp> — subtle touches such as <2–3 motifs trong library/mua-le.yaml>.]
 [Additional request: <ý thêm của người dùng>.]
 Color palette: <màu nền + màu nhấn của bảng màu slide, thêm ≤2 màu của dịp>. <Ánh sáng theo design>, <cảm xúc>, uncluttered.
-The LEFT 55% of the frame is calm, low-detail and naturally darker (sky, mist, soft shadow) so overlaid text stays readable.   ← pha-cach: "The LEFT half and the BOTTOM third…"
+<Vùng đặt chữ theo design — xem bảng dưới>
 Include several distinct beautiful regions — the main figure, an expanse of luminous sky, textured ground or a path, and a softly detailed background — so the image can be cropped into multiple close-ups.
 Absolutely no text, letters, words, numbers, watermarks or logos anywhere in the image.
 Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy details[, avoid của dịp và của design].
@@ -157,9 +157,13 @@ Avoid: depicting the face of Jesus, gore, kitsch, oversaturated colors, busy det
 
 | design | Chất liệu | Hoàn thiện |
 |---|---|---|
-| `co-dien` | Cinematic classical oil-painting style illustration | rich brushwork, soft glazed light, timeless sacred-art atmosphere |
+| `co-dien` | Luminous classical oil-painting style illustration | rich brushwork, radiant glazed light, airy bright tones, timeless sacred-art atmosphere — **tông sáng, ấm, tươi vui** (người dùng chốt: không tối/buồn) |
 | `hien-dai` | Modern cinematic fine-art photograph, minimalist composition | shallow depth of field, soft natural light, gentle film grain, clean negative space |
-| `pha-cach` | Contemporary textured gouache and watercolor illustration, artistic editorial style | visible paper grain, bold simplified shapes, layered translucent washes |
+
+| design | Vùng đặt chữ (dòng bắt buộc trong prompt) | Nền slide tương ứng |
+|---|---|---|
+| `co-dien` | The CENTRE of the frame (the middle 60% of the width, from the upper third to the lower third) is calm, open and low-detail (open luminous sky, gentle haze, soft even tones) so centred overlaid text stays readable; detail and the main subject gather toward the edges and the bottom. The whole image stays bright and well lit. | slide mở đầu + tựa bài hát **thấy trọn ảnh**: không làm mờ, chỉ phủ tối nhẹ hình elip sau khối chữ (`centerFade`, `background.center` trong config), chữ có bóng đổ đậm; khung cắt bài hát: dưới / trời / mép trái / mép phải / toàn cảnh |
+| `hien-dai` | The LEFT 55% of the frame is calm, low-detail and naturally darker (sky, mist, soft shadow) so overlaid text stays readable. | nửa trái mờ + tối ~50%, rõ đều dần sang phải (`leftFade`); khung cắt: chủ thể bên phải / trời / đất / hậu cảnh trái / toàn cảnh |
 
 **Không lặp nhàm chán.** Mỗi dịp lễ có nhiều cảnh (`scenes` trong `library/mua-le.yaml`); Chúa nhật thường lấy cảnh trong `library/canh-anh.yaml` theo từ khoá chủ đề, rồi theo sách của đoạn đọc (Thi-thiên → thơ ca, Phúc Âm → Ga-li-lê…). Góc máy, ánh sáng, hậu cảnh, bố cục luân phiên theo ngày + chủ đề của chương trình; "Tạo lại prompt" sang biến thể kế. Cảnh ảnh chính đã dùng ghi ở `programs/<dir>/anh-prompt.json`; chương trình sau tránh cảnh của 6 chương trình gần nhất (có AI: gửi danh sách đó để AI không vẽ na ná, nhiệt độ 0,8). Làm tay cũng vậy: đừng dùng lại cảnh và ánh sáng của tuần trước.
 
@@ -187,11 +191,10 @@ Chọn bằng `"design"` trong program.json (mặc định `config design.mode`)
 
 | mode | Tinh thần | Tựa mục / bài hát | Nhãn đầu slide nội dung | Mở đầu |
 |---|---|---|---|---|
-| `co-dien` | trang nghiêm, truyền thống | căn giữa, thập tự trang trí, Playfair Display | chữ nhỏ căn giữa | khối căn giữa bên trái |
+| `co-dien` | trang nghiêm, truyền thống | căn giữa, thập tự trang trí, Playfair Display (cả tựa bài hát) | chữ nhỏ căn giữa | **căn giữa slide** (logo · hệ phái · chi hội · thập tự · tựa · chủ đề · câu gốc · tên) |
 | `hien-dai` | gọn, hiện đại | căn trái, thanh màu nhấn dọc, Montserrat | chữ HOA giãn rộng + vạch nhấn | căn trái, Montserrat |
-| `pha-cach` | sáng tạo, nhiều nhịp | 3 bố cục luân phiên: trái giữa + đường kẻ / neo đáy + đường kẻ / khung viền mảnh; nhãn Cormorant nghiêng + tựa Montserrat đậm | Cormorant nghiêng + gạch mảnh | chủ đề Playfair nghiêng cỡ lớn |
 
-**Không dùng chữ/số in mờ cỡ lớn làm nền** (số thứ tự mục sau tựa, số câu / "ĐK" ở góc slide lời) — người dùng đã thử và bỏ, không thêm lại ở phong cách nào. Thêm phong cách mới: thêm vào `DESIGN_MODES`, viết hàm tựa riêng (như `titleModern`/`titleBold`), nhánh trong `header()` và `openingLeft()`.
+**Không dùng chữ/số in mờ cỡ lớn làm nền** (số thứ tự mục sau tựa, số câu / "ĐK" ở góc slide lời) — người dùng đã thử và bỏ, không thêm lại ở phong cách nào. **Nền slide tựa đồng nhất** (người dùng chốt): MỌI slide tựa — mục, Kinh Thánh, thánh ca, ảnh đặc trưng "giữa" — dùng chung một kiểu nền (`titleCard` trong backgrounds.js, master `HEAD`): co-dien = mờ nhẹ cả ảnh (`background.center.titleBlur`) + tối nhẹ sau chữ ở giữa (cả bài giảng, slide kết); hien-dai = nửa trái mờ (blur 12) + phủ tối ~50%, từ giữa sang phải rõ ĐỀU dần, rõ hẳn gần mép phải (`background.opening`: solid 0.5 → clearAt 0.95), chữ bên trái — mọi slide tựa và mọi ảnh đặc trưng (kể cả ảnh ghi side right/center) đều theo kiểu này, trừ slide kết luôn căn giữa. Slide câu gốc giữ nền mờ đều (`TITLE`). **Đã bỏ `pha-cach`** (người dùng chốt 25/12/2026) — không thêm lại. Thêm phong cách mới: thêm vào `DESIGN_MODES`, viết hàm tựa riêng (như `titleModern`), nhánh trong `header()` và hàm slide mở đầu (`openingCenter` / `openingLeft`), chọn bố cục nền (`makeVariants(..., "center" | "left")`) và vùng đặt chữ của prompt (`server/image-prompt.js`).
 
 ## Ảnh nền slide đặc trưng (assets/backgrounds/)
 

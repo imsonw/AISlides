@@ -8,6 +8,18 @@ const MAX_PDF_PAGES = parseInt(process.env.MAX_PDF_PAGES || "60", 10);
 let pdfjsPromise = null;
 async function getPdfJs() {
   if (!pdfjsPromise) {
+    // pdfjs-dist 6.x dùng Promise.withResolvers (có sẵn từ Node 22); bù cho Node 20.
+    if (typeof Promise.withResolvers !== "function") {
+      Promise.withResolvers = function withResolvers() {
+        let resolve;
+        let reject;
+        const promise = new this((res, rej) => {
+          resolve = res;
+          reject = rej;
+        });
+        return { promise, resolve, reject };
+      };
+    }
     pdfjsPromise = import("pdfjs-dist/legacy/build/pdf.mjs");
   }
   return pdfjsPromise;

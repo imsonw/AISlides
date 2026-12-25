@@ -13,10 +13,10 @@ const SCENE_BANK_PATH = path.join(__dirname, "../library/canh-anh.yaml");
 // Chất liệu ảnh theo phong cách slide người dùng chọn.
 const IMAGE_STYLES = {
   "co-dien": {
-    medium: "Cinematic classical oil-painting style illustration",
-    finish: "rich brushwork, soft glazed light, timeless sacred-art atmosphere",
-    light: "Soft light, reverent, warm, solemn",
-    avoid: ["photographic look", "modern objects"],
+    medium: "Luminous classical oil-painting style illustration",
+    finish: "rich brushwork, radiant glazed light, airy bright tones, timeless sacred-art atmosphere",
+    light: "Bright, radiant, warm golden light, joyful, hopeful, reverent",
+    avoid: ["photographic look", "modern objects", "gloomy or murky atmosphere", "heavy dark shadows", "dull muddy colors"],
     ideaVi: "tranh sơn dầu cổ điển",
   },
   "hien-dai": {
@@ -26,22 +26,18 @@ const IMAGE_STYLES = {
     avoid: ["HDR look", "stock-photo cliché", "heavy filters", "painting texture"],
     ideaVi: "ảnh chụp điện ảnh hiện đại, tối giản",
   },
-  "pha-cach": {
-    medium: "Contemporary textured gouache and watercolor illustration, artistic editorial style",
-    finish: "visible paper grain, bold simplified shapes, layered translucent washes, expressive brush edges",
-    light: "Luminous, expressive, uplifting, reverent",
-    avoid: ["cartoonish or childish style", "flat vector clip-art", "photographic look"],
-    ideaVi: "tranh màu nước/bột màu nghệ thuật, phá cách",
-  },
 };
 
-// Vùng để đặt chữ, theo bố cục chữ của từng phong cách.
+// Vùng để đặt chữ, theo bố cục chữ của từng phong cách: co-dien căn giữa mọi khối chữ, hien-dai căn trái.
+const isCentered = (design) => design !== "hien-dai";
 function textSpaceLine(design, coverOnly) {
+  if (isCentered(design)) {
+    return coverOnly
+      ? "Keep a clean, calm area in the centre of the frame with soft, low-detail background so a centred title can be added later in PowerPoint."
+      : "The CENTRE of the frame (the middle 60% of the width, from the upper third to the lower third) is calm, open and low-detail (open luminous sky, gentle haze, soft even tones) so centred overlaid text stays readable; detail and the main subject gather toward the edges and the bottom. The whole image stays bright and well lit.";
+  }
   if (coverOnly) {
     return "Keep a clean, calm area in the centre-left of the frame with soft, low-detail background so a title can be added later in PowerPoint.";
-  }
-  if (design === "pha-cach") {
-    return "The LEFT half and the BOTTOM third of the frame are calm, low-detail and naturally darker (sky, mist, soft shadow) so overlaid text stays readable.";
   }
   return "The LEFT 55% of the frame is calm, low-detail and naturally darker (sky, mist, soft shadow) so overlaid text stays readable.";
 }
@@ -52,7 +48,8 @@ const CROP_LINE =
   "Include several distinct beautiful regions — the main figure, an expanse of luminous sky, textured ground or a path, and a softly detailed background — so the image can be cropped into multiple close-ups.";
 
 // ---- Biến thể: mỗi chương trình / mỗi lần "Tạo lại" một tổ hợp khác, để ảnh các tuần không na ná nhau ----
-// Bố cục: luôn đặt chủ thể bên phải (vùng trái để chữ). Cảnh có người / không người dùng bộ khác nhau.
+// Bố cục: hien-dai đặt chủ thể bên phải (vùng trái để chữ); co-dien chừa vùng giữa, chủ thể thấp / sát mép.
+// Cảnh có người / không người dùng bộ khác nhau.
 const COMPOSITIONS_PERSON = [
   "Main figure placed in the right 40% of the frame; any person is seen from behind or in gentle profile, face not visible",
   "A small figure within a wide landscape, placed in the right 40% of the frame and seen from behind, the landscape dominating the scene",
@@ -62,6 +59,16 @@ const COMPOSITIONS_OBJECT = [
   "Main symbol or landscape feature placed in the right 40% of the frame; no people in the scene",
   "The main subject sits in the right 40% of the frame as a close, intimate still life; no people in the scene",
   "A wide scene whose focal point lies in the right 40% of the frame; no people in the scene",
+];
+const COMPOSITIONS_CENTER_PERSON = [
+  "Symmetrical composition framed by scenery at the left and right edges; a small figure stands near the bottom edge, slightly off-centre, seen from behind, face not visible",
+  "A small figure placed near the left or right edge of the frame, seen from behind, face not visible, the open landscape and sky spreading calmly across the centre",
+  "Wide panoramic view with small figures near the bottom edge seen from behind, a vast calm sky filling the centre and the upper part of the frame",
+];
+const COMPOSITIONS_CENTER_OBJECT = [
+  "Symmetrical composition: the main symbol sits low in the bottom quarter of the frame, framed by elements at the left and right edges; no people in the scene",
+  "Main subjects placed toward both sides of the frame, leaving the centre open and calm; no people in the scene",
+  "A wide scene whose focal point lies low near the horizon, a vast calm sky across the centre of the frame; no people in the scene",
 ];
 const VIEWS = [
   "Wide establishing view",
@@ -193,9 +200,11 @@ function pickVariation({ program = {}, season = null, variant = 0, recentScenes 
   };
 }
 
-/** Bố cục theo cảnh có người hay không (cảnh có người: luôn nhìn từ phía sau). */
-function compositionFor(scene, n = 0) {
-  return pick(HAS_PERSON.test(scene || "") ? COMPOSITIONS_PERSON : COMPOSITIONS_OBJECT, n);
+/** Bố cục theo cảnh có người hay không (cảnh có người: luôn nhìn từ phía sau) và theo phong cách (vùng đặt chữ). */
+function compositionFor(scene, n = 0, design = "co-dien") {
+  const person = HAS_PERSON.test(scene || "");
+  if (isCentered(design)) return pick(person ? COMPOSITIONS_CENTER_PERSON : COMPOSITIONS_CENTER_OBJECT, n);
+  return pick(person ? COMPOSITIONS_PERSON : COMPOSITIONS_OBJECT, n);
 }
 
 // ---- Mã màu → tên màu tiếng Anh (để AI vẽ ảnh hiểu) ----
@@ -293,10 +302,15 @@ function assembleBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText 
   );
   lines.push(sentence(style.finish.charAt(0).toUpperCase() + style.finish.slice(1)));
 
+  const centered = isCentered(design);
   const placement = coverOnly
-    ? "Balanced composition with the main subject slightly right of centre"
+    ? centered
+      ? "Balanced, symmetrical composition with the main subject low in the frame or toward the edges"
+      : "Balanced composition with the main subject slightly right of centre"
     : fields.composition ||
-      "Main figure or symbol placed in the right 40% of the frame; any person is seen from behind or in gentle profile, face not visible";
+      (centered
+        ? "Main figure or symbol placed low in the frame or toward the left and right edges, leaving the centre calm; any person is seen from behind or in gentle profile, face not visible"
+        : "Main figure or symbol placed in the right 40% of the frame; any person is seen from behind or in gentle profile, face not visible");
   // góc máy chỉ cho ảnh chính (ảnh phụ đã có vai trò riêng: cận cảnh / toàn cảnh / chi tiết)
   const view = isMain && fields.view ? `${fields.view}. ` : "";
   lines.push(`Theme: "${themeEn}"${ref}. ${view}${sentence(fields.scene)} ${placement}.`.replace(/\s+/g, " "));
@@ -338,7 +352,7 @@ function fallbackFields({ program = {}, slotIndex = 0, season = null, variant = 
     view: vr.view,
     background: vr.background,
     light: HAS_LIGHT.test(base) ? "" : vr.light,
-    composition: compositionFor(base, vr.compositionSeed),
+    composition: compositionFor(base, vr.compositionSeed, program.design),
     mood: [],
     noteEn: program.imageNote ? String(program.imageNote) : "",
   };

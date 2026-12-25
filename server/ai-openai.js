@@ -6,6 +6,30 @@
  */
 
 const CHAT_PATH = "/chat/completions";
+// Trần token trả lời. Không đặt thì router (vd. OpenRouter) giữ tiền cho mức tối đa của model
+// và báo 402 khi tài khoản ít credit. Đổi bằng AI_MAX_TOKENS trong .env.
+const DEFAULT_MAX_TOKENS = 16384;
+
+// Thời gian chờ một lần gọi API. Model miễn phí/có suy luận có thể chậm. Đổi bằng AI_TIMEOUT_MS.
+const DEFAULT_TIMEOUT_MS = 300000;
+
+function resolveTimeoutMs(value) {
+  const n = parseInt(value ?? process.env.AI_TIMEOUT_MS ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_TIMEOUT_MS;
+}
+
+function isTimeoutError(err) {
+  return err?.name === "TimeoutError" || err?.name === "AbortError";
+}
+
+function timeoutMessage(ms) {
+  return `AI trả lời quá lâu (quá ${Math.round(ms / 1000)} giây) nên đã dừng. Thử lại, chọn model nhanh hơn, hoặc tăng AI_TIMEOUT_MS trong .env.`;
+}
+
+function resolveMaxTokens(value) {
+  const n = parseInt(value ?? process.env.AI_MAX_TOKENS ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_TOKENS;
+}
 
 function joinUrl(baseUrl, suffix) {
   const base = String(baseUrl || "").trim().replace(/\/+$/, "");
@@ -51,6 +75,9 @@ function describeHttpError(status, text) {
   if (status === 404) {
     return `Không tìm thấy endpoint hoặc model (404). Kiểm tra AI_BASE_URL và AI_CLOUD_MODEL.${tail ? ` ${tail}` : ""}`;
   }
+  if (status === 402) {
+    return `Tài khoản dịch vụ AI không đủ credit (402). Nạp thêm credit hoặc giảm AI_MAX_TOKENS trong .env.${tail ? ` ${tail}` : ""}`;
+  }
   if (status === 429) {
     return "Nhà cung cấp AI đang giới hạn tần suất (429). Thử lại sau ít phút.";
   }
@@ -65,13 +92,25 @@ async function chatCompletion({
   images,
   formatJson = true,
   temperature,
-  timeoutMs = 180000,
+  maxTokens,
+  timeoutMs,
 }) {
   if (!baseUrl) throw new Error("Thiếu AI_BASE_URL cho nhà cung cấp AI.");
   if (!apiKey) throw new Error("Thiếu AI_API_KEY cho nhà cung cấp AI.");
   if (!model) throw new Error("Thiếu AI_CLOUD_MODEL (hoặc AI_MODEL) cho nhà cung cấp AI.");
 
   const url = joinUrl(baseUrl, CHAT_PATH);
+  const effectiveTimeoutMs = resolveTimeoutMs(timeoutMs);
+  const signal = AbortSignal.timeout(effectiveTimeoutMs);
+  // Hết giờ có thể xảy ra cả khi đang đọc nội dung (router gửi header 200 sớm rồi mới trả lời).
+  const guard = async (promise) => {
+    try {
+      return await promise;
+    } catch (err) {
+      if (isTimeoutError(err)) throw new Error(timeoutMessage(effectiveTimeoutMs));
+      throw err;
+    }
+  };
   const headers = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${apiKey}`,
@@ -80,27 +119,30 @@ async function chatCompletion({
     model,
     messages: buildMessages(messages, images),
     stream: false,
+    max_tokens: resolveMaxTokens(maxTokens),
     ...(temperature !== undefined ? { temperature } : {}),
     ...(formatJson ? { response_format: { type: "json_object" } } : {}),
   };
 
   const doFetch = (body) =>
-    fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    guard(
+      fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal,
+      })
+    );
 
   let res = await doFetch(payload);
   if (!res.ok) {
-    let errText = await res.text();
+    let errText = await guard(res.text());
     // Một số dịch vụ không hỗ trợ response_format — thử lại 1 lần không kèm tham số này.
     if (formatJson && res.status === 400 && /response_format|json_object/i.test(errText)) {
       const { response_format: _omit, ...rest } = payload;
       res = await doFetch(rest);
       if (!res.ok) {
-        errText = await res.text();
+        errText = await guard(res.text());
         throw new Error(describeHttpError(res.status, errText));
       }
     } else {
@@ -108,11 +150,18 @@ async function chatCompletion({
     }
   }
 
+  const rawText = await guard(res.text());
   let data;
   try {
-    data = await res.json();
+    data = JSON.parse(rawText);
   } catch {
-    throw new Error("Nhà cung cấp AI trả về dữ liệu không phải JSON.");
+    const tail = rawText.replace(/\s+/g, " ").trim().slice(0, 200);
+    throw new Error(`Nhà cung cấp AI trả về dữ liệu không phải JSON${tail ? `: ${tail}` : " (rỗng)."}`);
+  }
+  // Router đôi khi trả HTTP 200 nhưng nội dung là lỗi (nhà cung cấp phía sau hỏng giữa chừng).
+  if (data?.error && !data?.choices) {
+    const code = Number(data.error.code) || 0;
+    throw new Error(describeHttpError(code || 502, JSON.stringify(data.error)));
   }
   const content = extractContent(data);
   if (!content) throw new Error("AI trả về nội dung rỗng.");

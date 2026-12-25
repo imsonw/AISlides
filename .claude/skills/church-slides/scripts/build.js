@@ -41,18 +41,19 @@ const names = (t, where) => {
 const UP = (t) => (cfg.uppercaseTitles ? String(t).toLocaleUpperCase("vi") : t);
 
 // ---------- phong cách thiết kế (design mode) ----------
-// co-dien : căn giữa, thập tự trang trí, serif Playfair (mặc định cũ)
-// hien-dai: căn trái, thanh màu nhấn dọc, Montserrat — gọn, hiện đại
-// pha-cach: bố cục đổi luân phiên (số mục khổng lồ / neo đáy / khung mảnh), Cormorant nghiêng + Montserrat đậm,
-//           số câu bài hát in mờ cỡ lớn ở góc
+// co-dien : MỌI khối chữ căn giữa slide (kể cả mở đầu, tựa bài hát), thập tự trang trí, serif Playfair;
+//           nền làm tối ở GIỮA ảnh (ảnh vẽ theo prompt chừa vùng giữa)
+// hien-dai: căn trái, thanh màu nhấn dọc, Montserrat — gọn, hiện đại; nền làm tối bên TRÁI
 // Chọn: "design" trong program.json → cfg.design.mode → "co-dien". Ghi đè khi dựng: --design=<mode>
-const DESIGN_MODES = ["co-dien", "hien-dai", "pha-cach"];
+const DESIGN_MODES = ["co-dien", "hien-dai"];
+const RETIRED_MODES = { "pha-cach": "co-dien" }; // phong cách đã bỏ → dựng bằng phong cách thay thế
 const argDesign = (process.argv.find((a) => String(a).startsWith("--design=")) || "").slice(9);
 const argOut = (process.argv.find((a) => String(a).startsWith("--out=")) || "").slice(6);
-const MODE = argDesign || prog.design || cfg.design?.mode || "co-dien";
+let MODE = argDesign || prog.design || cfg.design?.mode || "co-dien";
+if (RETIRED_MODES[MODE]) { console.log(`LƯU Ý: phong cách "${MODE}" đã bỏ — dựng bằng "${RETIRED_MODES[MODE]}".`); MODE = RETIRED_MODES[MODE]; }
 if (!DESIGN_MODES.includes(MODE)) throw new Error(`design "${MODE}" không hợp lệ — chọn: ${DESIGN_MODES.join(", ")}`);
 if (MODE === "hien-dai") F.heading = "Montserrat";
-const ACCENT_FONT = "Cormorant Garamond"; // chữ nghiêng nhấn của pha-cach
+const CENTERED = MODE === "co-dien"; // bố cục căn giữa → nền tối ở giữa, tựa bài hát căn giữa
 
 // ---------- hình học ----------
 const W = 13.333, H = 7.5, MX = 0.6;
@@ -216,8 +217,28 @@ function titleBreak(t, s) {
 const titleLines = (t, s) => titleBreak(t, s).split("\n").length;
 
 // Chia các dòng thành nhóm (mỗi nhóm = 1 slide), cân bằng số dòng hiển thị, không vượt maxLines.
-function chunkLines(lines, perLine, maxLines) {
-  if (!lines.length) return [];
+function chunkLines(linesIn, perLine, maxLines) {
+  if (!linesIn.length) return [];
+  // một dòng dài hơn cả slide (CSDL lưu cả câu trên 1 dòng) → tách ở dấu câu / theo từ thành k mảnh đều nhau
+  const lines = linesIn.flatMap((l) => {
+    const n = wrapCount(l, perLine);
+    if (n <= maxLines) return [l];
+    const k = Math.ceil(n / maxLines);
+    let parts = null;
+    for (let cap = Math.ceil(n / k); cap <= maxLines && !parts; cap++) {
+      const p = splitProse([{ text: l }], perLine, cap);
+      if (p.length <= k) parts = p;
+    }
+    // cắt thẳng từ câu gốc theo số ký tự không phải khoảng trắng của từng mảnh → giữ nguyên lời (không chèn dấu cách)
+    let pos = 0;
+    const out = (parts || splitProse([{ text: l }], perLine, maxLines)).map((sl) => {
+      let need = sl.map((c) => c.text).join("").replace(/\s/g, "").length, start = pos;
+      while (pos < l.length && need > 0) { if (!/\s/.test(l[pos])) need--; pos++; }
+      return l.slice(start, pos).trim();
+    }).filter(Boolean);
+    if (pos < l.length && l.slice(pos).trim()) out[out.length - 1] += l.slice(pos).trimEnd();
+    return out;
+  });
   const v = lines.map((l) => wrapCount(l, perLine));
   const greedy = (cap) => {
     const groups = []; let g = [], load = 0;
@@ -302,6 +323,8 @@ function ellipsize(texts) {
 
 // ---------- tiện ích vẽ ----------
 const shadow = () => ({ type: "outer", angle: 90, blur: 8, offset: 2, color: "000000", opacity: 0.6 });
+// bóng đậm hơn cho chữ đặt thẳng trên ảnh rõ (slide mở đầu / tựa căn giữa — nền chỉ phủ tối nhẹ)
+const shadowStrong = () => ({ type: "outer", angle: 90, blur: 12, offset: 2, color: "000000", opacity: 0.85 });
 
 function ornament(pres, slide, cx, y, half, color) {
   if (MODE === "hien-dai") { // thanh ngắn thay cho thập tự
@@ -324,9 +347,6 @@ function header(pres, s, label, { color, bold, x = MX, w = CW } = {}) {
   if (MODE === "hien-dai") {
     s.addShape(pres.shapes.RECTANGLE, { x, y: 0.36, w: 0.06, h: 0.3, fill: { color: P.accent }, line: { type: "none" } });
     text(s, UP(label), { x: x + 0.15, y: 0.3, w: w - 0.15, h: 0.42, fontFace: "Montserrat", fontSize: 14, bold: true, color: color || P.muted, charSpacing: 3 });
-  } else if (MODE === "pha-cach") {
-    text(s, label, { x, y: 0.22, w, h: 0.5, fontFace: ACCENT_FONT, fontSize: 22, italic: true, color: color || P.accent });
-    s.addShape(pres.shapes.LINE, { x: x + 0.1, y: 0.74, w: 1.4, h: 0, line: { color: P.accent, width: 0.75 } });
   } else {
     text(s, label, { x, y: 0.3, w, h: 0.42, fontSize: 16, color: color || P.muted, bold, align: "center" });
   }
@@ -377,7 +397,7 @@ const imagesIn = (cat) => {
 };
 
 // → { master, side, st } hoặc null (dùng nền chủ đề)
-async function special(it) {
+async function special(it, { centeredText = false } = {}) {
   if (cfg.background.specialSlides === false) return null;
   let rel = it.background || null;
   if (!rel) {
@@ -393,11 +413,15 @@ async function special(it) {
   if (!fs.existsSync(src)) { missing.push(`Ảnh nền đặc trưng không tồn tại: ${rel}`); return null; }
   const meta = catalog[rel] || {};
   if (!catalog[rel]) uncatalogued.add(rel);
-  const side = it.side || meta.side || "center";
+  // hien-dai đặt chữ bên trái → ảnh "giữa" cũng xử lý kiểu tối dần bên trái như mọi slide tựa khác
+  let side = it.side || meta.side || "center";
+  // hien-dai: MỌI slide tựa cùng một kiểu — chữ trái, nền mờ/tối nửa trái (kể cả ảnh ghi side right/center);
+  // slide kết luôn căn giữa → giữ side của ảnh
+  if (!CENTERED && !centeredText) side = "left";
   const key = `${rel}|${side}`;
   if (!spCache[key]) {
     const i = Object.keys(spCache).length;
-    const file = await makeSpecial(src, path.join(BG_OUT, `sp-${i}-${side}.jpg`), side, cfg.background);
+    const file = await makeSpecial(src, path.join(BG_OUT, `sp-${i}-${side}-t3.jpg`), side, cfg.background); // t2: kiểu nền slide tựa đồng nhất
     PRES.defineSlideMaster({ title: `SP_${i}`, background: { path: file } });
     spCache[key] = `SP_${i}`;
   }
@@ -438,7 +462,7 @@ async function main() {
   }
   const bgs = [];
   for (const [k, src] of (bgSrcs.length ? bgSrcs : [null]).entries())
-    bgs.push(await makeVariants(src, path.join(outDir, "_bg", `img-${k + 1}`), cfg.background, P));
+    bgs.push(await makeVariants(src, path.join(outDir, "_bg", `img-${k + 1}`), cfg.background, P, CENTERED ? "center" : "left"));
   const bg = bgs[0]; // ảnh chính: mở đầu, mục thường, bài giảng
   if (bg.usingPlaceholder) missing.push("Ảnh nền: chưa có background.png → đang dùng nền tạm (xem image-prompt.md)");
   else if (bgs.length < 3) missing.push(`Ảnh nền: mới có ${bgs.length}/3 ảnh chủ đề (background-2.png, background-3.png giúp các bài hát đa dạng hơn — prompt trong image-prompt.md)`);
@@ -450,7 +474,7 @@ async function main() {
   if (textInMain) {
     if (bgs.length > 1) pool = pool.slice(1);
     else {
-      bgs.push(await makeVariants(null, path.join(outDir, "_bg", "img-plain"), cfg.background, P));
+      bgs.push(await makeVariants(null, path.join(outDir, "_bg", "img-plain"), cfg.background, P, CENTERED ? "center" : "left"));
       pool = [bgs.length - 1];
     }
   }
@@ -462,10 +486,11 @@ async function main() {
   pres.author = cfg.church.branch;
   const openingBgPath = prog.openingHasText && !bg.usingPlaceholder && bg.openingRaw ? bg.openingRaw : bg.opening;
   pres.defineSlideMaster({ title: "OPENING", background: { path: openingBgPath } });
-  pres.defineSlideMaster({ title: "TITLE", background: { path: bg.title } });
+  pres.defineSlideMaster({ title: "HEAD", background: { path: bg.head } });   // mọi slide tựa — một kiểu nền
+  pres.defineSlideMaster({ title: "TITLE", background: { path: bg.title } }); // mờ đều: câu gốc…
   pres.defineSlideMaster({ title: "CONTENT", background: { path: bg.content } });
   bgs.forEach((b, k) => b.crops.forEach((c, i) => {
-    pres.defineSlideMaster({ title: `SONGTITLE_${k}_${i}`, background: { path: c.songTitle } });
+    pres.defineSlideMaster({ title: `HEAD_${k}_${i}`, background: { path: c.head } });
     pres.defineSlideMaster({ title: `TITLE_${k}_${i}`, background: { path: c.title } });
     pres.defineSlideMaster({ title: `CONTENT_${k}_${i}`, background: { path: c.content } });
   }));
@@ -490,31 +515,8 @@ async function main() {
   {
     const s = pres.addSlide({ masterName: "OPENING", sectionTitle: "Mở đầu" });
     if (!(prog.openingHasText && !bg.usingPlaceholder)) {
-      if (MODE !== "co-dien") openingLeft(pres, s, logo);
-      else {
-      const bx = 0.55, bw = W * 0.55 - 0.75, cx = bx + bw / 2;
-      const O = S.opening;
-      if (fs.existsSync(logo)) s.addImage({ path: logo, x: cx - 0.38, y: 0.32, w: 0.76, h: 0.76, altText: "Logo Hội Thánh" });
-      text(s, cfg.church.denomination, { x: bx, y: 1.15, w: bw, h: 0.34, fontFace: F.heading, fontSize: O.denomination, color: P.accent, align: "center", charSpacing: 3, bold: true });
-      text(s, cfg.church.branch, { x: bx, y: 1.46, w: bw, h: 0.4, fontFace: F.heading, fontSize: O.branch, color: P.accent, align: "center", italic: true });
-      ornament(pres, s, cx, 2.08, 2.1, P.accent);
-      const title = prog.title || cfg.defaultTitles[type];
-      const tSize = fitSize(title, bw, O.title, 2, "headingCaps", 18);
-      text(s, titleBreak(title, cpl(bw, tSize, "headingCaps")), { x: bx, y: 2.38, w: bw, h: 0.95, fontFace: F.heading, fontSize: tSize, color: P.ivory, bold: true, align: "center", valign: "middle", shadow: shadow() });
-      const theme0 = (prog.theme || "").toUpperCase();
-      const thSize = fitTitle(theme0, bw, O.theme, 2, "headingCaps", 36);
-      const theme = balance(theme0, cpl(bw, thSize, "headingCaps"));
-      text(s, theme, { x: bx, y: 3.45, w: bw, h: 1.95, fontFace: F.heading, fontSize: thSize, color: P.accent, bold: true, align: "center", valign: "middle", lineSpacingMultiple: 0.95, glow: { size: 12, opacity: 0.35, color: P.accent }, shadow: shadow() });
-      if (prog.keyVerseRef) text(s, prog.keyVerseRef, { x: bx, y: 5.55, w: bw, h: 0.45, fontFace: F.heading, fontSize: O.keyVerse, color: P.ivory, italic: true, align: "center" });
-      const people = [];
-      if (prog.speaker) people.push({ text: `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`, options: { breakLine: true } });
-      if (prog.host) people.push({ text: `Hướng dẫn: ${prog.host}` });
-      // tên dài ("Mục sư Phan Thanh Quốc - QNHT"): thu nhỏ chữ (tối thiểu 16pt) cho vừa 1 hàng, để khỏi rơi chữ lẻ xuống đáy slide
-      let pplPt = O.people;
-      const pplLine = [prog.speaker ? `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}` : "", prog.host ? `Hướng dẫn: ${prog.host}` : ""].filter(Boolean);
-      while (pplPt > 16 && pplLine.some((t) => Mz.width(t, F.body, pplPt) > bw - 0.25)) pplPt -= 1;
-      if (people.length) text(s, people, { x: bx, y: 6.15, w: bw, h: 0.95, fontSize: pplPt, color: P.text, align: "center", valign: "top", paraSpaceAfter: 4 });
-      }
+      if (CENTERED) openingCenter(pres, s, logo);
+      else openingLeft(pres, s, logo);
     }
     s.addNotes(`SLIDE MỞ ĐẦU (chiếu trong lúc chờ)\nTIẾP THEO: ${items[0] ? label(items[0]) : ""}`);
   }
@@ -527,7 +529,7 @@ async function main() {
     // ảnh chính có chữ sẵn: slide tựa / nội dung của mục này lấy nền phụ kế tiếp (luân phiên theo mục)
     const kItem = textInMain ? pool[itemNo++ % pool.length] : null;
     const add = (master) => pres.addSlide({
-      masterName: kItem !== null && (master === "TITLE" || master === "CONTENT") ? `${master}_${kItem}_0` : master,
+      masterName: kItem !== null && (master === "HEAD" || master === "TITLE" || master === "CONTENT") ? `${master}_${kItem}_0` : master,
       sectionTitle: sec,
     });
 
@@ -562,16 +564,57 @@ async function main() {
   console.log("CÒN THIẾU:\n" + report);
 }
 
-// Slide mở đầu căn trái (hien-dai / pha-cach) — khối chữ ở 55% bên trái, nơi ảnh mở đầu đã được làm tối
+// khối tên (diễn giả, hướng dẫn) của slide mở đầu: thu nhỏ chữ (tối thiểu 16pt) để mỗi tên vừa 1 hàng,
+// chỉ khi vẫn không vừa mới xuống dòng; trả về chiều cao THỰC (đo bằng bề rộng chữ) để không tràn đáy slide
+function openingPeople(bw) {
+  const lines = [];
+  if (prog.speaker) lines.push(`${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`);
+  if (prog.host) lines.push(`Hướng dẫn: ${prog.host}`);
+  let pt = S.opening.people;
+  while (pt > 16 && lines.some((t) => Mz.width(t, F.body, pt) > bw - 0.25)) pt -= 1;
+  const n = lines.reduce((k, t) => k + Math.max(1, Math.ceil(Mz.width(t, F.body, pt) / (bw - 0.25))), 0);
+  const h = n ? n * 0.36 + (lines.length - 1) * 0.06 + 0.1 : 0;
+  const runs = lines.map((t, i) => ({ text: t, options: { breakLine: i < lines.length - 1 } }));
+  return { runs, pt, h };
+}
+
+// Slide mở đầu cổ điển — cả khối căn giữa slide (ảnh mở đầu đã được làm tối ở giữa, xem backgrounds.js centerFade):
+// logo · hệ phái · chi hội · thập tự · TỰA · CHỦ ĐỀ (lớn, màu nhấn) · câu gốc · khối tên. Chủ đề tự thu nhỏ cho cả khối vừa slide.
+function openingCenter(pres, s, logo) {
+  const O = S.opening, bw = 10.2, bx = (W - bw) / 2, cx = W / 2;
+  const hasLogo = fs.existsSync(logo);
+  const title = prog.title || cfg.defaultTitles[prog.type];
+  const tSize = fitSize(title, bw, O.title, 2, "headingCaps", 18);
+  const tPer = cpl(bw, tSize, "headingCaps");
+  const tH = titleLines(title, tPer) * Mz.lineHeight(F.heading, tSize, 1.0) + 0.12;
+  const theme0 = (prog.theme || "").toLocaleUpperCase("vi");
+  const ppl = openingPeople(bw);
+  const fixedH = (hasLogo ? 0.86 : 0) + 0.34 + 0.42 + 0.62 + tH + 0.1 + (prog.keyVerseRef ? 0.55 : 0) + (ppl.h ? 0.2 + ppl.h : 0);
+  let thSize = fitTitle(theme0, bw, O.theme, 2, "headingCaps", 36), thPer, thH;
+  for (;;) {
+    thPer = cpl(bw, thSize, "headingCaps");
+    thH = theme0 ? titleLines(theme0, thPer) * Mz.lineHeight(F.heading, thSize, 0.95) + 0.12 : 0;
+    if (fixedH + thH <= H - 0.6 || thSize <= 36) break;
+    thSize -= 2;
+  }
+  let y = Math.max(0.3, (H - fixedH - thH) / 2);
+  if (hasLogo) { s.addImage({ path: logo, x: cx - 0.38, y, w: 0.76, h: 0.76, altText: "Logo Hội Thánh" }); y += 0.86; }
+  text(s, cfg.church.denomination, { x: bx, y, w: bw, h: 0.34, fontFace: F.heading, fontSize: O.denomination, color: P.accent, align: "center", charSpacing: 3, bold: true, shadow: shadowStrong() }); y += 0.34;
+  text(s, cfg.church.branch, { x: bx, y, w: bw, h: 0.42, fontFace: F.heading, fontSize: O.branch, color: P.accent, align: "center", italic: true, shadow: shadowStrong() }); y += 0.42;
+  ornament(pres, s, cx, y + 0.28, 2.1, P.accent); y += 0.62;
+  text(s, titleBreak(title, tPer), { x: bx, y, w: bw, h: tH, fontFace: F.heading, fontSize: tSize, color: P.ivory, bold: true, align: "center", valign: "top", lineSpacingMultiple: 1.0, shadow: shadowStrong() }); y += tH + 0.1;
+  if (theme0) { text(s, titleBreak(theme0, thPer), { x: bx, y, w: bw, h: thH, fontFace: F.heading, fontSize: thSize, color: P.accent, bold: true, align: "center", valign: "top", lineSpacingMultiple: 0.95, glow: { size: 12, opacity: 0.35, color: P.accent }, shadow: shadowStrong() }); y += thH; }
+  if (prog.keyVerseRef) { text(s, prog.keyVerseRef, { x: bx, y: y + 0.05, w: bw, h: 0.45, fontFace: F.heading, fontSize: O.keyVerse, color: P.ivory, italic: true, align: "center", shadow: shadowStrong() }); y += 0.55; }
+  if (ppl.h) text(s, ppl.runs, { x: bx, y: y + 0.2, w: bw, h: ppl.h, fontSize: ppl.pt, color: P.text, align: "center", valign: "top", paraSpaceAfter: 4, shadow: shadowStrong() });
+}
+
+// Slide mở đầu căn trái (hien-dai) — khối chữ ở 55% bên trái, nơi ảnh mở đầu đã được làm tối
 function openingLeft(pres, s, logo) {
   const O = S.opening, bx = 0.85, bw = W * 0.55 - 1.0;
-  const bold = MODE === "pha-cach";
   if (fs.existsSync(logo)) s.addImage({ path: logo, x: bx, y: 0.55, w: 0.7, h: 0.7, altText: "Logo Hội Thánh" });
   text(s, cfg.church.denomination, { x: bx - 0.1, y: 1.42, w: bw, h: 0.34, fontFace: "Montserrat", fontSize: 14, bold: true, color: P.accent, charSpacing: 4 });
-  text(s, cfg.church.branch, bold
-    ? { x: bx - 0.1, y: 1.74, w: bw, h: 0.45, fontFace: ACCENT_FONT, fontSize: 24, italic: true, color: P.ivory }
-    : { x: bx - 0.1, y: 1.76, w: bw, h: 0.4, fontFace: "Montserrat", fontSize: 16, color: P.ivory, charSpacing: 2 });
-  s.addShape(pres.shapes.RECTANGLE, { x: bx, y: 2.38, w: bold ? 0.7 : 1.3, h: bold ? 0.03 : 0.07, fill: { color: P.accent }, line: { type: "none" } });
+  text(s, cfg.church.branch, { x: bx - 0.1, y: 1.76, w: bw, h: 0.4, fontFace: "Montserrat", fontSize: 16, color: P.ivory, charSpacing: 2 });
+  s.addShape(pres.shapes.RECTANGLE, { x: bx, y: 2.38, w: 1.3, h: 0.07, fill: { color: P.accent }, line: { type: "none" } });
   const title = UP(prog.title || cfg.defaultTitles[prog.type]);
   const tf = "Montserrat";
   const tSize = fitTitle(title, bw, O.title, 2, "headingCaps", 16, tf);
@@ -581,47 +624,32 @@ function openingLeft(pres, s, logo) {
   text(s, titleBreak(title, tPer), { x: bx - 0.1, y, w: bw, h: tH, fontFace: tf, fontSize: tSize, bold: true, color: P.ivory, valign: "top", charSpacing: 1 });
   y += tH + 0.2;
   const theme0 = (prog.theme || "").toLocaleUpperCase("vi");
-  const thf = bold ? "Playfair Display" : "Montserrat";
+  const thf = "Montserrat";
   // phần dưới chủ đề: câu gốc + khối tên — chủ đề tự thu nhỏ để cả khối vừa khung, không đè nhau
-  // số dòng THỰC của khối tên (tên dài như "Mục sư Phan Thanh Quốc - QNHT" xuống 2 dòng): đo bằng bề rộng chữ thật để không tràn đáy slide
-  const pplText = [];
-  if (prog.speaker) pplText.push(`${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`);
-  if (prog.host) pplText.push(`Hướng dẫn: ${prog.host}`);
-  // trước hết thu nhỏ chữ (tối thiểu 16pt) để mỗi dòng tên vừa 1 hàng; chỉ khi vẫn không vừa mới để xuống dòng
-  let pplPt = O.people;
-  while (pplPt > 16 && pplText.some((t) => Mz.width(t, F.body, pplPt) > bw - 0.25)) pplPt -= 1;
-  const pplLines = pplText.reduce((n, t) => n + Math.max(1, Math.ceil(Mz.width(t, F.body, pplPt) / (bw - 0.25))), 0);
-  const pplH = pplLines ? pplLines * 0.36 + (pplText.length - 1) * 0.06 + 0.1 : 0;
-  const below = 0.15 + (prog.keyVerseRef ? (bold ? 0.5 : 0.45) + 0.05 : 0) + (pplH ? pplH + 0.05 : 0);
-  let thSize = fitTitle(theme0, bw, bold ? 80 : 72, 2, "headingCaps", 40, thf), thPer, thH;
+  const ppl = openingPeople(bw);
+  const below = 0.15 + (prog.keyVerseRef ? 0.5 : 0) + (ppl.h ? ppl.h + 0.05 : 0);
+  let thSize = fitTitle(theme0, bw, 72, 2, "headingCaps", 40, thf), thPer, thH;
   for (;;) {
     thPer = cpl(bw, thSize, "headingCaps", thf);
     thH = titleLines(theme0, thPer) * Mz.lineHeight(thf, thSize, 0.92) + 0.15;
     if (y + thH + below <= H - 0.3 || thSize <= 40) break;
     thSize -= 2;
   }
-  text(s, titleBreak(theme0, thPer), { x: bx - 0.1, y, w: bw, h: thH, fontFace: thf, fontSize: thSize, bold: true, italic: bold, color: P.accent, valign: "top", lineSpacingMultiple: 0.92, shadow: shadow() });
+  text(s, titleBreak(theme0, thPer), { x: bx - 0.1, y, w: bw, h: thH, fontFace: thf, fontSize: thSize, bold: true, color: P.accent, valign: "top", lineSpacingMultiple: 0.92, shadow: shadow() });
   y += thH + 0.15;
   if (prog.keyVerseRef) {
-    const vh = bold ? 0.5 : 0.45;
-    text(s, prog.keyVerseRef, bold
-      ? { x: bx - 0.1, y, w: bw, h: vh, fontFace: ACCENT_FONT, fontSize: 28, italic: true, color: P.ivory }
-      : { x: bx - 0.1, y, w: bw, h: vh, fontFace: "Montserrat", fontSize: 20, color: P.ivory, charSpacing: 2 });
-    y += vh + 0.05;
+    text(s, prog.keyVerseRef, { x: bx - 0.1, y, w: bw, h: 0.45, fontFace: "Montserrat", fontSize: 20, color: P.ivory, charSpacing: 2 });
+    y += 0.5;
   }
-  const people = [];
-  if (prog.speaker) people.push({ text: `${prog.speakerLabel || "Diễn giả"}: ${prog.speaker}`, options: { breakLine: true } });
-  if (prog.host) people.push({ text: `Hướng dẫn: ${prog.host}` });
   // khối tên chạy nối tiếp (không đè lên câu gốc khi chủ đề 2 dòng cỡ lớn), nhưng không thấp hơn 6.2in và luôn nằm trọn trong slide
-  if (people.length) text(s, people, { x: bx - 0.1, y: Math.min(Math.max(6.2, y), H - 0.25 - pplH), w: bw, h: pplH, fontSize: pplPt, color: P.text, valign: "top", paraSpaceAfter: 4 });
+  if (ppl.h) text(s, ppl.runs, { x: bx - 0.1, y: Math.min(Math.max(6.2, y), H - 0.25 - ppl.h), w: bw, h: ppl.h, fontSize: ppl.pt, color: P.text, valign: "top", paraSpaceAfter: 4 });
 }
 
 // Khối tựa dùng chung: [thập tự] · TỰA NHỎ · TỰA LỚN · dòng phụ — căn giữa theo chiều dọc,
 // đặt ở vùng trống của ảnh (side: left | right | center). st = phong cách riêng của ảnh nền (màu, font).
-// hien-dai / pha-cach có bố cục riêng (titleModern / titleBold).
+// hien-dai có bố cục riêng (titleModern).
 function sideTitle(pres, s, opts, side = "center", st = {}) {
   if (MODE === "hien-dai") return titleModern(pres, s, opts, side, st);
-  if (MODE === "pha-cach") return titleBold(pres, s, opts, side, st);
   const { kicker, title, sub } = opts;
   const p = { ...P, ...Object.fromEntries(Object.entries(st).filter(([, v]) => v)) };
   const hf = st.headingFont || F.heading;
@@ -635,10 +663,10 @@ function sideTitle(pres, s, opts, side = "center", st = {}) {
   const kh = kicker ? 0.6 : 0, sh = sub ? 0.7 : 0;
   let y = Math.max(0.5, (H - (0.45 + kh + th + sh)) / 2);           // cả khối nằm giữa theo chiều dọc
   ornament(pres, s, cx, y + 0.17, side === "center" ? 1.6 : 1.5, p.accent); y += 0.45;
-  if (kicker) { text(s, UP(kicker), { x: bx, y, w: bw, h: 0.5, fontFace: hf, fontSize: 24, color: p.accent, bold: true, align: "center", charSpacing: 4, shadow: shadow() }); y += kh; }
-  text(s, titleBreak(t, per), { x: bx, y, w: bw, h: th, fontFace: hf, fontSize: size, color: p.ivory, bold: true, align: "center", valign: "top", lineSpacingMultiple: 1.0, shadow: shadow() });
+  if (kicker) { text(s, UP(kicker), { x: bx, y, w: bw, h: 0.5, fontFace: hf, fontSize: 24, color: p.accent, bold: true, align: "center", charSpacing: 4, shadow: CENTERED ? shadowStrong() : shadow() }); y += kh; }
+  text(s, titleBreak(t, per), { x: bx, y, w: bw, h: th, fontFace: hf, fontSize: size, color: p.ivory, bold: true, align: "center", valign: "top", lineSpacingMultiple: 1.0, shadow: CENTERED ? shadowStrong() : shadow() });
   y += th;
-  if (sub) text(s, sub, { x: bx, y: y + 0.1, w: bw, h: 0.6, fontSize: 28, color: p.accent, align: "center", italic: true, shadow: shadow() });
+  if (sub) text(s, sub, { x: bx, y: y + 0.1, w: bw, h: 0.6, fontSize: 28, color: p.accent, align: "center", italic: true, shadow: CENTERED ? shadowStrong() : shadow() });
 }
 
 // vùng đặt khối tựa theo phía trống của ảnh
@@ -661,60 +689,27 @@ function titleModern(pres, s, { kicker, title, sub }, side, st) {
   const kh = kicker ? 0.55 : 0, sh = sub ? 0.65 : 0;
   let y = Math.max(0.5, (H - (kh + th + sh)) / 2);
   s.addShape(pres.shapes.RECTANGLE, { x: bx, y: y + 0.08, w: 0.1, h: kh + th + sh - 0.16, fill: { color: p.accent }, line: { type: "none" } });
-  if (kicker) { text(s, UP(kicker), { x: tx, y, w: tw, h: 0.5, fontFace: "Montserrat", fontSize: 20, bold: true, color: p.accent, charSpacing: 6, shadow: shadow() }); y += kh; }
+  if (kicker) {
+    // nhãn nhỏ giãn chữ: thu nhỏ (tối thiểu 14pt) để luôn vừa 1 dòng trong khối chữ bên trái
+    const k = UP(kicker), kw = (pt) => Mz.width(k, "Montserrat", pt, { bold: true }) + (k.length * 6) / 72 + 0.25;
+    let kpt = 20;
+    while (kpt > 14 && kw(kpt) > tw) kpt--;
+    text(s, k, { x: tx, y, w: tw, h: 0.5, fontFace: "Montserrat", fontSize: kpt, bold: true, color: p.accent, charSpacing: 6, shadow: shadow() });
+    y += kh;
+  }
   text(s, titleBreak(t, per), { x: tx, y, w: tw, h: th, fontFace: hf, fontSize: size, bold: true, color: p.ivory, valign: "top", lineSpacingMultiple: 0.95, shadow: shadow() });
   y += th;
   if (sub) text(s, sub, { x: tx, y: y + 0.05, w: tw, h: 0.55, fontFace: "Montserrat", fontSize: 24, color: p.ivory, shadow: shadow() });
 }
 
-// pha-cach: 3 bố cục luân phiên giữa các slide tựa (KHÔNG in số mục mờ khổng lồ — người dùng đã bỏ)
-//   0 "trái giữa" — khối căn trái, giữa theo chiều dọc, đường kẻ mảnh phía trên
-//   1 "neo đáy"   — cả khối dồn xuống góc dưới, đường kẻ mảnh phía trên
-//   2 "khung"   — khung viền mảnh quanh slide, tựa căn giữa, giãn chữ rộng
-let boldNo = 0;
-function titleBold(pres, s, { kicker, title, sub, num }, side, st) {
-  const p = { ...P, ...Object.fromEntries(Object.entries(st).filter(([, v]) => v)) };
-  const hf = st.headingFont || "Montserrat";
-  const v = boldNo++ % 3;
-  const t = UP(title);
-  const kick = kicker ? kicker.charAt(0).toLocaleUpperCase("vi") + kicker.slice(1) : null; // giữ hoa/thường gốc ("Đọc Kinh Thánh")
-  const kickOpt = { fontFace: ACCENT_FONT, fontSize: 36, italic: true, color: p.accent, shadow: shadow() };
-  if (v === 2) {
-    s.addShape(pres.shapes.RECTANGLE, { x: 0.35, y: 0.35, w: W - 0.7, h: H - 0.7, fill: { type: "none" }, line: { color: p.accent, width: 1, transparency: 30 } });
-    const { bx, bw } = titleBox(side, W - 2.4);
-    const size = fitTitle(t, bw / 1.08, side === "center" ? 66 : 56, 3, "headingCaps", 36, hf); // chừa chỗ cho giãn chữ
-    const per = cpl(bw / 1.08, size, "headingCaps", hf); // chừa chỗ cho giãn chữ
-    const th = titleLines(t, per) * Mz.lineHeight(hf, size, 1.0) + 0.1;
-    const kh = kick ? 0.75 : 0, sh = sub ? 0.65 : 0;
-    let y = Math.max(0.6, (H - (kh + th + sh)) / 2);
-    if (kick) { text(s, kick, { x: bx, y, w: bw, h: 0.7, align: "center", ...kickOpt }); y += kh; }
-    text(s, titleBreak(t, per), { x: bx, y, w: bw, h: th, fontFace: hf, fontSize: size, bold: true, color: p.ivory, align: "center", valign: "top", charSpacing: 3, shadow: shadow() });
-    y += th;
-    if (sub) text(s, sub, { x: bx, y: y + 0.05, w: bw, h: 0.55, fontFace: "Montserrat", fontSize: 22, color: p.ivory, align: "center", charSpacing: 2, shadow: shadow() });
-    return;
-  }
-  const { bx, bw } = titleBox(side, W * 0.66);
-  const size = fitTitle(t, bw, side === "center" ? 70 : 58, 3, "headingCaps", 36, hf);
-  const per = cpl(bw, size, "headingCaps", hf);
-  const th = titleLines(t, per) * Mz.lineHeight(hf, size, 0.95) + 0.1;
-  const kh = kick ? 0.75 : 0, sh = sub ? 0.65 : 0;
-  const total = kh + th + sh;
-  let y = v === 0 ? Math.max(0.8, (H - total) / 2) : Math.max(0.6, H - 0.85 - total);
-  s.addShape(pres.shapes.LINE, { x: bx + 0.1, y: y - 0.2, w: Math.min(bw, 3.2), h: 0, line: { color: p.accent, width: 1.25 } });
-  if (kick) { text(s, kick, { x: bx, y, w: bw, h: 0.7, ...kickOpt }); y += kh; }
-  text(s, titleBreak(t, per), { x: bx, y, w: bw, h: th, fontFace: hf, fontSize: size, bold: true, color: p.ivory, valign: "top", lineSpacingMultiple: 0.95, shadow: shadow() });
-  y += th;
-  if (sub) text(s, sub, { x: bx, y: y + 0.05, w: bw, h: 0.55, fontFace: "Montserrat", fontSize: 22, color: p.ivory, charSpacing: 2, shadow: shadow() });
-}
-
 // Slide tựa (mục thông thường) — dùng ảnh nền đặc trưng nếu có (assets/backgrounds), không thì nền chủ đề
 async function titleSlide(pres, add, it, idx, notesFor, kicker) {
   const sp = await special(it);
-  const s = add(sp ? sp.master : "TITLE");
+  const s = add(sp ? sp.master : "HEAD");
   const showPerson = it.showPerson ?? false;
   const who = it.performer ? `${it.performerRole ? it.performerRole + ": " : ""}${it.performer}` : it.person;
   const sub = showPerson && who && who.toLowerCase() !== (kicker || "").toLowerCase() ? who : null;
-  sideTitle(pres, s, { kicker, title: it.title, sub, num: it.n }, sp ? sp.side : "center", sp ? sp.st : {});
+  sideTitle(pres, s, { kicker, title: it.title, sub, num: it.n }, sp ? sp.side : CENTERED ? "center" : "left", sp ? sp.st : {});
   s.addNotes(notesFor(idx));
 }
 
@@ -747,8 +742,8 @@ function songSub(it) {
 async function songSlides(pres, add, it, idx, notesFor, crop) {
   const M = (base) => (crop === null || crop === undefined ? base : `${base}_${crop}`);
   // slide tựa bài hát: chia đôi (chữ trái, ảnh rõ phải) khi có khung riêng; không thì căn giữa
-  const s = add(crop === null || crop === undefined ? "TITLE" : M("SONGTITLE"));
-  sideTitle(pres, s, { kicker: songKicker(it), title: it.title, sub: songSub(it), num: it.n }, crop === null || crop === undefined ? "center" : "left");
+  const s = add(crop === null || crop === undefined ? "HEAD" : M("HEAD"));
+  sideTitle(pres, s, { kicker: songKicker(it), title: it.title, sub: songSub(it), num: it.n }, CENTERED ? "center" : "left");
   s.addNotes(notesFor(idx, it.titleOnly ? "chỉ slide tựa — Hội Thánh hát theo sách" : ""));
   if (it.titleOnly) return; // bài hát thuộc lòng / hát theo sách: chỉ 1 slide tựa, không chiếu lời
 
@@ -967,7 +962,7 @@ async function readingSlides(pres, add, it, idx, notesFor) {
 }
 
 function sermonSlides(pres, add, it, idx, notesFor) {
-  const s = add("TITLE");
+  const s = add(CENTERED ? "HEAD" : "TITLE"); // co-dien: cùng nền slide tựa (khối chữ căn giữa)
   const hasKv = !!it.keyVerseText;
   // không có câu gốc → khối tựa nằm giữa slide; có câu gốc → đẩy lên trên
   const y0 = hasKv ? 1.35 : 2.2;
@@ -1081,8 +1076,8 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
 }
 
 async function closingSlide(pres, add, it, idx, notesFor, logo) {
-  const sp = await special(it);
-  const s = add(sp ? sp.master : "TITLE");
+  const sp = await special(it, { centeredText: true });
+  const s = add(sp ? sp.master : CENTERED ? "HEAD" : "TITLE");
   const P0 = { ...P }; // dùng màu/font của ảnh đặc trưng (nếu có) cho slide này
   if (sp?.st.accent) P.accent = sp.st.accent;
   if (sp?.st.ivory) P.ivory = sp.st.ivory;

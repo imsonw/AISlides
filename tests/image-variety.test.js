@@ -63,18 +63,28 @@ test("mọi biến thể vẫn đủ dòng bắt buộc", () => {
   for (const s of [null, season]) {
     for (let v = 0; v < 8; v++) {
       for (const slotIndex of [0, 1]) {
-        const p = prog({ date: s ? "2026-12-20" : "2026-07-12" });
-        const t = IP.assembleBackgroundPrompt({ program: p, slotIndex, season: s, fields: IP.fallbackFields({ program: p, slotIndex, season: s, variant: v }) });
-        assert.ok(t.includes(IP.NO_TEXT));
-        assert.match(t, /face of Jesus/);
-        assert.match(t, /right 40%/);
-        assert.match(t, /LEFT 55%/);
+        for (const design of ["co-dien", "hien-dai"]) {
+          const p = prog({ date: s ? "2026-12-20" : "2026-07-12", design });
+          const t = IP.assembleBackgroundPrompt({ program: p, slotIndex, season: s, fields: IP.fallbackFields({ program: p, slotIndex, season: s, variant: v }) });
+          assert.ok(t.includes(IP.NO_TEXT));
+          assert.match(t, /face of Jesus/);
+          if (design === "hien-dai") {
+            assert.match(t, /right 40%/);
+            assert.match(t, /LEFT 55%/);
+          } else {
+            assert.match(t, /CENTRE of the frame/);
+            assert.doesNotMatch(t, /right 40%|LEFT 55%/);
+          }
+        }
       }
     }
   }
 });
 
 test("cảnh có người thì luôn nhìn từ phía sau; cảnh không người ghi rõ không có người", () => {
-  assert.match(IP.compositionFor("A shepherd leading a flock", 0), /seen from behind|back view/);
-  assert.match(IP.compositionFor("A clay cup on a wooden table", 0), /no people/);
+  for (const design of ["co-dien", "hien-dai"])
+    for (let n = 0; n < 3; n++) {
+      assert.match(IP.compositionFor("A shepherd leading a flock", n, design), /seen from behind|back view/);
+      assert.match(IP.compositionFor("A clay cup on a wooden table", n, design), /no people/);
+    }
 });

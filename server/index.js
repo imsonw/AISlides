@@ -587,7 +587,7 @@ async function handleApi(req, res, urlObj) {
   if (pathname === "/api/program-jobs" && req.method === "POST") {
     const body = await readJsonBody(req);
     const inputType = ["text", "pdf", "image"].includes(body.inputType) ? body.inputType : "text";
-    const design = ["co-dien", "hien-dai", "pha-cach"].includes(body.design) ? body.design : "co-dien";
+    const design = ["co-dien", "hien-dai"].includes(body.design) ? body.design : "co-dien";
     const fileName = String(body.fileName || "");
     const rawText = String(body.text || "").trim();
     const rawB64 = String(body.base64 || "").trim();
