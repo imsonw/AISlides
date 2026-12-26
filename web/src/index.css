@@ -85,6 +85,10 @@
   font-family: "Playfair Display", Georgia, serif;
 }
 
+/* phong cách Sáng tạo: font tựa theo slide mở đầu (biến đặt ở SlideCanvas) */
+.opening-heading {
+  font-family: var(--opening-heading), "Montserrat", sans-serif;
+}
 .font-heading-modern {
   font-family: "Montserrat", system-ui, sans-serif;
 }

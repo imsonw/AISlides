@@ -23,6 +23,7 @@ fonts:
 # Phong cách thiết kế mặc định — Claude HỎI người dùng trước mỗi lần dựng và ghi "design" vào program.json.
 #   co-dien : mọi khối chữ căn giữa (kể cả mở đầu, tựa bài hát), thập tự trang trí, Playfair Display — trang nghiêm
 #   hien-dai: căn trái, thanh màu nhấn dọc, Montserrat — gọn, hiện đại
+#   sang-tao: slide mở đầu kiểu áp phích ("openingStyle" trong program.json, danh sách ở opening-styles.js); slide khác cùng màu, cùng font với slide mở đầu
 #   (pha-cach đã bỏ — chương trình cũ ghi pha-cach được dựng bằng co-dien)
 design:
   mode: co-dien

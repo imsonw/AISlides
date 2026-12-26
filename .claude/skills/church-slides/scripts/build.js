@@ -45,13 +45,20 @@ const UP = (t) => (cfg.uppercaseTitles ? String(t).toLocaleUpperCase("vi") : t);
 //           nền làm tối ở GIỮA ảnh (ảnh vẽ theo prompt chừa vùng giữa)
 // hien-dai: căn trái, thanh màu nhấn dọc, Montserrat — gọn, hiện đại; nền làm tối bên TRÁI
 // Chọn: "design" trong program.json → cfg.design.mode → "co-dien". Ghi đè khi dựng: --design=<mode>
-const DESIGN_MODES = ["co-dien", "hien-dai"];
+// sang-tao: slide MỞ ĐẦU theo một trong các kiểu ở opening-styles.js ("openingStyle"); slide khác theo bố cục `base` của kiểu đó
+const { DESIGNS: DESIGN_MODES, openingStyleOf, baseDesignOf } = require("./opening-styles");
+const Creative = require("./opening-creative");
 const RETIRED_MODES = { "pha-cach": "co-dien" }; // phong cách đã bỏ → dựng bằng phong cách thay thế
 const argDesign = (process.argv.find((a) => String(a).startsWith("--design=")) || "").slice(9);
 const argOut = (process.argv.find((a) => String(a).startsWith("--out=")) || "").slice(6);
 let MODE = argDesign || prog.design || cfg.design?.mode || "co-dien";
 if (RETIRED_MODES[MODE]) { console.log(`LƯU Ý: phong cách "${MODE}" đã bỏ — dựng bằng "${RETIRED_MODES[MODE]}".`); MODE = RETIRED_MODES[MODE]; }
 if (!DESIGN_MODES.includes(MODE)) throw new Error(`design "${MODE}" không hợp lệ — chọn: ${DESIGN_MODES.join(", ")}`);
+const OPENING = openingStyleOf(prog, MODE); // null nếu không phải phong cách sáng tạo
+MODE = baseDesignOf(prog, MODE);
+let LOOK = null; // sáng tạo: tông giấy / chữ / font lấy theo slide mở đầu cho MỌI slide (đặt trong main)
+// ảnh tông sáng (minh họa, màu nước): slide tựa chữ trắng cần phủ tối nhiều hơn ảnh chụp
+if (OPENING) cfg.background = { ...cfg.background, opening: { ...cfg.background.opening, maxDarkness: 0.78 } };
 if (MODE === "hien-dai") F.heading = "Montserrat";
 const CENTERED = MODE === "co-dien"; // bố cục căn giữa → nền tối ở giữa, tựa bài hát căn giữa
 
@@ -105,7 +112,8 @@ thứ sáu|thứ bảy|nghiêm trang|rộng rãi|lớn lao|thánh thiện|sức 
 hồng huyết|cây gỗ|dấu hiệu|rủa sả|đau đớn|chiến thắng|đắc thắng|âm ti|tội khiên|chết chóc|cải tử|hoàn sinh|mênh mông|yêu đương|
 phép tắc|nhưng không|ý nghĩa|bàn tay|khiêm nhu|giá trị|mỉm cười|ghi nhớ|đoạn trường|quanh co|gập ghềnh|dịu dàng|thì thầm|
 dịu ngọt|khó nguy|xá chi|vững bước|cung kính|an nghỉ|phước hạnh|chiêm ngưỡng|sướng vui|khẩn thiết|an thái|ba đào|đỡ nâng|
-tình yêu|bình tịnh|láng lai|hẹp hòi|theo kịp|tâm hồn|nặng nề|ủy lạo|hoan hân|gậy gìn|chí nhân|ngẫm nghĩ|suy gẫm|nhắc lại|việc làm|chỉ có|chúc cho`
+tình yêu|bình tịnh|láng lai|hẹp hòi|theo kịp|tâm hồn|nặng nề|ủy lạo|hoan hân|gậy gìn|chí nhân|ngẫm nghĩ|suy gẫm|nhắc lại|việc làm|chỉ có|chúc cho|
+ngôi lời|trở nên|xác thịt|kỹ năng|đặc tính|chứng nhân|trung tín|hầu việc|phục sự|đức tin|hy vọng|môn đồ|giáng sinh|phục sinh`
   .split(/\|\s*/).map((x) => x.trim()).filter(Boolean));
 function tokens(text, s) {
   const words = String(text).split(/\s+/).filter(Boolean);
@@ -369,9 +377,10 @@ function ellipsize(texts) {
 }
 
 // ---------- tiện ích vẽ ----------
-const shadow = () => ({ type: "outer", angle: 90, blur: 8, offset: 2, color: "000000", opacity: 0.6 });
+// chữ đậm trên giấy sáng: không bóng đổ, không quầng sáng
+const shadow = () => (LOOK?.light ? undefined : { type: "outer", angle: 90, blur: 8, offset: 2, color: "000000", opacity: 0.6 });
 // bóng đậm hơn cho chữ đặt thẳng trên ảnh rõ (slide mở đầu / tựa căn giữa — nền chỉ phủ tối nhẹ)
-const shadowStrong = () => ({ type: "outer", angle: 90, blur: 12, offset: 2, color: "000000", opacity: 0.85 });
+const shadowStrong = () => (LOOK?.light ? undefined : { type: "outer", angle: 90, blur: 12, offset: 2, color: "000000", opacity: 0.85 });
 
 function ornament(pres, slide, cx, y, half, color) {
   if (MODE === "hien-dai") { // thanh ngắn thay cho thập tự
@@ -385,8 +394,12 @@ function ornament(pres, slide, cx, y, half, color) {
   slide.addShape(pres.shapes.RECTANGLE, { x: cx - 0.11, y: y - 0.085, w: 0.22, h: 0.044, fill: { color }, line: { type: "none" } });
 }
 
+const WARN = () => (LOOK?.light ? "C62828" : "FF8A80"); // chữ [THIẾU …]
 function text(slide, t, opts) {
-  slide.addText(t, { isTextBox: true, margin: 0.1, fontFace: F.body, color: P.text, ...opts });
+  const o = { isTextBox: true, margin: 0.1, fontFace: F.body, color: P.text, ...opts };
+  if (LOOK) delete o.glow;
+  if (o.fontFace === "Anton") o.bold = false; // font chỉ có một độ đậm
+  slide.addText(t, o);
 }
 
 // Dòng nhãn nhỏ ở đầu slide nội dung (tên bài hát, tên bài đọc...) — theo phong cách
@@ -468,10 +481,11 @@ async function special(it, { centeredText = false } = {}) {
   const key = `${rel}|${side}`;
   if (!spCache[key]) {
     const i = Object.keys(spCache).length;
-    const file = await makeSpecial(src, path.join(BG_OUT, `sp-${i}-${side}-t3.jpg`), side, cfg.background); // t2: kiểu nền slide tựa đồng nhất
+    const file = await makeSpecial(src, path.join(BG_OUT, `sp-${i}-${side}-t3${LOOK ? `-${LOOK.wash}` : ""}.jpg`), side, cfg.background); // t2: kiểu nền slide tựa đồng nhất
     PRES.defineSlideMaster({ title: `SP_${i}`, background: { path: file } });
     spCache[key] = `SP_${i}`;
   }
+  if (LOOK) return { master: spCache[key], side, st: {} }; // màu/font ghi theo ảnh là cho nền tối
   const font = meta.headingFont && cfg.fonts.available?.[meta.headingFont] ? meta.headingFont : undefined;
   return {
     master: spCache[key], side,
@@ -479,8 +493,13 @@ async function special(it, { centeredText = false } = {}) {
   };
 }
 
+// Bước đang làm, in ra để web hiện tiến độ (web/src/utils/buildSteps.ts đọc đúng dạng "⏳ Bước n/4")
+const STEPS = ["Xử lý ảnh nền", "Dàn slide", "Ghi file PowerPoint, gói font", "Kiểm tra bố cục"];
+const step = (n) => console.log(`⏳ Bước ${n}/${STEPS.length}: ${STEPS[n - 1]}`);
+
 // ---------- dựng ----------
 async function main() {
+  step(1);
   const outDir = argOut ? path.resolve(argOut) : path.join(progDir, "output");
   // Ảnh chủ đề: background.png (ảnh chính) + background-2 / background-3 (cùng cảnh, khác góc) — thay phiên theo bài hát.
   // Ưu tiên thư mục chương trình; nếu người dùng lỡ đặt trong output/ hoặc output/_bg/ thì vẫn nhận (kèm nhắc).
@@ -507,16 +526,25 @@ async function main() {
       bgSrcs.push(f);
     }
   }
+  const openingColors = OPENING && Creative.colorsOf(OPENING, prog.palette);
+  // Ảnh chính đã có chữ sẵn (openingHasText) → slide mở đầu chiếu nguyên ảnh, không có kiểu để theo
+  const textInMain = !!prog.openingHasText && bgSrcs.length > 0;
+  if (OPENING && !textInMain) {
+    LOOK = Creative.followLook(OPENING, openingColors);
+    Object.assign(P, LOOK.palette);
+    F.heading = LOOK.heading;
+    cfg.background = { ...cfg.background, wash: LOOK.wash };
+  }
   const bgs = [];
   for (const [k, src] of (bgSrcs.length ? bgSrcs : [null]).entries())
-    bgs.push(await makeVariants(src, path.join(outDir, "_bg", `img-${k + 1}`), cfg.background, P, CENTERED ? "center" : "left"));
+    // sáng tạo mà ảnh chính có chữ sẵn: slide sau vẫn chữ trắng → ảnh phụ tông sáng được nhuộm đậm
+    bgs.push(await makeVariants(OPENING && textInMain && k > 0 ? await Creative.deepVersion(src, path.join(outDir, "_bg", `dam-${k + 1}.jpg`), OPENING, openingColors) : src, path.join(outDir, "_bg", `img-${k + 1}`), cfg.background, P, CENTERED ? "center" : "left"));
   const bg = bgs[0]; // ảnh chính: mở đầu, mục thường, bài giảng
   if (bg.usingPlaceholder) missing.push("Ảnh nền: chưa có background.png → đang dùng nền tạm (xem image-prompt.md)");
   else if (bgs.length < 3) missing.push(`Ảnh nền: mới có ${bgs.length}/3 ảnh chủ đề (background-2.png, background-3.png giúp các bài hát đa dạng hơn — prompt trong image-prompt.md)`);
 
   // Ảnh chính đã có chữ sẵn (openingHasText) → chỉ làm nền slide mở đầu; mọi slide khác luân phiên các nền phụ
   // (background-2, -3…). Chưa có nền phụ thì dùng nền dự phòng (màu base), để chữ in sẵn không lộ sau slide khác.
-  const textInMain = prog.openingHasText && !bg.usingPlaceholder;
   let pool = bgs.map((_, k) => k);
   if (textInMain) {
     if (bgs.length > 1) pool = pool.slice(1);
@@ -526,13 +554,17 @@ async function main() {
     }
   }
 
+  step(2);
   const pres = new pptxgen();
   PRES = pres; BG_OUT = path.join(outDir, "_bg");
   pres.layout = "LAYOUT_WIDE";
   pres.title = prog.theme || prog.title || "Chương trình";
   pres.author = cfg.church.branch;
   const openingBgPath = prog.openingHasText && !bg.usingPlaceholder && bg.openingRaw ? bg.openingRaw : bg.opening;
-  pres.defineSlideMaster({ title: "OPENING", background: { path: openingBgPath } });
+  const creativeOpening = OPENING && !textInMain
+    ? await Creative.openingBackground(bgSrcs[0] || null, path.join(outDir, "_bg", "bg-opening-sang-tao.jpg"), OPENING, openingColors)
+    : null;
+  pres.defineSlideMaster({ title: "OPENING", background: { path: creativeOpening || openingBgPath } });
   pres.defineSlideMaster({ title: "HEAD", background: { path: bg.head } });   // mọi slide tựa — một kiểu nền
   pres.defineSlideMaster({ title: "TITLE", background: { path: bg.title } }); // mờ đều: câu gốc…
   pres.defineSlideMaster({ title: "CONTENT", background: { path: bg.content } });
@@ -557,15 +589,30 @@ async function main() {
     return `${it.n ? "Mục " + it.n + ": " : ""}${label(it)}${who}${part ? `  [${part}]` : ""}\n${nx}${it.notes ? "\n" + it.notes : ""}`;
   };
 
+  const creativeTools = { pres, text, Mz, cpl, balance, tokens, isLead: (w) => LEAD.has(low(w)), W, H, UP };
   // --- Slide mở đầu ---
   pres.addSection({ title: "Mở đầu" });
   {
     const s = pres.addSlide({ masterName: "OPENING", sectionTitle: "Mở đầu" });
     if (!(prog.openingHasText && !bg.usingPlaceholder)) {
-      if (CENTERED) openingCenter(pres, s, logo);
+      if (creativeOpening) Creative.drawOpening(s, OPENING, openingColors, openingData(logo), creativeTools);
+      else if (CENTERED) openingCenter(pres, s, logo);
       else openingLeft(pres, s, logo);
     }
     s.addNotes(`SLIDE MỞ ĐẦU (chiếu trong lúc chờ)\nTIẾP THEO: ${items[0] ? label(items[0]) : ""}`);
+  }
+
+  // --- Slide chủ đề (mọi phong cách) --- chủ đề + câu gốc trên cùng, phần dưới là nền mở đầu làm nhạt, để trống
+  const od = openingData(logo);
+  if (od.theme || od.ref) {
+    const plain = Creative.plainStyle(P, F.heading, MODE === "hien-dai" ? "Montserrat" : F.body);
+    const [st, colors] = creativeOpening ? [OPENING, openingColors] : [plain.style, plain.colors];
+    // ảnh chính có chữ in sẵn → lấy nền phụ (hoặc nền dự phòng) để chữ in sẵn không lộ sau chủ đề
+    const from = creativeOpening || (textInMain ? bgs[pool[0]].opening : bg.opening);
+    pres.defineSlideMaster({ title: "THEME", background: { path: await Creative.themeBackground(from, path.join(outDir, "_bg", "bg-chu-de.jpg"), st, colors) } });
+    const s = pres.addSlide({ masterName: "THEME", sectionTitle: "Mở đầu" });
+    Creative.drawOpening(s, st, colors, { ...od, theme: creativeOpening ? od.theme : UP(od.theme), strip: true }, creativeTools);
+    s.addNotes(`SLIDE CHỦ ĐỀ (nền có chủ đề + câu gốc, phần dưới để trống)\nTIẾP THEO: ${items[0] ? label(items[0]) : ""}`);
   }
 
   // --- Các mục ---
@@ -594,6 +641,7 @@ async function main() {
 
   fs.mkdirSync(outDir, { recursive: true });
   const outFile = path.join(outDir, path.basename(progDir) + ".pptx");
+  step(3);
   await pres.writeFile({ fileName: outFile });
   const pack = await packageFonts(outFile, outDir);
   console.log(`ĐÓNG GÓI: ${path.relative(progDir, pack.zip)} (pptx + ${pack.files.length} file font: ${pack.families.join(", ")})`);
@@ -601,6 +649,7 @@ async function main() {
   if (uncatalogued.size) report += `\n\nẢNH NỀN CHƯA CÓ TRONG catalog.yaml (đang dùng mặc định: chữ giữa, màu chung) — Claude xem ảnh và ghi side/accent/font:\n` + [...uncatalogued].map((r) => "- " + r).join("\n");
   if (review.size) report += `\n\nCẦN XEM — danh xưng viết thường (nếu chỉ về Chúa thì viết HOA; nếu chỉ người thì bỏ qua):\n` + [...review].map((r) => "- " + r).join("\n");
   // kiểm tra bố cục bằng máy (chữ/hình ra ngoài slide, chữ quá khung) — xem check-pptx.js
+  step(4);
   const chk = await require("./check-pptx").checkPptx(outFile);
   const fmt = (a) => a.slice(0, 15).map((e) => `- slide ${e.slide}: ${e.msg}`).join("\n") + (a.length > 15 ? `\n- … và ${a.length - 15} mục nữa (chạy check-pptx.js để xem đủ)` : "");
   if (chk.errors.length) { report += `\n\n❌ LỖI BỐ CỤC — chữ/hình ra ngoài mép slide, bị cắt khi chiếu (phải sửa trước khi đưa người dùng):\n` + fmt(chk.errors); process.exitCode = 3; }
@@ -623,6 +672,21 @@ function openingPeople(bw) {
   const h = n ? n * 0.36 + (lines.length - 1) * 0.06 + 0.1 : 0;
   const runs = lines.map((t, i) => ({ text: t, options: { breakLine: i < lines.length - 1 } }));
   return { runs, pt, h };
+}
+
+// nội dung slide mở đầu của phong cách sáng tạo; lời câu gốc lấy từ mục Kinh Thánh / bài giảng, không có thì chỉ ghi tham chiếu
+function openingData(logo) {
+  const kvRef = prog.keyVerseRef || "";
+  const items = prog.items || [];
+  const same = (a) => normv(a) === normv(kvRef);
+  const verse = kvRef && (items.find((i) => i.keyVerse?.text && same(i.keyVerse.ref))?.keyVerse.text
+    || items.find((i) => i.kind === "sermon" && i.keyVerseText && (!i.keyVerseRef || same(i.keyVerseRef)))?.keyVerseText);
+  return {
+    denomination: cfg.church.denomination, branch: cfg.church.branch, logo: fs.existsSync(logo) ? logo : null,
+    title: prog.title || cfg.defaultTitles[prog.type], date: Creative.dateVi(prog.date), theme: prog.theme || "",
+    verse: verse ? names(verse, kvRef).replace(/^[“"]|[”"]$/g, "") : "", ref: kvRef,
+    people: [prog.host && { label: "Hướng dẫn", name: prog.host }, prog.speaker && { label: prog.speakerLabel || "Diễn giả", name: prog.speaker }].filter(Boolean),
+  };
 }
 
 // Slide mở đầu cổ điển — cả khối căn giữa slide (ảnh mở đầu đã được làm tối ở giữa, xem backgrounds.js centerFade):
@@ -726,7 +790,7 @@ function titleBox(side, centerW) {
 // hien-dai: căn trái, thanh màu nhấn dọc bên trái khối chữ, Montserrat
 function titleModern(pres, s, { kicker, title, sub }, side, st) {
   const p = { ...P, ...Object.fromEntries(Object.entries(st).filter(([, v]) => v)) };
-  const hf = st.headingFont || "Montserrat";
+  const hf = st.headingFont || LOOK?.heading || "Montserrat";
   const { bx, bw } = titleBox(side, W * 0.68);
   const tx = bx + 0.4, tw = bw - 0.4;
   const t = UP(title);
@@ -831,7 +895,7 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
   if (!groups.length) {
     missing.push(`Bài hát "${label2(it)}": THIẾU LỜI`);
     const s = add(M("CONTENT"));
-    text(s, "[THIẾU LỜI]", { x: MX, y: 2.6, w: CW, h: 1.2, fontSize: 54, bold: true, color: "FF8A80", align: "center" });
+    text(s, "[THIẾU LỜI]", { x: MX, y: 2.6, w: CW, h: 1.2, fontSize: 54, bold: true, color: WARN(), align: "center" });
     text(s, `${label2(it)} — bổ sung trong noi-dung.md hoặc bai-hat/*.pptx`, { x: MX, y: 3.9, w: CW, h: 0.6, fontSize: 20, color: P.muted, align: "center" });
     s.addNotes(notesFor(idx, "THIẾU LỜI"));
     return;
@@ -865,7 +929,7 @@ async function scriptureSlides(pres, add, it, idx, notesFor) {
   if (!it.verses || !it.verses.length) {
     missing.push(`Kinh Thánh ${it.ref}: THIẾU NỘI DUNG (dán vào noi-dung.md, ghi rõ bản dịch)`);
     const s = add("CONTENT");
-    text(s, "[THIẾU NỘI DUNG KINH THÁNH]", { x: MX, y: 2.8, w: CW, h: 1.2, fontSize: 48, bold: true, color: "FF8A80", align: "center" });
+    text(s, "[THIẾU NỘI DUNG KINH THÁNH]", { x: MX, y: 2.8, w: CW, h: 1.2, fontSize: 48, bold: true, color: WARN(), align: "center" });
     text(s, head, { x: MX, y: 4.0, w: CW, h: 0.6, fontSize: 22, color: P.muted, align: "center" });
     s.addNotes(notesFor(idx, "THIẾU NỘI DUNG"));
   } else {
@@ -962,7 +1026,7 @@ async function readingSlides(pres, add, it, idx, notesFor) {
   if ((!lines || !lines.length) && !doiDapNumber(it)) return;
   if (!lines || !lines.length) {
     const s = add("CONTENT");
-    text(s, `[THIẾU NỘI DUNG: ${it.title}]`, { x: MX, y: 2.8, w: CW, h: 1.4, fontSize: 44, bold: true, color: "FF8A80", align: "center" });
+    text(s, `[THIẾU NỘI DUNG: ${it.title}]`, { x: MX, y: 2.8, w: CW, h: 1.4, fontSize: 44, bold: true, color: WARN(), align: "center" });
     s.addNotes(notesFor(idx, "THIẾU NỘI DUNG"));
     return;
   }
@@ -1026,7 +1090,9 @@ function sermonSlides(pres, add, it, idx, notesFor) {
   ornament(pres, s, W / 2, y0 - 0.72, 1.6, P.accent);
   text(s, (it.kicker || "GIẢNG LỜI CHÚA").toUpperCase(), { x: MX, y: y0 - 0.55, w: CW, h: 0.5, fontFace: F.heading, fontSize: 22, color: P.accent, bold: true, align: "center", charSpacing: 5 });
   const theme0 = it.title.toUpperCase();
-  const size = fitSize(theme0, CW - 1, hasKv ? 58 : 66, 2, "headingCaps", 40);
+  let size = fitSize(theme0, CW - 1, hasKv ? 58 : 66, 2, "headingCaps", 40);
+  // font tựa của phong cách sáng tạo có thể cao hơn Playfair → thu cho vừa khung cao 2 in
+  if (LOOK) while (size > 40 && titleLines(theme0, cpl(CW - 1, size, "headingCaps")) * Mz.lineHeight(F.heading, size, 0.95) > 1.95) size--;
   const theme = balance(theme0, cpl(CW - 1, size, "headingCaps"));
   text(s, theme, { x: MX + 0.5, y: y0, w: CW - 1, h: 2.0, fontFace: F.heading, fontSize: size, color: P.accent, bold: true, align: "center", valign: "middle", lineSpacingMultiple: 0.95, glow: { size: 12, opacity: 0.35, color: P.accent }, shadow: shadow() });
   if (it.ref) text(s, it.ref, { x: MX, y: y0 + 2.15, w: CW, h: 0.55, fontFace: F.heading, fontSize: 28, color: P.ivory, italic: true, align: "center" });
@@ -1188,7 +1254,7 @@ async function packageFonts(pptxFile, outDir) {
     "MAC:      mở thư mục fonts → chọn tất cả file .ttf → nhấp đúp → \"Install\" trong Font Book.",
     "          Sau đó thoát hẳn (Cmd+Q) rồi mở lại PowerPoint / Keynote.",
     "",
-    "Kiểm tra: mở file, xem slide đầu — tiêu đề phải là chữ có chân (serif) trang trọng, không phải Arial/Calibri.",
+    "Kiểm tra: mở file, xem slide đầu — tiêu đề phải đúng kiểu chữ như bản xem trước, không phải Arial/Calibri.",
   ].join("\n");
   fs.writeFileSync(path.join(outDir, "CAI-FONT.txt"), guide + "\n");
   const base = path.basename(pptxFile, ".pptx");

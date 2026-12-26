@@ -1,0 +1,105 @@
+{
+  "vet-co": {
+    "base": "hien-dai", "tone": "light",
+    "fonts": { "theme": "Montserrat", "theme2": "Anton", "text": "Montserrat", "label": "Montserrat" },
+    "colors": { "paper": "F6F1E9", "ink": "2E2E30", "theme": "2E2E30", "theme2": "C8201C", "soft": "8E1F1A", "band": "2E2E30", "chip": "F6F1E9", "chipText": "2E2E30", "deco": "C9A24A" },
+    "photo": { "box": [0, 0, 1010, 1080], "mask": "<filter id='rough' x='-10%' y='-10%' width='120%' height='120%'><feTurbulence type='fractalNoise' baseFrequency='.011 .045' numOctaves='3' seed='8'/><feDisplacementMap in='SourceGraphic' scale='62'/></filter><g filter='url(#rough)' stroke='#fff' stroke-width='215' fill='none'><path d='M70 400L640 60M30 610L850 120M90 800L900 310M80 965L950 440M210 1010L880 640'/></g>" },
+    "under": "<g opacity='.5' fill='none' stroke-width='90'><path d='M1500 20L1960 -10' stroke='#BFD3CE'/><path d='M1560 700L1960 640M1620 790L1960 750' stroke='#E8B9AE'/><path d='M1500 1040L1960 960' stroke='#BFC6D8'/></g>",
+    "over": "<g stroke='#{deco}' stroke-width='4' fill='none'><path d='M1760 1080L1930 860M1810 1080L1930 780M1720 1050L1930 990'/></g>",
+    "church": { "x": 7.2, "y": 0.4, "w": 5.6, "align": "left" },
+    "column": { "x": 7.2, "w": 5.6, "top": 1.35, "align": "left", "cap": 104, "verseMax": 18, "event": "box", "ref": "plain" },
+    "people": { "x": 7.2, "w": 5.6, "align": "left" }
+  },
+  "dong-que": {
+    "base": "co-dien", "tone": "light",
+    "fonts": { "theme": "Playfair Display", "text": "Playfair Display", "label": "Be Vietnam Pro", "quoteItalic": true },
+    "colors": { "paper": "FFF4D6", "ink": "26301A", "theme": "2B3718", "theme2": "2B3718", "soft": "6B4310", "chip": "2B3718", "chipText": "FFF4D6", "deco": "C79A2E" },
+    "photo": null,
+    "under": "<linearGradient id='sky' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#FFF4D6'/><stop offset='1' stop-color='#F7D884'/></linearGradient><rect width='1920' height='1080' fill='url(#sky)'/><circle cx='1810' cy='425' r='50' fill='#DE5A2B'/><path d='M0 700Q420 560 900 680T1920 610V1080H0Z' fill='#D9BE6A'/><path d='M0 820Q600 690 1100 800T1920 740V1080H0Z' fill='#C9A548'/><path d='M0 960Q700 850 1920 900V1080H0Z' fill='#E6CC7C'/><path d='M60 690l22-120 22 120zM120 700l16-90 16 90zM1720 650l24-140 24 140zM1790 660l18-100 18 100z' fill='#5E6B32'/>",
+    "over": "",
+    "veils": [{ "area": [0.06, 0.03, 0.88, 0.58], "dir": "y", "stops": [[0, 1], [0.55, 1], [0.72, 0]] }, { "area": [0.2, 0.83, 0.6, 0.15], "dir": "y", "stops": [[0.74, 0], [0.86, 1], [1, 1]] }],
+    "church": { "x": 0.55, "y": 0.38, "w": 6.2, "align": "left" },
+    "eventAt": { "x": 7.1, "y": 0.4, "w": 5.7, "align": "right" },
+    "column": { "x": 1.1, "w": 11.13, "top": 1.35, "bottom": 5.1, "align": "center", "cap": 78, "verseMax": 25, "ref": "ruled" },
+    "people": { "x": 2.2, "w": 8.93, "align": "center" }
+  },
+  "troi-song": {
+    "base": "hien-dai", "tone": "dark",
+    "fonts": { "theme": "Montserrat", "text": "Montserrat", "label": "Montserrat" },
+    "colors": { "paper": "0F4C97", "ink": "FFFFFF", "theme": "FFC94D", "theme2": "FFFFFF", "soft": "FFE3A3", "band": "0A1B66", "bandText": "FFFFFF", "bandLabel": "FFC94D", "chip": "FFB92E", "chipText": "14205E", "deco": "5CC4E6" },
+    "photo": null,
+    "under": "<linearGradient id='sky' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0F4C97'/><stop offset='1' stop-color='#4FA3E0'/></linearGradient><rect width='1920' height='1080' fill='url(#sky)'/><radialGradient id='sun'><stop offset='0' stop-color='#fff' stop-opacity='.95'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></radialGradient><circle cx='1480' cy='300' r='420' fill='url(#sun)'/><g fill='#fff' opacity='.75'><ellipse cx='1560' cy='640' rx='260' ry='44'/><ellipse cx='1450' cy='600' rx='130' ry='50'/><ellipse cx='1760' cy='150' rx='190' ry='34'/></g>",
+    "over": "<path d='M0 745Q230 690 520 760T1050 800T1560 840T1920 815V1080H0Z' fill='#{deco}'/><path d='M0 768Q230 716 520 785T1050 828T1560 866T1920 842V1080H0Z' fill='#BDE9F7' opacity='.7'/><path d='M0 782Q230 732 520 800T1050 843T1560 880T1920 858V1080H0Z' fill='#{band}'/><path d='M58 0H760V118Q760 148 730 148H88Q58 148 58 118Z' fill='#{chip}'/>",
+    "veils": [{ "area": [0.03, 0.15, 0.52, 0.55], "dir": "x", "stops": [[0, 1], [0.5, 1], [0.74, 0]] }],
+    "church": { "x": 0.6, "y": 0.16, "w": 4.5, "align": "left", "color": "chipText" },
+    "column": { "x": 0.6, "w": 6.7, "top": 1.2, "bottom": 5.0, "align": "left", "cap": 84, "event": "chip", "rotate": -3, "verse": false },
+    "verseAt": { "x": 0.6, "w": 7.0, "top": 5.72, "bottom": 7.2, "align": "left", "verseMax": 17, "ref": "plain", "onBand": true },
+    "people": { "x": 8.2, "w": 4.7, "align": "left", "onBand": true }
+  },
+  "mang-cheo": {
+    "base": "hien-dai", "tone": "dark",
+    "fonts": { "theme": "Anton", "text": "Be Vietnam Pro", "label": "Montserrat" },
+    "colors": { "paper": "2E1408", "ink": "FFFFFF", "theme": "FFFFFF", "theme2": "FFC44A", "soft": "F5C469", "chip": "FFB92E", "chipText": "2A1006", "deco": "B4552A" },
+    "photo": { "box": [850, 0, 1070, 1080] },
+    "under": "",
+    "over": "<rect x='900' y='105' width='906' height='868' fill='none' stroke='#fff' stroke-width='8'/><linearGradient id='pan' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#4A230E'/><stop offset='.5' stop-color='#{paper}'/><stop offset='1' stop-color='#1A0903'/></linearGradient><path d='M0 0H880L1110 540L860 1080H0Z' fill='url(#pan)'/><g stroke='#{deco}' stroke-width='1.5' opacity='.35'><path d='M0 250L250 0M0 220L220 0M0 190L190 0M0 160L160 0M0 130L130 0M0 100L100 0M0 280L280 0M0 310L310 0'/><path d='M700 1080L950 830M730 1080L960 850M670 1080L940 810M760 1080L930 910'/></g><g fill='#{deco}' opacity='.7'><circle cx='930' cy='250' r='7'/><circle cx='930' cy='300' r='7'/><circle cx='930' cy='350' r='7'/><circle cx='975' cy='300' r='7'/><circle cx='975' cy='350' r='7'/><circle cx='975' cy='400' r='7'/><circle cx='1020' cy='400' r='7'/><circle cx='1020' cy='450' r='7'/></g>",
+    "church": { "x": 0.5, "y": 0.42, "w": 5.8, "align": "center" },
+    "column": { "x": 0.5, "w": 5.8, "top": 1.35, "align": "center", "cap": 96, "verseMax": 19, "event": "chip", "ref": "ruled" },
+    "people": { "x": 0.5, "w": 5.6, "align": "center" }
+  },
+  "khung-bo": {
+    "base": "hien-dai", "tone": "light",
+    "fonts": { "theme": "Montserrat", "text": "Be Vietnam Pro", "label": "Montserrat" },
+    "colors": { "paper": "F8F8FB", "ink": "1E1E20", "theme": "1E1E20", "theme2": "A9540F", "soft": "8A3E08", "chip": "1E1E20", "chipText": "FFFFFF", "deco": "D4803A" },
+    "photo": { "box": [1020, 187, 900, 746], "mask": "<path d='M1240 187H1920V933H1150Q1010 920 1036 780L1110 310Q1130 195 1240 187Z' fill='#fff'/>" },
+    "under": "<path d='M1920 0H1400Q1303 0 1303 97V983Q1303 1080 1400 1080H1920Z' fill='#{deco}'/><g fill='#{ink}'><circle cx='925' cy='38' r='5'/><circle cx='980' cy='38' r='5'/><circle cx='1035' cy='38' r='5'/><circle cx='1090' cy='38' r='5'/><circle cx='925' cy='88' r='5'/><circle cx='980' cy='88' r='5'/><circle cx='1035' cy='88' r='5'/><circle cx='1090' cy='88' r='5'/></g><circle cx='1130' cy='1085' r='58' fill='none' stroke='#{ink}' stroke-width='36'/>",
+    "over": "",
+    "church": { "x": 0.65, "y": 0.42, "w": 6.0, "align": "left" },
+    "column": { "x": 0.65, "w": 6.0, "top": 1.35, "align": "left", "cap": 88, "verseMax": 18, "event": "plain", "ref": "pill" },
+    "people": { "x": 0.65, "w": 6.0, "align": "left" }
+  },
+  "vong-cung": {
+    "base": "hien-dai", "tone": "light",
+    "fonts": { "theme": "Pacifico", "theme2": "Anton", "text": "Be Vietnam Pro", "label": "Montserrat", "scriptFirst": true },
+    "colors": { "paper": "FFFFFF", "ink": "A8141B", "theme": "4A4A4E", "theme2": "C4161C", "soft": "9E1318", "band": "6E0F16", "chip": "C4161C", "chipText": "FFFFFF", "deco": "E4E4E6" },
+    "photo": { "box": [0, 0, 895, 1080], "mask": "<circle cx='240' cy='500' r='655' fill='#fff'/>" },
+    "under": "<circle cx='290' cy='590' r='660' fill='#{deco}'/><g fill='none' stroke='#F6DCDD' stroke-width='6'><circle cx='1900' cy='60' r='150'/><circle cx='1900' cy='60' r='200'/><circle cx='1880' cy='1060' r='120'/></g>",
+    "over": "",
+    "church": { "x": 6.95, "y": 0.35, "w": 5.8, "align": "center" },
+    "column": { "x": 6.95, "w": 5.8, "top": 1.2, "align": "center", "cap": 100, "verseMax": 18, "event": "plain", "ref": "ruled", "quoteBox": true },
+    "people": { "x": 6.95, "w": 5.8, "align": "center" }
+  },
+  "luc-giac": {
+    "base": "hien-dai", "tone": "light",
+    "fonts": { "theme": "Montserrat", "text": "Montserrat", "label": "Montserrat" },
+    "colors": { "paper": "F6EFEA", "ink": "7A1A0C", "theme": "A8330F", "theme2": "861C0A", "soft": "7A1A0C", "band": "4A140A", "chip": "96280E", "chipText": "FFFFFF", "deco": "E7D6CC" },
+    "photo": { "box": [80, 175, 836, 810], "mask": "<path d='M380 220L760 285L870 630L620 940L240 870L125 530Z' fill='#fff' stroke='#fff' stroke-width='90' stroke-linejoin='round'/>", "backdrop": 0.86 },
+    "under": "<ellipse cx='600' cy='1012' rx='300' ry='15' fill='#000' opacity='.28'/>",
+    "over": "",
+    "church": { "x": 0.45, "y": 0.35, "w": 5.8, "align": "left" },
+    "column": { "x": 6.85, "w": 5.9, "top": 0.6, "align": "right", "cap": 96, "verseMax": 18, "event": "chips", "ref": "pill" },
+    "people": { "x": 6.85, "w": 5.9, "align": "right" }
+  },
+  "khoi-dat": {
+    "base": "hien-dai", "tone": "dark",
+    "fonts": { "theme": "Anton", "theme2": "Montserrat", "text": "Montserrat", "label": "Montserrat" },
+    "colors": { "paper": "642B14", "ink": "FFFFFF", "theme": "FFFFFF", "theme2": "FFFFFF", "soft": "FFCB7A", "chip": "FFA51A", "chipText": "3A1608", "deco": "FFA51A" },
+    "photo": { "box": [860, 117, 500, 840], "tint": "FFE0A8", "mask": "<path d='M895 281H1325Q1360 281 1360 316V690Q1330 957 1035 957H895Q860 957 860 922V316Q860 281 895 281ZM1080 117H1110Q1235 125 1253 240Q1255 268 1228 270H1080Q1045 270 1045 235V152Q1045 117 1080 117Z' fill='#fff'/>" },
+    "under": "<filter id='sh' x='-20%' y='-20%' width='150%' height='150%'><feGaussianBlur stdDeviation='26'/></filter><path d='M900 330H1370V720Q1340 990 1050 990H900Z' fill='#000' opacity='.45' filter='url(#sh)'/><path d='M1275 855V775Q1365 780 1372 855Z' fill='#A08A6A'/><path d='M0 1080L1920 992V1080Z' fill='#{deco}'/>",
+    "over": "",
+    "church": { "x": 0.75, "y": 0.42, "w": 5.0, "align": "left" },
+    "column": { "x": 0.75, "w": 4.95, "top": 1.35, "bottom": 6.8, "align": "left", "cap": 92, "verseMax": 18, "event": "underline", "ref": "outline" },
+    "people": { "x": 9.85, "w": 3.1, "y": 2.7, "align": "left", "stack": true }
+  },
+  "chuyen-sac": {
+    "base": "hien-dai", "tone": "dark",
+    "fonts": { "theme": "Montserrat", "text": "Be Vietnam Pro", "label": "Montserrat" },
+    "colors": { "paper": "9E1830", "ink": "FFFFFF", "theme": "FFFFFF", "theme2": "FFE0A6", "soft": "FFE9C9", "chip": "9E1830", "chipText": "FFFFFF", "deco": "FFFFFF" },
+    "photo": null,
+    "under": "<linearGradient id='bg' x1='0' y1='0' x2='1' y2='0'><stop offset='.45' stop-color='#C9546A'/><stop offset='1' stop-color='#F7E3E4'/></linearGradient><rect width='1920' height='1080' fill='url(#bg)'/><path d='M1440 470C1370 350 1190 400 1240 560C1270 650 1380 700 1440 760C1500 700 1610 650 1640 560C1690 400 1510 350 1440 470Z' fill='#C43A54'/>",
+    "over": "<linearGradient id='veil'><stop offset='0' stop-color='#{paper}'/><stop offset='.42' stop-color='#{paper}' stop-opacity='.96'/><stop offset='.72' stop-color='#{paper}' stop-opacity='0'/></linearGradient><rect width='1920' height='1080' fill='url(#veil)'/><g fill='none' stroke='#{deco}' stroke-opacity='.45' stroke-width='4'><circle cx='-10' cy='420' r='98'/><circle cx='1810' cy='1010' r='125'/><path d='M900 1080L960 960M930 1080L990 960M960 1080L1020 960M990 1080L1050 960M1020 1080L1080 960'/></g>",
+    "church": { "x": 0.85, "y": 0.42, "w": 6.0, "align": "left" },
+    "column": { "x": 0.85, "w": 6.0, "top": 1.35, "align": "left", "cap": 88, "verseMax": 19, "event": "box", "ref": "plain" },
+    "people": { "x": 0.85, "w": 6.0, "align": "left" }
+  }
+}

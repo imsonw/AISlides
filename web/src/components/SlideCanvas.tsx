@@ -1,6 +1,9 @@
+import type { CSSProperties } from "react";
 import type { ProgramPalette } from "../types";
 import type { PreviewSlide } from "../utils/slideModel";
-import { DEFAULT_PALETTE } from "../data/defaults";
+import { DEFAULT_PALETTE, openingColors, openingHeading } from "../data/defaults";
+import { followPalette } from "../utils/followPalette";
+import { CreativeOpening, ThemeStrip } from "./CreativeOpening";
 
 interface Props {
   slide: PreviewSlide;
@@ -16,7 +19,9 @@ function announcementEm(items: { label?: string; body: string }[]): number {
 }
 
 export function SlideCanvas({ slide, palette, compact = false }: Props) {
-  const P = { ...DEFAULT_PALETTE, ...(palette || {}) };
+  // sáng tạo: mọi slide theo màu giấy, màu chữ, font tựa của slide mở đầu (ảnh mở đầu có chữ sẵn thì không có kiểu để theo)
+  const look = slide.followStyle;
+  const P = { ...DEFAULT_PALETTE, ...(palette || {}), ...(look ? followPalette(openingColors(look)) : {}) };
   const accent = `#${P.accent}`;
   const base = `#${P.base}`;
   const ivory = `#${P.ivory}`;
@@ -24,18 +29,27 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
   const muted = `#${P.muted}`;
   const response = `#${P.response}`;
 
-  const headingFont =
-    slide.design === "hien-dai" ? "font-heading-modern" : "font-heading-classic";
+  const headingFont = look
+    ? "opening-heading"
+    : slide.design === "hien-dai" ? "font-heading-modern" : "font-heading-classic";
 
   const scale = compact ? "text-[10px]" : "text-base";
   // mọi slide tựa (mục, Kinh Thánh, thánh ca) dùng chung một kiểu nền:
   // co-dien = mờ nhẹ + tối nhẹ sau chữ ở giữa; hien-dai = tối/mờ nhẹ dần bên trái, rõ bên phải
   const isTitleKind = slide.kind === "title" || slide.kind === "song-title" || slide.kind === "scripture-title";
 
+  if (slide.kind === "theme" || (slide.kind === "opening" && slide.openingStyle && !slide.openingHasText)) {
+    return (
+      <div className={`relative aspect-video w-full overflow-hidden rounded-lg border border-black/15 shadow-lg select-none ${scale}`}>
+        {slide.kind === "theme" ? <ThemeStrip slide={slide} style={slide.followStyle} palette={P} /> : <CreativeOpening slide={slide} style={slide.openingStyle!} />}
+      </div>
+    );
+  }
+
   return (
     <div
       className={`relative aspect-video w-full overflow-hidden rounded-lg border border-black/15 shadow-lg select-none ${scale}`}
-      style={{ backgroundColor: base, color: text }}
+      style={{ backgroundColor: base, color: text, ...(look ? { "--opening-heading": `"${openingHeading(look)}"` } : {}) } as CSSProperties}
     >
       {/* Background image + scrim */}
       {slide.kind === "opening" && slide.openingHasText && slide.bgUrl ? (
@@ -92,7 +106,15 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
             className="absolute inset-0"
             style={{
               background:
-                slide.bgSlot === "opening" || isTitleKind
+                look
+                  ? isTitleKind
+                    ? slide.design === "hien-dai"
+                      ? `linear-gradient(90deg, ${base}e0 0%, ${base}e0 50%, ${base}00 95%)`
+                      : `linear-gradient(180deg, ${base}48 0%, ${base}d0 24%, ${base}d0 76%, ${base}48 100%)`
+                    : slide.bgSlot === "content"
+                      ? `${base}db`
+                      : `${base}c4`
+                  : slide.bgSlot === "opening" || isTitleKind
                   ? slide.design === "hien-dai"
                     ? `linear-gradient(90deg, #00000080 0%, #00000080 50%, #00000000 95%)`
                     : `radial-gradient(ellipse 55% 62% at 50% 50%, #00000066 0%, #0000004d 55%, #00000000 100%)`
@@ -116,7 +138,7 @@ export function SlideCanvas({ slide, palette, compact = false }: Props) {
         className="relative z-10 flex h-full w-full flex-col justify-between p-[6%]"
         style={{
           // chữ đặt thẳng trên ảnh rõ (co-dien) → bóng đổ đậm, như shadowStrong trong build
-          textShadow: slide.design !== "hien-dai" && slide.bgUrl ? "0 2px 10px rgba(0,0,0,0.8)" : undefined,
+          textShadow: !look && slide.design !== "hien-dai" && slide.bgUrl ? "0 2px 10px rgba(0,0,0,0.8)" : undefined,
         }}
       >
         {slide.kind === "opening" && !slide.openingHasText && (

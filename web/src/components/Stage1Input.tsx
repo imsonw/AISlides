@@ -10,6 +10,7 @@ import { VI } from "../i18n/vi";
 import { DEFAULT_TITLE, SAMPLE_WORSHIP_TEXT } from "../data/defaults";
 import type { ProgramJob, ProgramType, SlideDesign, StandardItemRule } from "../types";
 import { DebugLogPanel } from "./DebugLogPanel";
+import { StepList, type StepView } from "./StepList";
 import { ProgramTextEditor } from "./ProgramTextEditor";
 import { BibleRefInput } from "./BibleRefInput";
 import {
@@ -50,48 +51,15 @@ const isPdf = (f: File) =>
 const isImage = (f: File) =>
   f.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name);
 
-// Thanh tiến trình trong nút. Không phải chờ đủ: server báo xong là chuyển sang Chặng 2 ngay.
-// Tốc độ đầy theo thời gian của lần phân tích trước trên máy này (mặc định 30 giây), tối đa 95% cho tới khi xong.
-const DURATION_KEY = "autoslides_analyze_ms";
-const expectedMs = () => {
-  const v = Number(localStorage.getItem(DURATION_KEY));
-  return Number.isFinite(v) && v >= 5000 && v <= 300000 ? v : 30000;
-};
-function useFakeProgress(running: boolean, done: boolean) {
-  const [pct, setPct] = useState(0);
-  const startRef = useRef(0);
-  useEffect(() => {
-    if (!running) {
-      if (startRef.current && done) {
-        localStorage.setItem(
-          DURATION_KEY,
-          String(Date.now() - startRef.current),
-        );
-      }
-      startRef.current = 0;
-      setPct((p) => (p > 0 ? 100 : 0));
-      const t = setTimeout(() => setPct(0), 400);
-      return () => clearTimeout(t);
-    }
-    const start = (startRef.current = Date.now());
-    const total = expectedMs();
-    setPct(2);
-    const id = setInterval(() => {
-      const t = (Date.now() - start) / total;
-      // nhanh lúc đầu, chậm dần; quá thời gian dự kiến vẫn nhích rất chậm tới tối đa 95%
-      setPct(
-        Math.min(
-          95,
-          t <= 1
-            ? 2 + 88 * (1 - Math.pow(1 - t, 2))
-            : 90 + 5 * (1 - Math.exp(-(t - 1))),
-        ),
-      );
-    }, 200);
-    return () => clearInterval(id);
-  }, [running, done]);
-  return pct;
-}
+/** Các bước của phiên phân tích để hiện trong lúc chờ. */
+const stepViews = (job: ProgramJob | null): StepView[] =>
+  (job?.steps || []).map((s) => ({
+    key: s.id,
+    label: VI.steps.names[s.id][s.ai ? "ai" : "plain"],
+    state: s.state === "active" && job?.status === "error" ? "error" : s.state,
+    note: s.note,
+    ms: s.ms,
+  }));
 
 export function Stage1Input({
   busy,
@@ -144,7 +112,12 @@ export function Stage1Input({
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string>("");
   const [localError, setLocalError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const pct = useFakeProgress(busy, job?.status === "done");
+  const steps = stepViews(job);
+  const failed = job?.status === "error";
+  const current = steps.find((s) => s.state === "active");
+  // nền nút đầy theo số bước đã xong; bước đang chạy tính một nửa
+  const pct = steps.length ? ((steps.filter((s) => s.state === "done").length + (current ? 0.5 : 0)) / steps.length) * 100 : 0;
+  const showSteps = steps.length > 0 && (busy || failed);
 
   const handlePickFile = (f: File | undefined) => {
     setLocalError("");
@@ -168,15 +141,15 @@ export function Stage1Input({
     if (inputMode === "text") {
       if (!text.trim())
         return setLocalError("Vui lòng dán nội dung Chương trình.");
-      return onSubmit({ inputType: "text", text: composeProgramText(info, text), design: "co-dien" });
+      return onSubmit({ inputType: "text", text: composeProgramText(info, text), design: "sang-tao" });
     }
     if (fileDisabled) return;
     if (!file) return setLocalError(VI.stage1.fileMissing);
-    // phong cách chọn ở Chặng 2 (Giao diện & ảnh nền); mặc định Cổ điển
+    // phong cách chọn ở Chặng 2 (Giao diện & ảnh nền); mặc định Sáng tạo, server tự chọn kiểu và ảnh
     onSubmit({
       inputType: isPdf(file) ? "pdf" : "image",
       file,
-      design: "co-dien",
+      design: "sang-tao",
     });
   };
 
@@ -399,7 +372,7 @@ export function Stage1Input({
         {busy && (
           <span
             aria-hidden
-            className="absolute inset-y-0 left-0 bg-[var(--gold-primary)] transition-[width] duration-200 ease-linear"
+            className="absolute inset-y-0 left-0 bg-[var(--gold-primary)] transition-[width] duration-700 ease-out"
             style={{ width: `${pct}%` }}
           />
         )}
@@ -408,10 +381,12 @@ export function Stage1Input({
           {busy
             ? job?.status === "queued" && job.position > 0
               ? VI.stage1.queueWaiting.replace("{pos}", String(job.position))
-              : `${VI.stage1.submittingBtn} ${Math.round(pct)}%`
+              : VI.stage1.submittingBtn
             : VI.stage1.submitBtn}
         </span>
       </button>
+
+      {showSteps && <StepList follow title={failed ? VI.steps.failedTitle : VI.steps.analyzeTitle} steps={steps} />}
 
       {/* chỉ hiện nhật ký khi lỗi, để biết vì sao */}
       {job?.status === "error" && logText && (

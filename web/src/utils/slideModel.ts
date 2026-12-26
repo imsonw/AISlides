@@ -1,10 +1,12 @@
-import { DEFAULT_CHURCH, DEFAULT_PALETTE, DEFAULT_TITLE } from "../data/defaults";
-import type { PdfDeck, Program, ProgramItem, SlideDesign } from "../types";
+import { DEFAULT_CHURCH, DEFAULT_PALETTE, DEFAULT_TITLE, openingBase, openingStyleOf } from "../data/defaults";
+import type { OpeningStyle, PdfDeck, Program, ProgramItem, SlideDesign } from "../types";
+import { VI } from "../i18n/vi";
 import { doiDapNumber, inferPerformerRole } from "./parser";
 import { packRows } from "./readingPack";
 
 export type SlideLayoutKind =
   | "opening"
+  | "theme"
   | "title"
   | "song-title"
   | "song-lyrics"
@@ -35,6 +37,12 @@ export interface PreviewSlide {
   bgSlot: "opening" | "title" | "content";
   bgUrl?: string;
   openingHasText?: boolean;
+  /** slide mở đầu của phong cách "Sáng tạo" */
+  openingStyle?: OpeningStyle;
+  /** kiểu mở đầu mà slide này theo tông (màu giấy, màu chữ, font tựa) */
+  followStyle?: OpeningStyle;
+  /** lời câu gốc trên slide mở đầu */
+  quote?: string;
   splitImage?: boolean;
   kicker?: string;
   header?: string;
@@ -54,7 +62,9 @@ export interface PreviewSlide {
 
 function formatDateVi(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-  return m ? `Chúa nhật, ${m[3]}/${m[2]}/${m[1]}` : iso || "";
+  if (!m) return iso || "";
+  const day = ["Chúa nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"][new Date(`${iso}T00:00:00Z`).getUTCDay()];
+  return `${day}, ${m[3]}/${m[2]}/${m[1]}`;
 }
 
 function shouldShowPerson(it: ProgramItem): boolean {
@@ -96,7 +106,9 @@ export function buildPreviewSlides(
   church = DEFAULT_CHURCH
 ): PreviewSlide[] {
   // phong cách cũ "pha-cach" (đã bỏ) → co-dien, như build.js
-  const design: SlideDesign = program.design === "hien-dai" ? "hien-dai" : "co-dien";
+  // "sang-tao": slide mở đầu theo kiểu; các slide khác theo bố cục nền của kiểu đó, cùng màu và font với slide mở đầu
+  const openingStyle = openingStyleOf(program);
+  const design: SlideDesign = openingStyle ? openingBase(openingStyle) : program.design === "hien-dai" ? "hien-dai" : "co-dien";
   const slides: PreviewSlide[] = [];
   const mainBg = bgUrls[0];
   // Ảnh chính đã có chữ sẵn → chỉ dùng cho slide mở đầu; các slide khác luân phiên nền phụ
@@ -108,8 +120,8 @@ export function buildPreviewSlides(
   let itemBg: string | undefined = mainBg;
 
   let curItemIdx = -1;
-  const pushSlide = (s: Omit<PreviewSlide, "index" | "design" | "itemIdx">) => {
-    slides.push({ ...s, index: slides.length + 1, design, itemIdx: curItemIdx });
+  const pushSlide = (s: Omit<PreviewSlide, "index" | "design" | "itemIdx" | "followStyle">) => {
+    slides.push({ ...s, index: slides.length + 1, design, itemIdx: curItemIdx, followStyle: (!textInMain && openingStyle) || undefined });
   };
 
   // 1. Opening slide
@@ -117,11 +129,13 @@ export function buildPreviewSlides(
   if (program.speaker) people.push(`${program.speakerLabel || "Giảng lời Chúa"}: ${program.speaker}`);
   if (program.host) people.push(`Hướng dẫn: ${program.host}`);
 
-  pushSlide({
-    kind: "opening",
-    bgSlot: "opening",
+  const opening = {
+    kind: "opening" as const,
+    bgSlot: "opening" as const,
     bgUrl: mainBg,
     openingHasText: textInMain,
+    openingStyle: openingStyle || undefined,
+    quote: program.items.find((i) => i.keyVerse?.text && i.keyVerse.ref === program.keyVerseRef)?.keyVerse?.text,
     kicker: `${church.denomination} · ${church.branch}`,
     subtitle: program.title || DEFAULT_TITLE[program.type === "truyen-giang" ? "truyen-giang" : "tho-phuong"],
     title: (program.theme || program.title || "CHƯƠNG TRÌNH").toLocaleUpperCase("vi"),
@@ -129,7 +143,11 @@ export function buildPreviewSlides(
     dateText: formatDateVi(program.date),
     metaLines: people,
     notes: `${program.title} — ${formatDateVi(program.date)}`,
-  });
+  };
+  pushSlide(opening);
+  // slide chủ đề + câu gốc ngay sau slide mở đầu, ở mọi phong cách (như build.js)
+  if (program.theme || program.keyVerseRef)
+    pushSlide({ ...opening, kind: "theme", bgUrl: textInMain ? pool[0] : mainBg, openingHasText: false, title: (program.theme || "").toLocaleUpperCase("vi"), notes: VI.ws.themeSlideNote });
 
   let songCounter = 0;
 

@@ -139,6 +139,7 @@ export function App() {
             setDraftProgram(det.program);
             setSubmitting(false);
             setStage(2);
+            window.scrollTo({ top: 0 }); // Chặng 1 đang cuộn xuống chỗ hiện các bước
             clearSubscriptions();
             // Re-subscribe to program logs channel for Stage 2 rebuilds
             const unsubProgLogs = api.subscribeProgramLogs(

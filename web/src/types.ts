@@ -1,5 +1,8 @@
 export type ProgramType = "tho-phuong" | "truyen-giang";
-export type SlideDesign = "co-dien" | "hien-dai";
+export type SlideDesign = "co-dien" | "hien-dai" | "sang-tao";
+/** kiểu slide mở đầu của phong cách "sang-tao" (danh sách gốc: opening-styles.js của lõi) */
+export type OpeningStyle = "minh-hoa-sang" | "hinh-bong-dem" | "cat-giay" | "mau-nuoc"
+  | "vet-co" | "dong-que" | "troi-song" | "mang-cheo" | "khung-bo" | "vong-cung" | "luc-giac" | "khoi-dat" | "chuyen-sac";
 export type ItemKind =
   | "item"
   | "song"
@@ -83,6 +86,9 @@ export interface Program {
   speaker?: string;
   host?: string;
   design?: SlideDesign;
+  openingStyle?: OpeningStyle;
+  /** kiểu mở đầu do hệ thống tự chọn khi tạo chương trình; người dùng đổi kiểu thì bỏ */
+  openingAuto?: { by: "ai" | "rules"; reason: string; image: "ai" | "library" | "own" | "none" };
   openingHasText?: boolean;
   palette?: ProgramPalette;
   /** dịp cho ảnh nền: trống/"auto" = tự nhận diện, "none" = không, hoặc id trong library/mua-le.yaml */
@@ -181,7 +187,17 @@ export interface SystemHealth {
   standardItems: StandardItemRule[];
 }
 
+/** Một bước của phiên phân tích (server/job-steps.js) */
+export interface JobStep {
+  id: "read" | "analyze" | "lookup" | "style" | "image";
+  ai: boolean;
+  state: "pending" | "active" | "done";
+  note: string;
+  ms: number | null;
+}
+
 export interface ProgramJob {
+  steps?: JobStep[];
   id: string;
   status: "queued" | "extracting" | "analyzing" | "lookup" | "done" | "error";
   stage: string;

@@ -42,10 +42,12 @@ test("openingHasText: true giữ nguyên ảnh mở đầu sạch không chèn c
     const pptxPath = path.join(dir, "output", `${path.basename(dir)}.pptx`);
     const zip = await JSZip.loadAsync(fs.readFileSync(pptxPath));
     const slide1Xml = await zip.file("ppt/slides/slide1.xml").async("string");
-    const slide2Xml = await zip.file("ppt/slides/slide2.xml").async("string");
-    const slide2Text = [...slide2Xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(" ");
+    // slide 2 = slide chủ đề, slide 3 = mục đầu tiên
+    const textOf = async (n) => [...(await zip.file(`ppt/slides/slide${n}.xml`).async("string")).matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(" ");
+    const slide3Text = await textOf(3);
+    assert.ok((await textOf(2)).length > 0, "slide chủ đề phải có chữ");
     assert.ok(!/<a:t>/.test(slide1Xml), "slide 1 không được chèn chữ đè lên");
-    assert.ok(/LỜI MỜI THỜ PHƯỢNG/.test(slide2Text), `slide 2 vẫn phải có chữ như bình thường (thực tế: ${slide2Text})`);
+    assert.ok(/LỜI MỜI THỜ PHƯỢNG/.test(slide3Text), `slide 3 vẫn phải có chữ như bình thường (thực tế: ${slide3Text})`);
   } finally {
     cleanup();
   }

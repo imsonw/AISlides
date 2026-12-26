@@ -13,13 +13,13 @@ export interface SlideGroup {
   missing: boolean;
 }
 
-/** Gom các slide liền nhau của cùng một Mục (−1 là slide mở đầu). */
+/** Gom các slide liền nhau của cùng một Mục (−1 là slide mở đầu; slide chủ đề có ô riêng). */
 export function groupSlides(slides: PreviewSlide[]): SlideGroup[] {
   const groups: SlideGroup[] = [];
   slides.forEach((s, i) => {
     const key = s.itemIdx ?? -1;
     const last = groups[groups.length - 1];
-    if (last && last.itemIdx === key) {
+    if (last && last.itemIdx === key && s.kind !== "theme") {
       last.count += 1;
       last.missing ||= Boolean(s.isMissing);
     } else {
@@ -77,7 +77,7 @@ export function PreviewPanel({ program, slides, groups, activeIdx, onSelect }: P
   const activeItem = active.itemIdx !== undefined && active.itemIdx >= 0 ? program.items[active.itemIdx] : null;
   const label = activeItem
     ? `${fmt(W.itemLabel, { n: activeItem.n ?? (active.itemIdx ?? 0) + 1 })} · ${activeItem.title}`
-    : W.openingSlide;
+    : active.kind === "theme" ? W.themeSlide : W.openingSlide;
 
   const go = (d: -1 | 1) => onSelect(Math.min(slides.length - 1, Math.max(0, activeIdx + d)));
 
@@ -131,7 +131,7 @@ export function PreviewPanel({ program, slides, groups, activeIdx, onSelect }: P
         {groups.map((g) => {
           const it = g.itemIdx >= 0 ? program.items[g.itemIdx] : null;
           const on = activeIdx >= g.first && activeIdx < g.first + g.count;
-          const name = it ? fmt(W.itemLabel, { n: it.n ?? g.itemIdx + 1 }) : W.openingThumb;
+          const name = it ? fmt(W.itemLabel, { n: it.n ?? g.itemIdx + 1 }) : slides[g.first].kind === "theme" ? W.themeThumb : W.openingThumb;
           const text = (g.missing ? W.missingPrefix : "") + name;
           return (
             <button

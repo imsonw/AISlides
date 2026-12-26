@@ -55,3 +55,15 @@ test("chữ canh giữa dọc (ctr) tràn lên trên mép slide → lỗi", asyn
   const r = await checkPptx(f);
   assert.ok(r.errors.length >= 1);
 });
+
+test("bắt bóng đổ văng xa khi nhiều khối chữ dùng chung một đối tượng shadow", async () => {
+  const fresh = () => ({ type: "outer", angle: 90, blur: 8, offset: 1, color: "000000", opacity: 0.45 });
+  const shared = fresh();
+  const make = (shadow) => deck((p) => {
+    const s = p.addSlide();
+    for (let i = 0; i < 4; i++) s.addText("Chúa nhật", { x: 1, y: 1 + i, w: 4, h: 0.6, ...opts, shadow: shadow() });
+  });
+  const bad = await checkPptx(await make(() => shared));
+  assert.ok(bad.errors.some((e) => /bóng đổ/.test(e.msg)));
+  assert.deepStrictEqual((await checkPptx(await make(fresh))).errors, []);
+});

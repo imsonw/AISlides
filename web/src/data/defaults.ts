@@ -1,4 +1,5 @@
-import type { Program, ProgramType, StandardItemRule } from "../types";
+import frames from "../../../.claude/skills/church-slides/scripts/opening-frames.json";
+import type { Program, ProgramType, StandardItemRule, OpeningStyle } from "../types";
 
 export const DEFAULT_CHURCH = {
   denomination: "HỘI THÁNH TIN LÀNH VIỆT NAM",
@@ -199,3 +200,80 @@ Hướng dẫn: Chấp sự Nguyễn Hữu Nghĩa
 12. Giảng lời Chúa: Tạ ơn Chúa - Mục sư Trần Văn Hoàng
 13. Cầu nguyện đáp ứng lời Chúa
 14. Chúc phước - Mục sư Quản nhiệm`;
+
+type Align = "left" | "center" | "right";
+interface Place { x: number; y: number; w: number; align: Align }
+/** Một kiểu có ảnh cắt trong khung — đọc thẳng từ file của lõi, không chép lại (xem opening-frames.json). */
+export interface FrameStyle {
+  base: "co-dien" | "hien-dai";
+  tone: "light" | "dark";
+  fonts: { theme: string; theme2?: string; text: string; label: string; scriptFirst?: boolean; quoteItalic?: boolean };
+  colors: Record<string, string>;
+  photo: { box: number[]; mask?: string; tint?: string; backdrop?: number } | null;
+  under: string;
+  over: string;
+  veils?: Array<{ area: number[]; dir: string; stops: number[][] }>;
+  church: Place & { color?: string };
+  eventAt?: Place;
+  column: { x: number; w: number; top: number; bottom?: number; align: Align; event?: string; ref?: string; rotate?: number; verse?: boolean; quoteBox?: boolean };
+  verseAt?: { x: number; w: number; top: number; bottom: number };
+  people: { x: number; w: number; y?: number; align: Align; stack?: boolean; onBand?: boolean };
+}
+export const FRAMES = frames as unknown as Record<string, FrameStyle>;
+type FrameId = Exclude<OpeningStyle, "minh-hoa-sang" | "hinh-bong-dem" | "cat-giay" | "mau-nuoc">;
+
+/**
+ * Kiểu slide mở đầu của phong cách "Sáng tạo" — chỉ để xem trước và chọn; mã, bố cục và màu phải khớp
+ * .claude/skills/church-slides/scripts/opening-styles.js (tests/opening-creative.test.js kiểm tra).
+ */
+export const PAINTED_STYLES: Record<
+  Exclude<OpeningStyle, FrameId>,
+  {
+    base: "co-dien" | "hien-dai";
+    layout: "poster" | "night" | "centre" | "airy";
+    colors: { paper: string; ink: string; theme: string; theme2: string; soft: string; band?: string; bandText?: string; bandLabel?: string };
+  }
+> = {
+  "minh-hoa-sang": {
+    base: "hien-dai",
+    layout: "poster",
+    colors: { paper: "#FBF1DC", ink: "#0F4A4F", theme: "#A52A20", theme2: "#0F4A4F", soft: "#8A4418", band: "#06323A", bandText: "#FBF1DC", bandLabel: "#F2CF7E" },
+  },
+  "hinh-bong-dem": {
+    base: "hien-dai",
+    layout: "night",
+    colors: { paper: "#0B1B33", ink: "#F3E3C3", theme: "#F3E3C3", theme2: "#E9C46A", soft: "#E6CFA0" },
+  },
+  "cat-giay": {
+    base: "co-dien",
+    layout: "centre",
+    colors: { paper: "#FFF8EA", ink: "#24403A", theme: "#9A3B1E", theme2: "#24403A", soft: "#7A4A1E" },
+  },
+  "mau-nuoc": {
+    base: "hien-dai",
+    layout: "airy",
+    colors: { paper: "#FBFAF5", ink: "#23405A", theme: "#23405A", theme2: "#A8562A", soft: "#5B6B63" },
+  },
+};
+const isFrame = (id: OpeningStyle): id is FrameId => id in FRAMES;
+export const OPENING_STYLE_IDS = [...Object.keys(PAINTED_STYLES), ...Object.keys(FRAMES)] as OpeningStyle[];
+/** màu của kiểu mở đầu (các slide sau dùng theo — xem followPalette) */
+export const openingColors = (id: OpeningStyle): Record<string, string | undefined> => (isFrame(id) ? FRAMES[id] : PAINTED_STYLES[id]).colors;
+/** font tựa của các slide sau: như followLook của lõi */
+export const openingHeading = (id: OpeningStyle) => {
+  if (!isFrame(id)) return id === "minh-hoa-sang" ? "Cormorant Garamond" : "Playfair Display";
+  const f = FRAMES[id].fonts;
+  return f.theme === "Pacifico" ? f.label : f.theme;
+};
+/** bố cục của các slide còn lại */
+export const openingBase = (id: OpeningStyle) => (isFrame(id) ? FRAMES[id] : PAINTED_STYLES[id]).base;
+
+/** kiểu của chương trình; chưa chọn thì như lõi: kiểu đầu tiên */
+export const openingStyleOf = (p: { design?: string; openingStyle?: OpeningStyle }): OpeningStyle | null =>
+  p.design !== "sang-tao" ? null : p.openingStyle && OPENING_STYLE_IDS.includes(p.openingStyle) ? p.openingStyle : OPENING_STYLE_IDS[0];
+
+/** kiểu gợi ý khi vừa chuyển sang "Sáng tạo": luân phiên theo tuần của ngày lễ */
+export function suggestOpeningStyle(date: string): OpeningStyle {
+  const week = Math.floor(Date.parse(date) / (7 * 864e5));
+  return OPENING_STYLE_IDS[Number.isFinite(week) ? week % OPENING_STYLE_IDS.length : 0];
+}

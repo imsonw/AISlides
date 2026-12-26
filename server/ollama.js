@@ -17,7 +17,8 @@ const { alignWithSource } = require("./program-source");
 const { applyKeyVerse } = require("./key-verse");
 const { getAiProfile } = require("./ai-profiles");
 const { resolveSeason } = require("./seasons");
-const { IMAGE_STYLES, assembleBackgroundPrompt, fallbackFields, slotRole, pickVariation, compositionFor } = require("./image-prompt");
+const { DESIGNS, baseDesignOf } = require("../.claude/skills/church-slides/scripts/opening-styles");
+const { imageStyleOf, assembleBackgroundPrompt, fallbackFields, slotRole, pickVariation, compositionFor } = require("./image-prompt");
 
 const OLLAMA_MODEL = getActiveModel();
 const NUM_CTX = parseInt(process.env.OLLAMA_NUM_CTX || "4096", 10);
@@ -80,9 +81,9 @@ function dropSongsOnlyTitles(items, standardItems = []) {
 
 function normalizeProgramAgainstRules(rawProg, standardItems = [], style = "co-dien") {
   const prog = validateProgramJson(rawProg);
-  prog.design = ["co-dien", "hien-dai"].includes(style)
+  prog.design = DESIGNS.includes(style)
     ? style
-    : ["co-dien", "hien-dai"].includes(prog.design)
+    : DESIGNS.includes(prog.design)
       ? prog.design
       : "co-dien";
 
@@ -426,7 +427,7 @@ Schema JSON:
  */
 function backgroundPromptContext({ program = {}, slotIndex = 0, openingHasText = false }) {
   const season = resolveSeason(program);
-  const style = IMAGE_STYLES[program.design] || IMAGE_STYLES["co-dien"];
+  const style = imageStyleOf(program);
   const role = slotRole(slotIndex);
   // bảng màu của prompt = bảng màu slide đang chọn (bảng màu theo dịp hiện ở mục "Hợp chủ đề")
   const palette = {
@@ -440,9 +441,11 @@ function fallbackIdeaVi({ program, season, style, role, coverOnly }) {
   const theme = program.theme || program.title || "chương trình";
   const parts = [`${style.ideaVi.charAt(0).toUpperCase() + style.ideaVi.slice(1)} cho chủ đề "${theme}"`];
   if (season) parts.push(`mang không khí ${season.name}`);
-  const centered = program.design !== "hien-dai";
+  const centered = baseDesignOf(program) !== "hien-dai";
   parts.push(
-    coverOnly
+    style.spaceVi
+      ? `${role.vi}; ${style.spaceVi}`
+      : coverOnly
       ? centered ? "bố cục cân đối, chừa khoảng trống ở giữa để đặt tựa" : "bố cục cân đối, chừa khoảng trống để đặt tựa"
       : centered
         ? `${role.vi}; tông sáng, ấm, tươi vui; vùng giữa thoáng, ít chi tiết để chữ căn giữa dễ đọc, nhân vật/chi tiết ở phía dưới hoặc sát hai mép`
@@ -551,7 +554,7 @@ Trả về JSON:
       },
       logger,
     });
-    const full = { ...fields, view: vr.view, composition: compositionFor(fields.scene, vr.compositionSeed, program.design) };
+    const full = { ...fields, view: vr.view, composition: compositionFor(fields.scene, vr.compositionSeed, baseDesignOf(program)) };
     return {
       ideaVi: fields.ideaVi || fallbackIdeaVi({ program, ...ctx }),
       promptEn: assembleBackgroundPrompt({ program, slotIndex, openingHasText, season, fields: full }),

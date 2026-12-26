@@ -99,8 +99,16 @@ _Avoid_: hình nền chung
 _Avoid_: nền riêng
 
 **Phong cách**:
-Một trong hai cách thiết kế toàn bộ slide: cổ điển (mọi khối chữ căn giữa, kể cả slide mở đầu) và hiện đại (căn trái). "Phá cách" đã bỏ.
+Một trong ba cách thiết kế slide: cổ điển (mọi khối chữ căn giữa, kể cả slide mở đầu), hiện đại (căn trái) và sáng tạo (slide mở đầu theo một Kiểu mở đầu, các slide khác giữ bố cục cổ điển hoặc hiện đại, cùng màu và font với slide mở đầu). "Phá cách" đã bỏ.
 _Avoid_: theme, giao diện
+
+**Kiểu mở đầu**:
+(Web tự chọn theo chủ đề khi tạo chương trình; người dùng đổi được.) Cách vẽ tranh và dàn chữ của riêng slide mở đầu trong Phong cách sáng tạo: Minh họa sáng, Hình bóng đêm, Cắt giấy, Màu nước; và các kiểu có ảnh cắt trong khung hoặc mảng màu: Vệt cọ, Đồng quê, Trời và sóng, Mảng chéo, Khung bo góc, Vòng cung, Lục giác, Khối nâu đất, Chuyển sắc đỏ.
+_Avoid_: mẫu bìa, template
+
+**Slide chủ đề**:
+Slide thứ hai của Bộ slide, ngay sau slide mở đầu: chủ đề và câu gốc ở dải nhỏ trên cùng, phần còn lại là nền mở đầu làm nhạt, để trống cho nội dung khác.
+_Avoid_: slide phụ, slide nền
 
 **Xem trước**:
 Ảnh từng slide của Bộ slide đã dựng, để duyệt bằng mắt trước khi tải.

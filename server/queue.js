@@ -54,6 +54,7 @@ class SequentialQueue {
       id: job.id,
       status: job.status,
       stage: job.stage,
+      steps: job.steps || [],
       position: job.position,
       message: job.message,
       currentChunk: job.currentChunk,

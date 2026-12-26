@@ -82,6 +82,8 @@ function textHeight(paras, availW) {
   return h;
 }
 
+const MAX_SHADOW = 0.5 * EMU; // bóng thật chỉ vài point
+
 async function checkPptx(file, opts = {}) {
   Mz.init(opts.fontDir || path.join(findRoot(__dirname), "assets/fonts"));
   const zip = await JSZip.loadAsync(fs.readFileSync(file));
@@ -104,6 +106,11 @@ async function checkPptx(file, opts = {}) {
       // hình/khối nằm ngoài slide
       if (x < -TOL || y < -TOL || x + w > SW + TOL || y + h > SH + TOL) {
         errors.push({ slide: no, msg: `${kind === "pic" ? "hình" : "khung"} "${label}" nằm ngoài slide (x ${x.toFixed(2)}–${(x + w).toFixed(2)}, y ${y.toFixed(2)}–${(y + h).toFixed(2)} so với ${SW.toFixed(2)}×${SH.toFixed(2)} in)` });
+      }
+      // bóng đổ văng xa (hoặc số hỏng như "2.6e+21") → chữ thành hai dòng chồng nhau, PowerPoint có thể báo file hỏng
+      for (const s of body.matchAll(/<a:(?:outer|inner)Shdw[^>]*>/g)) {
+        const bad = ["dist", "blurRad"].some((k) => { const v = attr(s[0], k); return v != null && (!/^\d+$/.test(v) || +v > MAX_SHADOW); });
+        if (bad) { errors.push({ slide: no, msg: `bóng đổ của "${label}" sai (lệch hoặc nhòe quá xa)` }); break; }
       }
       const tx = /<p:txBody>([\s\S]*?)<\/p:txBody>/.exec(body);
       if (!tx) continue;

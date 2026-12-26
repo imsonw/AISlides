@@ -297,10 +297,13 @@ function normSearch(s) {
     .toLowerCase();
 }
 
+const STOP_WORDS = new Set("va cua cho trong la voi tu den nhung cac duoc de mot nguoi chua duc hoi thanh le tho phuong tai theo ve khi".split(" "));
+
 function fallbackRecommend(allImages, theme = "", limit = 6) {
   const words = normSearch(theme)
     .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 2);
+    // từ nối và từ chủ đề nào cũng có ("trong", "Chúa") không nói lên ảnh có hợp hay không
+    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
 
   const scored = allImages.map((img) => {
     const hay = normSearch([img.name, img.category, img.mood, img.sourceTheme, ...(img.tags || [])].join(" "));

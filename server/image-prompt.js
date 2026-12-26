@@ -7,6 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const yaml = require("js-yaml");
+const { openingStyleOf, baseDesignOf } = require("../.claude/skills/church-slides/scripts/opening-styles");
 
 const SCENE_BANK_PATH = path.join(__dirname, "../library/canh-anh.yaml");
 
@@ -30,7 +31,10 @@ const IMAGE_STYLES = {
 
 // Vùng để đặt chữ, theo bố cục chữ của từng phong cách: co-dien căn giữa mọi khối chữ, hien-dai căn trái.
 const isCentered = (design) => design !== "hien-dai";
-function textSpaceLine(design, coverOnly) {
+/** Chất liệu ảnh của chương trình: phong cách sáng tạo lấy theo kiểu mở đầu (opening-styles.js của lõi). */
+const imageStyleOf = (program = {}) => openingStyleOf(program)?.image || IMAGE_STYLES[program.design] || IMAGE_STYLES["co-dien"];
+function textSpaceLine(design, coverOnly, style) {
+  if (style?.space) return style.space;
   if (isCentered(design)) {
     return coverOnly
       ? "Keep a clean, calm area in the centre of the frame with soft, low-detail background so a centred title can be added later in PowerPoint."
@@ -194,7 +198,7 @@ function pickVariation({ program = {}, season = null, variant = 0, recentScenes 
     scene,
     group: season ? `dip:${season.id}` : group?.id || "",
     view: pick(VIEWS, mix(7)),
-    light: pick(indoor ? LIGHTS_IN : LIGHTS_OUT, mix(3)),
+    light: pick(imageStyleOf(program).lights || (indoor ? LIGHTS_IN : LIGHTS_OUT), mix(3)),
     background: pick(indoor ? BACKGROUNDS_IN : BACKGROUNDS_OUT, mix(5)),
     compositionSeed: mix(11),
   };
@@ -286,8 +290,8 @@ function slotRole(slotIndex) {
  * fields (từ AI hoặc mặc định): { themeEn, scene, background, light, mood[], noteEn }
  */
 function assembleBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText = false, season = null, fields = {} }) {
-  const design = IMAGE_STYLES[program.design] ? program.design : "co-dien";
-  const style = IMAGE_STYLES[design];
+  const design = baseDesignOf(program); // bố cục (chữ giữa / chữ trái)
+  const style = imageStyleOf(program);
   const isMain = slotIndex === 0;
   const coverOnly = isMain && openingHasText;
   const themeEn = String(fields.themeEn || program.theme || program.title || "Christian worship")
@@ -303,7 +307,9 @@ function assembleBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText 
   lines.push(sentence(style.finish.charAt(0).toUpperCase() + style.finish.slice(1)));
 
   const centered = isCentered(design);
-  const placement = coverOnly
+  const placement = style.composition && !coverOnly
+    ? style.composition
+    : coverOnly
     ? centered
       ? "Balanced, symmetrical composition with the main subject low in the frame or toward the edges"
       : "Balanced composition with the main subject slightly right of centre"
@@ -327,8 +333,8 @@ function assembleBackgroundPrompt({ program = {}, slotIndex = 0, openingHasText 
   const mood = [...new Set([...(fields.mood || []), ...(season?.mood || [])].map((m) => String(m).trim().toLowerCase()).filter(Boolean))]
     .filter((m) => !lightWords.includes(m))
     .slice(0, 3);
-  lines.push(`Color palette: ${paletteWords(program.palette, season).join(", ")}. ${style.light}${mood.length ? `, ${mood.join(", ")}` : ""}, uncluttered.`);
-  lines.push(textSpaceLine(design, coverOnly));
+  lines.push(`Color palette: ${(style.palette ? [...style.palette, ...(season?.colors || []).slice(0, 1)] : paletteWords(program.palette, season)).join(", ")}. ${style.light}${mood.length ? `, ${mood.join(", ")}` : ""}, uncluttered.`);
+  lines.push(textSpaceLine(design, coverOnly, style));
   if (!coverOnly) lines.push(CROP_LINE);
   lines.push(NO_TEXT);
   const avoid = [...new Set([...BASE_AVOID, ...(season?.avoid || []), ...style.avoid])];
@@ -351,8 +357,9 @@ function fallbackFields({ program = {}, slotIndex = 0, season = null, variant = 
     sceneBase: base,
     view: vr.view,
     background: vr.background,
-    light: HAS_LIGHT.test(base) ? "" : vr.light,
-    composition: compositionFor(base, vr.compositionSeed, program.design),
+    // kiểu sáng tạo có ánh sáng đặc trưng riêng → luôn ghi
+    light: HAS_LIGHT.test(base) && !openingStyleOf(program) ? "" : vr.light,
+    composition: compositionFor(base, vr.compositionSeed, baseDesignOf(program)),
     mood: [],
     noteEn: program.imageNote ? String(program.imageNote) : "",
   };
@@ -360,6 +367,7 @@ function fallbackFields({ program = {}, slotIndex = 0, season = null, variant = 
 
 module.exports = {
   IMAGE_STYLES,
+  imageStyleOf,
   pickVariation,
   compositionFor,
   sceneGroupFor,

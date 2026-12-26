@@ -87,11 +87,40 @@ async function lum(buf, region) {
 }
 const need = (L, target, min) => Math.min(0.9, Math.max(min, L > 0 ? 1 - target / L : 0));
 
+// ---------- phủ màu giấy thay vì phủ đen (bgCfg.wash = hex) ----------
+// Phong cách sáng tạo: slide sau cùng tông với slide mở đầu. Phủ vừa đủ để vùng chữ lệch màu giấy không quá `gap`
+// (0–1 độ sáng) → ảnh gần tông thì còn thấy rõ, ảnh ngược tông thì phủ dày.
+async function washAlpha(buf, hex, gap, min, region) {
+  const [r, g, b] = hexToRgb(hex), P = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const d = Math.abs((await lum(buf, region)) - P);
+  return Math.min(0.95, Math.max(min, d > 0 ? 1 - gap / d : 0));
+}
+const washSvg = (hex, defs, fill) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>${defs}</defs><rect width="100%" height="100%" fill="${fill}"/></svg>`.replace(/PAPER/g, `#${hex}`));
+async function washLeft(base, file, bgCfg) {
+  const o = { blur: 12, solid: 0.5, clearAt: 0.95, ...bgCfg.opening };
+  const a = await washAlpha(base, bgCfg.wash, 0.07, 0.82, { left: 0, top: 0, width: Math.round(W * o.solid), height: H });
+  const soft = await sharp(await sharp(base).blur(o.blur).png().toBuffer()).composite([{ input: leftMaskSvg(o.solid, o.clearAt), blend: "dest-in" }]).png().toBuffer();
+  const stop = (at, k) => `<stop offset="${at}" stop-color="PAPER" stop-opacity="${k}"/>`;
+  await sharp(base).composite([{ input: soft }, { input: washSvg(bgCfg.wash, `<linearGradient id="g">${stop(0, a)}${stop(o.solid, a)}${stop(o.clearAt, 0)}</linearGradient>`, "url(#g)") }]).jpeg({ quality: 90 }).toFile(file);
+}
+// tựa căn giữa: dải giấy ngang sau chữ (tựa trải gần hết bề ngang), mép trên và dưới thấy ảnh rõ hơn
+async function washCenter(base, file, bgCfg) {
+  const soft = await sharp(base).blur(Math.max(0.3, bgCfg.center?.titleBlur ?? 2)).png().toBuffer();
+  const a = await washAlpha(base, bgCfg.wash, 0.08, 0.78, { left: 0, top: Math.round(H * 0.25), width: W, height: Math.round(H * 0.5) });
+  const stop = (at, k) => `<stop offset="${at}" stop-color="PAPER" stop-opacity="${k.toFixed(3)}"/>`;
+  await sharp(soft).composite([{ input: washSvg(bgCfg.wash, `<linearGradient id="g" x1="0" y1="0" x2="0" y2="1">${stop(0, a * 0.35)}${stop(0.24, a)}${stop(0.76, a)}${stop(1, a * 0.35)}</linearGradient>`, "url(#g)") }]).jpeg({ quality: 92 }).toFile(file);
+}
+async function washAll(base, file, blur, hex, gap, min) {
+  const a = await washAlpha(base, hex, gap, min);
+  await sharp(await sharp(base).blur(blur).png().toBuffer()).composite([{ input: washSvg(hex, "", `PAPER" opacity="${a.toFixed(3)}`) }]).jpeg({ quality: 88 }).toFile(file);
+}
+
 // Ảnh gốc + phần trái mờ/tối dần (slide mở đầu, slide tựa bài hát chia đôi)
 // Kiểu nền căn trái (hien-dai) — MỘT kiểu cho slide mở đầu, mọi slide tựa và ảnh đặc trưng lệch trái/phải:
 // nửa trái mờ + phủ tối ~50% (gradientDarkness), từ giữa sang phải rõ đều dần (solid → clearAt).
 // Ảnh quá sáng thì tối thêm chút cho chữ đọc được, nhưng không quá maxDarkness.
 async function leftFade(base, file, bgCfg) {
+  if (bgCfg.wash) return washLeft(base, file, bgCfg);
   const o = { gradientDarkness: 0.5, maxDarkness: 0.65, blur: 12, solid: 0.5, clearAt: 0.95, ...bgCfg.opening };
   const Lleft = await lum(base, { left: 0, top: 0, width: Math.round(W * o.solid), height: H });
   const dark = Math.min(o.maxDarkness, need(Lleft, bgCfg.targetLuminance?.opening ?? 0.24, o.gradientDarkness));
@@ -106,6 +135,7 @@ async function leftFade(base, file, bgCfg) {
 // Mặc định thấy TRỌN ảnh: không làm mờ (center.blur = 0), chỉ phủ tối nhẹ sau khối chữ — chữ đọc được nhờ bóng đổ.
 // wholeBlur > 0: làm mờ nhẹ CẢ ảnh trước (tựa thánh ca), rồi mới phủ tối sau khối chữ.
 async function centerFade(baseIn, file, bgCfg, wholeBlur = 0) {
+  if (bgCfg.wash) return washCenter(baseIn, file, bgCfg);
   const c = { blur: 0, darkness: 0.28, target: 0.34, ...(bgCfg.center || {}) };
   const base = wholeBlur > 0 ? await sharp(baseIn).blur(Math.max(0.3, wholeBlur)).png().toBuffer() : baseIn;
   const Lmid = await lum(base, { left: Math.round(W * 0.2), top: Math.round(H * 0.15), width: Math.round(W * 0.6), height: Math.round(H * 0.7) });
@@ -118,7 +148,9 @@ async function centerFade(baseIn, file, bgCfg, wholeBlur = 0) {
 }
 
 // Ảnh làm mờ + phủ tối (slide tựa / slide nội dung)
-async function blurDark(base, file, c, target) {
+async function blurDark(base, file, c, target, wash) {
+  // c.darken ≥ 0.5 = slide lời / Kinh Thánh: phủ dày hơn slide câu gốc
+  if (wash) return washAll(base, file, c.blur, wash, c.darken >= 0.5 ? 0.05 : 0.08, c.darken >= 0.5 ? 0.8 : 0.7);
   const darken = need(await lum(base), target, c.darken);
   const blurredImg = await sharp(base).blur(c.blur).png().toBuffer();
   await sharp(blurredImg).composite([darkRect(darken)]).jpeg({ quality: 88 }).toFile(file);
@@ -176,8 +208,8 @@ async function makeVariants(srcPath, outDir, bgCfg, palette, layout = "left") {
   if (centered) await centerFade(base, out.opening, bgCfg);
   else await leftFade(base, out.opening, bgCfg);
   await titleCard(base, out.head, bgCfg, centered);
-  await blurDark(base, out.title, bgCfg.title, T.title ?? 0.18);
-  await blurDark(base, out.content, bgCfg.content, T.content ?? 0.13);
+  await blurDark(base, out.title, bgCfg.title, T.title ?? 0.18, bgCfg.wash);
+  await blurDark(base, out.content, bgCfg.content, T.content ?? 0.13, bgCfg.wash);
   // slide tĩnh (giờ cầu nguyện): rất mờ, tối ~85% — chỉ còn thấp thoáng màu chủ đề
 
   // khung riêng cho từng bài hát: head (slide tựa, cùng kiểu titleCard), title, content
@@ -185,9 +217,9 @@ async function makeVariants(srcPath, outDir, bgCfg, palette, layout = "left") {
     const cb = await cropOf(base, c);
     const v = { name: c.name, head: f(`bg-${i}-head.jpg`), title: f(`bg-${i}-title.jpg`), content: f(`bg-${i}-content.jpg`) };
     await titleCard(cb, v.head, bgCfg, centered);
-    await blurDark(cb, v.title, bgCfg.title, T.title ?? 0.18);
+    await blurDark(cb, v.title, bgCfg.title, T.title ?? 0.18, bgCfg.wash);
     // khung cắt ít chi tiết hơn → làm mờ nhẹ hơn một chút để vẫn nhận ra hình
-    await blurDark(cb, v.content, { ...bgCfg.content, blur: Math.max(8, bgCfg.content.blur * 0.7) }, T.content ?? 0.13);
+    await blurDark(cb, v.content, { ...bgCfg.content, blur: Math.max(8, bgCfg.content.blur * 0.7) }, T.content ?? 0.13, bgCfg.wash);
     out.crops.push(v);
   }
   return { ...out, usingPlaceholder };

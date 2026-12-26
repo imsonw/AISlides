@@ -14,6 +14,9 @@ const FILES = {
   "Playfair Display": { regular: "PlayfairDisplay-Regular.ttf", bold: "PlayfairDisplay-Bold.ttf", italic: "PlayfairDisplay-Italic.ttf" },
   "Cormorant Garamond": { regular: "CormorantGaramond-Regular.ttf", bold: "CormorantGaramond-Bold.ttf", italic: "CormorantGaramond-Italic.ttf" },
   "Montserrat": { regular: "Montserrat-Regular.ttf", bold: "Montserrat-Bold.ttf" },
+  // chỉ có một độ đậm: đừng đặt bold (PowerPoint sẽ tự làm đậm giả)
+  "Anton": { regular: "Anton-Regular.ttf" },
+  "Pacifico": { regular: "Pacifico-Regular.ttf" },
 };
 const SAFETY = 1.03; // dự phòng cho khác biệt render giữa PowerPoint / Keynote / Google Slides
 

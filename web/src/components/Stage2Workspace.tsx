@@ -45,6 +45,9 @@ import * as api from "../services/api";
 import { LibraryRecommendModal, PromptModal } from "./BackgroundModals";
 import { ItemRow } from "./stage2/ItemRow";
 import { ThemePanel } from "./stage2/ThemePanel";
+import { useAutoPalette } from "../utils/useAutoPalette";
+import { buildSteps } from "../utils/buildSteps";
+import { StepList } from "./StepList";
 import { PreviewPanel, groupSlides } from "./stage2/PreviewPanel";
 import { CheckPanel } from "./stage2/CheckPanel";
 import { AddItemPanel } from "./stage2/AddItemPanel";
@@ -512,11 +515,14 @@ export function Stage2Workspace({
   const handleFileForSlot = async (slot: string, file: File | undefined) => {
     if (!file) return;
     setUploadingSlot(slot);
+    setSavedSlotNotice(null);
     try {
       const dataUrl = await api.fileToBase64(file);
       const updated = await api.uploadProgramBackground(detail.id, slot, dataUrl, file.name);
       onUpdateDetail(updated);
       setBgBust((b) => b + 1);
+    } catch {
+      setSavedSlotNotice({ slot, ok: false, text: W.uploadFailed });
     } finally {
       setUploadingSlot(null);
     }
@@ -652,6 +658,7 @@ export function Stage2Workspace({
 
   const editingItem = editingIdx !== null ? program.items[editingIdx] : null;
   const pal = { ...DEFAULT_PALETTE, ...(program.palette || {}) };
+  const seasonInfo = useAutoPalette(program, pal, onChangeProgram);
 
   const fileUrl = (name?: string | null) =>
     name
@@ -785,6 +792,12 @@ export function Stage2Workspace({
         </div>
       </header>
 
+      {busyBuild && (
+        <div className="mx-auto max-w-[1480px] px-3 pt-5 sm:px-6">
+          <StepList title={VI.steps.buildTitle} steps={buildSteps(logText)} />
+        </div>
+      )}
+
       <main className="mx-auto box-border flex max-w-[1480px] flex-wrap items-start gap-5 px-3 pt-5 pb-8 sm:px-6">
         {/* Cột trái: Chương trình / Giao diện */}
         <section className="min-w-0 flex-[1_1_440px] overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-paper)]">
@@ -867,6 +880,7 @@ export function Stage2Workspace({
             <ThemePanel
               program={program}
               pal={pal}
+              seasonInfo={seasonInfo}
               onChangeProgram={onChangeProgram}
               slotNames={slotNames}
               bgUrlMap={bgUrlMap}

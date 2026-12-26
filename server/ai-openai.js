@@ -84,7 +84,32 @@ function describeHttpError(status, text) {
   return `Lỗi API AI (${status})${tail ? `: ${tail}` : "."}`;
 }
 
-async function chatCompletion({
+/** Vì sao nội dung trống — để thông báo và log nói được nguyên nhân. */
+function describeEmpty(data) {
+  const c = data?.choices?.[0];
+  if (c?.finish_reason === "length") return "AI dùng hết số token cho phép trước khi kịp trả lời. Tăng AI_MAX_TOKENS trong .env.";
+  if (c?.finish_reason === "content_filter") return "Nhà cung cấp AI đã chặn câu trả lời (content_filter).";
+  const thought = String(c?.message?.reasoning_content || c?.message?.reasoning || "").length;
+  return `AI trả về nội dung rỗng (finish_reason: ${c?.finish_reason || "không có"}${thought ? `, chỉ có ${thought} ký tự suy nghĩ` : ""}).`;
+}
+
+// Router hỏng tạm thời: phản hồi trống hoặc 5xx → gọi lại đúng một lần
+const MAX_ATTEMPTS = 2;
+class TransientError extends Error {}
+
+async function chatCompletion(options) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await requestCompletion(options);
+    } catch (err) {
+      if (!(err instanceof TransientError)) throw err;
+      if (attempt >= MAX_ATTEMPTS) throw new Error(`${err.message} Đã thử ${MAX_ATTEMPTS} lần — dịch vụ AI có thể đang trục trặc, hãy thử lại sau ít phút hoặc đổi model.`);
+      options.logger?.warn(`${err.message} Đang gọi lại...`);
+    }
+  }
+}
+
+async function requestCompletion({
   baseUrl,
   apiKey,
   model,
@@ -146,7 +171,7 @@ async function chatCompletion({
         throw new Error(describeHttpError(res.status, errText));
       }
     } else {
-      throw new Error(describeHttpError(res.status, errText));
+      throw new (res.status >= 500 ? TransientError : Error)(describeHttpError(res.status, errText));
     }
   }
 
@@ -164,7 +189,11 @@ async function chatCompletion({
     throw new Error(describeHttpError(code || 502, JSON.stringify(data.error)));
   }
   const content = extractContent(data);
-  if (!content) throw new Error("AI trả về nội dung rỗng.");
+  if (!content.trim()) {
+    // hết token / bị chặn thì gọi lại cũng vậy
+    const permanent = ["length", "content_filter"].includes(data?.choices?.[0]?.finish_reason);
+    throw new (permanent ? Error : TransientError)(describeEmpty(data));
+  }
   return content;
 }
 

@@ -146,6 +146,7 @@ async function callModelChat({ messages, images, formatJson = true, numCtx, temp
       images: useVision ? images : undefined,
       formatJson,
       temperature: temperature ?? profile.temperature,
+      logger,
     });
     return profile.stripThought ? stripThoughtTags(content) : content.trim();
   }

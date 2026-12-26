@@ -12,7 +12,7 @@ loadEnvFile();
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { spawnSync, execFileSync } = require("child_process");
+const { spawn, spawnSync, execFileSync } = require("child_process");
 const yaml = require("js-yaml");
 const { loadSeasonConfig, detectSeason } = require("./seasons");
 const { SequentialQueue } = require("./queue");
@@ -42,6 +42,10 @@ const { rankSongs, CAT_DOI_DAP } = require("./song-search");
 const { fillKeyVerseText } = require("./key-verse");
 const dbClean = require(path.join(__dirname, "../.claude/skills/church-slides/scripts/db-clean"));
 const dbNorm = dbClean.norm;
+const { autoOpening } = require("./opening-auto");
+const { getImageConfig } = require("./ai-image");
+const { trackSteps, contentNote } = require("./job-steps");
+const { DESIGNS, CREATIVE } = require(path.join(__dirname, "../.claude/skills/church-slides/scripts/opening-styles"));
 const noiDungHeadings = require(path.join(__dirname, "../.claude/skills/church-slides/scripts/headings"));
 
 /**
@@ -227,6 +231,36 @@ function runNodeScript(scriptName, args = [], logger = null) {
     stderr: r.stderr || "",
     output,
   };
+}
+
+/** Như runNodeScript nhưng không chặn server: từng dòng ra nhật ký ngay khi script in, để giao diện hiện đang dựng tới bước nào. */
+function runNodeScriptLive(scriptName, args, logger) {
+  logger.info(`Chạy script: ${scriptName} ${args.map((a) => path.basename(a)).join(" ")}`);
+  return new Promise((resolve) => {
+    const child = spawn("node", [path.join(SCRIPTS, scriptName), ...args], { cwd: ROOT });
+    const out = { stdout: "", stderr: "" };
+    for (const k of ["stdout", "stderr"]) {
+      let rest = "";
+      child[k].setEncoding("utf8");
+      child[k].on("data", (d) => {
+        out[k] += d;
+        const lines = (rest + d).split("\n");
+        rest = lines.pop();
+        for (const l of lines) if (l.trim()) logger.info(`  ${l}`);
+      });
+      child[k].on("end", () => rest.trim() && logger.info(`  ${rest}`));
+    }
+    child.on("error", (err) => resolve({ code: 1, ...out, output: err.message }));
+    child.on("close", (code) => resolve({ code: code ?? 1, ...out, output: `${out.stdout}\n${out.stderr}`.trim() }));
+  });
+}
+// hai lần dựng cùng một chương trình không được ghi chồng lên nhau → xếp hàng theo chương trình
+const buildChains = new Map();
+function buildQueued(id, args, logger) {
+  const run = (buildChains.get(id) || Promise.resolve()).then(() => runNodeScriptLive("build.js", args, logger));
+  buildChains.set(id, run);
+  void run.finally(() => buildChains.get(id) === run && buildChains.delete(id));
+  return run;
 }
 
 function queryDb(sql) {
@@ -587,7 +621,7 @@ async function handleApi(req, res, urlObj) {
   if (pathname === "/api/program-jobs" && req.method === "POST") {
     const body = await readJsonBody(req);
     const inputType = ["text", "pdf", "image"].includes(body.inputType) ? body.inputType : "text";
-    const design = ["co-dien", "hien-dai"].includes(body.design) ? body.design : "co-dien";
+    const design = DESIGNS.includes(body.design) ? body.design : CREATIVE;
     const fileName = String(body.fileName || "");
     const rawText = String(body.text || "").trim();
     const rawB64 = String(body.base64 || "").trim();
@@ -606,6 +640,16 @@ async function handleApi(req, res, urlObj) {
       const progDir = path.join(PROGRAMS_DIR, programId);
       fs.mkdirSync(progDir, { recursive: true });
       const logger = logStore.forJob(jobId, path.join(progDir, "run.log"));
+      const ai = await getAiStatus();
+      const drawing = getImageConfig().configured;
+      // AI vẽ thì chọn kiểu trước (ảnh vẽ theo kiểu); lấy ảnh thư viện thì chọn kiểu sau, theo ảnh
+      const opening = [{ id: "style", ai: ai.ready }, { id: "image", ai: drawing }];
+      const steps = trackSteps(update, [
+        ...(inputType === "text" ? [] : [{ id: "read" }]),
+        { id: "analyze", ai: ai.ready },
+        { id: "lookup" },
+        ...(design === CREATIVE ? (drawing ? opening : opening.reverse()) : []),
+      ]);
       logger.info(`Bắt đầu phiên ${programId} (đầu vào: ${inputType}, style: ${design})`);
 
       try {
@@ -613,23 +657,24 @@ async function handleApi(req, res, urlObj) {
         let imageBase64 = null;
 
         if (inputType === "pdf") {
-          update({ status: "extracting", stage: "extracting", message: "Đang đọc và trích xuất chữ từ file PDF..." });
+          await steps.start("read", { status: "extracting", stage: "extracting", message: "Đang đọc và trích xuất chữ từ file PDF..." });
           logger.info(`Trích xuất PDF: ${fileName || "chuong-trinh.pdf"}`);
           const pdfBuffer = decodeBase64Data(rawB64);
           const extracted = await extractPdfPages(pdfBuffer);
           extractedText = extracted.pages.map((p) => p.text).join("\n\n");
+          steps.done("read", `${extracted.numPages} trang PDF`);
           logger.info(`Đã đọc ${extracted.numPages} trang PDF (${extracted.totalChars} ký tự).`);
         } else if (inputType === "image") {
-          const aiStatus = await getAiStatus();
+          const aiStatus = ai;
           const imgBuffer = decodeBase64Data(rawB64);
           const normImg = await normalizeImageToPng(imgBuffer, fileName || "photo.png");
           logger.info(`Đã chuẩn hóa ảnh (${fileName || "ảnh chụp"}) -> PNG (${Math.round(normImg.pngBuffer.length / 1024)} KB)`);
 
           if (aiStatus.profile?.supportsVision && aiStatus.ready) {
-            update({ status: "extracting", stage: "extracting", message: `Chuẩn bị gửi ảnh thẳng cho ${aiStatus.model}...` });
+            await steps.start("read", { note: "AI đọc thẳng từ ảnh", status: "extracting", stage: "extracting", message: `Chuẩn bị gửi ảnh thẳng cho ${aiStatus.model}...` });
             imageBase64 = normImg.base64;
           } else {
-            update({ status: "extracting", stage: "extracting", message: "Đang nhận diện chữ trên ảnh bằng Apple Vision OCR..." });
+            await steps.start("read", { note: "Nhận diện chữ trên ảnh", status: "extracting", stage: "extracting", message: "Đang nhận diện chữ trên ảnh bằng Apple Vision OCR..." });
             logger.info("Model hiện tại không có Vision — chạy Apple Vision OCR...");
             extractedText = await extractTextWithAppleVision(normImg.pngBuffer, "page.png");
             logger.info(`Apple Vision OCR đọc được ${extractedText.length} ký tự.`);
@@ -637,7 +682,7 @@ async function handleApi(req, res, urlObj) {
           }
         }
 
-        update({ status: "analyzing", stage: "analyzing", message: "AI đang phân tích & lên khung Chương trình chuẩn..." });
+        await steps.start("analyze", { status: "analyzing", stage: "analyzing", message: "Đang phân tích & lên khung Chương trình chuẩn..." });
         const program = await parseProgramWithAi({
           text: extractedText,
           imageBase64,
@@ -649,7 +694,8 @@ async function handleApi(req, res, urlObj) {
         fs.writeFileSync(path.join(progDir, "program.json"), JSON.stringify(program, null, 2) + "\n", "utf8");
         logger.info(`Đã xuất program.json (${program.items.length} mục, chủ đề: "${program.theme || "(trống)"}").`);
 
-        update({ status: "lookup", stage: "lookup", message: "Đang tra CSDL bài hát & Kinh Thánh..." });
+        steps.done("analyze", `${program.items.length} mục${program.theme ? ` · Chủ đề: ${program.theme}` : ""}`);
+        await steps.start("lookup", { status: "lookup", stage: "lookup", message: "Đang tra CSDL bài hát & Kinh Thánh..." });
         runNodeScript("make-noi-dung.js", [progDir], logger);
 
         let lookupRes = null;
@@ -662,6 +708,24 @@ async function handleApi(req, res, urlObj) {
         } else {
           logger.warn("Chưa có data/tccd.db — bỏ qua tự tra CSDL, bạn có thể dán lời thủ công.");
           importRes = importNoiDung(progDir, logger);
+        }
+
+        steps.done("lookup", contentNote(JSON.parse(fs.readFileSync(path.join(progDir, "program.json"), "utf8"))));
+
+        // kiểu slide mở đầu + ảnh nền tự chọn; lỗi ở đây không chặn việc soạn chương trình
+        try {
+          const auto = await autoOpening(progDir, {
+            recentScenes: recentPromptScenes(progDir),
+            onStep: (id, patch) => steps.start(id, patch),
+            logger,
+          });
+          if (auto) {
+            steps.done("style", auto.style.reason);
+            steps.done("image", { ai: "AI đã vẽ ảnh theo chủ đề", library: "Dùng tạm ảnh thư viện, bạn có thể tự thêm ảnh ở bước sau", own: "Dùng ảnh có sẵn" }[auto.source] || "Chưa có ảnh, bạn có thể tự thêm ở bước sau");
+          }
+          if (auto?.sceneEn) recordPromptScene(progDir, auto.sceneEn);
+        } catch (err) {
+          logger.warn(`Chưa tự chọn được slide mở đầu: ${err.message}`);
         }
 
         const detail = getProgramDetail(programId);
@@ -1196,7 +1260,7 @@ async function handleApi(req, res, urlObj) {
     if (id === REFERENCE_PROGRAM) {
       args.push(`--out=${path.join(dir, "output-web")}`);
     }
-    const r = runNodeScript("build.js", args, logger);
+    const r = await buildQueued(id, args, logger);
     return sendJson(res, r.code === 0 ? 200 : 400, {
       ok: r.code === 0,
       logs: r.output,

@@ -123,7 +123,7 @@ node .claude/skills/church-slides/scripts/build.js programs/<dir>
 
 Trường chung của mỗi item: `kind`, `title`, `n` (số thứ tự nếu chương trình có đánh số), `person` (người phụ trách → speaker notes), `showPerson` (ghi đè), `notes` (ghi chú thêm cho người bấm slide), `titleOnly` (`song`/`reading`: chỉ 1 slide tựa, không chiếu lời, không báo thiếu — vd thánh ca mở đầu Hội Thánh hát theo sách, **Bài Tín Điều Các Sứ Đồ** (Hội Thánh đọc thuộc lòng — mặc định `titleOnly: true`)).
 
-Trường cấp chương trình: `"design": "co-dien" | "hien-dai"` — phong cách thiết kế (xem dưới). `"pha-cach"` đã bỏ: chương trình cũ còn ghi giá trị này được dựng bằng `co-dien`.
+Trường cấp chương trình: `"design": "co-dien" | "hien-dai" | "sang-tao"` (kèm `"openingStyle"` khi là `sang-tao`) — phong cách thiết kế (xem dưới). `"pha-cach"` đã bỏ: chương trình cũ còn ghi giá trị này được dựng bằng `co-dien`.
 
 | kind | Trường riêng | Sinh ra |
 |---|---|---|
@@ -174,7 +174,7 @@ Chọn `palette.accent` (màu chữ nhấn) hợp với ảnh: nền ấm/vàng 
 ## Điều chỉnh thường gặp
 
 - Cỡ chữ, số dòng/slide, độ mờ/tối nền, viết hoa tựa: `config/hoi-thanh.yaml` (người dùng chốt: lời bài hát **70pt** tối đa 4 dòng/slide; Kinh Thánh **75→65pt**, đối đáp **75→60pt** (4–5 dòng/slide), thông báo **60→55pt** — tự chọn cỡ lớn nhất mà hiện trọn nội dung, xem `fitBlock()`; vùng chữ tính có chừa lề + khoảng sau đoạn, đã đo thực tế trên Keynote; **mọi tựa viết HOA** — `uppercaseTitles: true`). Trong `program.json` cứ ghi tựa bình thường, script tự viết hoa.
-- Font: Playfair Display (tiêu đề) + Be Vietnam Pro (nội dung); slide đặc trưng có thể dùng Cormorant Garamond / Montserrat. File ở `assets/fonts/` — **phải cài trên máy chiếu**. **Chỉ dùng font TĨNH** (mỗi độ đậm 1 file, vd `Montserrat-Bold.ttf`), không dùng file `[wght]` (variable) — hệ điều hành đăng ký sai tên họ → PowerPoint/Keynote thay font khác. Thêm font mới: tải bản tĩnh (Google Fonts CSS API với UA cũ trả về .ttf tĩnh), kiểm tra đủ dấu tiếng Việt, thêm vào `measure.js` (FILES) và `config fonts.available`.
+- Font (thêm Anton, Pacifico cho slide mở đầu sáng tạo): Playfair Display (tiêu đề) + Be Vietnam Pro (nội dung); slide đặc trưng có thể dùng Cormorant Garamond / Montserrat. File ở `assets/fonts/` — **phải cài trên máy chiếu**. **Chỉ dùng font TĨNH** (mỗi độ đậm 1 file, vd `Montserrat-Bold.ttf`), không dùng file `[wght]` (variable) — hệ điều hành đăng ký sai tên họ → PowerPoint/Keynote thay font khác. Thêm font mới: tải bản tĩnh (Google Fonts CSS API với UA cũ trả về .ttf tĩnh), kiểm tra đủ dấu tiếng Việt, thêm vào `measure.js` (FILES) và `config fonts.available`.
 - **Ngắt dòng** (`balance()` trong build.js) là quy hoạch động trên toàn đoạn, số dòng ít nhất, chọn chỗ ngắt có chi phí nhỏ nhất: các dòng đều nhau; thưởng ngắt sau dấu câu / trước hư từ / trước danh xưng viết hoa; phạt hư từ cuối dòng ("của", "và"…), mẩu ngắn treo sau dấu câu ("lên, tay"), dòng 1 chữ. **Không bao giờ tách**: danh xưng/tên riêng viết hoa liền nhau ("Đức Giê-hô-va", "Đức Chúa Trời"), số câu với chữ sau nó, và từ ghép trong `COMPOUNDS` ("công tác", "bênh vực", "tay hữu"…). Thấy từ ghép bị tách trong slide → thêm vào `COMPOUNDS` rồi dựng lại. "(Sê-la)" và mẩu 1 chữ tự dính vào mệnh đề trước khi chia slide Kinh Thánh.
 - Ngắt dòng/chia slide dùng **bề rộng thật của chữ** đo từ file font (`measure.js`, opentype.js) và chiều cao dòng theo metrics font — không đếm ký tự. Keynote đôi khi giữ cache font cũ sau khi thay font (hiện font thay thế dù file đúng): kiểm chứng bằng `qlmanage -t -s 1600 -o <dir> file.pptx` (Quick Look render slide 1); khởi động lại máy là hết.
 - **Tựa bài hát**: trên = "THÁNH CA <số>" (số lấy từ dòng "Thánh Ca 179 - ..." trong noi-dung.md hoặc từ `label`; không có số → "THÁNH CA"; ghi đè bằng `kicker`), dưới = **hình thức trình bày** + tên: Đơn ca / Song ca / Tam ca / Tứ ca / Tốp ca / Hợp ca / Ban… (lấy từ `label` hoặc `performerRole` nếu đó là hình thức; không có thì suy theo số người trong `performer`: 1 → Đơn ca, 2 → Song ca…). **Chức năng** tiết mục ("Hát kêu gọi", "Tôn vinh", "Dâng hiến") KHÔNG ghi `performerRole` — chỉ để ở `label` (hiện trong speaker notes). Vd "Hát kêu gọi: Ngọc Khánh" → slide ghi "Đơn ca: Ngọc Khánh".
@@ -193,6 +193,31 @@ Chọn bằng `"design"` trong program.json (mặc định `config design.mode`)
 |---|---|---|---|---|
 | `co-dien` | trang nghiêm, truyền thống | căn giữa, thập tự trang trí, Playfair Display (cả tựa bài hát) | chữ nhỏ căn giữa | **căn giữa slide** (logo · hệ phái · chi hội · thập tự · tựa · chủ đề · câu gốc · tên) |
 | `hien-dai` | gọn, hiện đại | căn trái, thanh màu nhấn dọc, Montserrat | chữ HOA giãn rộng + vạch nhấn | căn trái, Montserrat |
+| `sang-tao` | slide mở đầu như áp phích, mỗi tuần một kiểu | theo `base` của kiểu | theo `base` của kiểu | theo `"openingStyle"` (bảng dưới) |
+
+**`sang-tao`** — slide **mở đầu** theo kiểu; mọi slide khác theo bố cục `base` và **cùng tông với slide mở đầu** (người dùng chốt 26/12/2026: không để mở đầu sáng mà slide tựa, slide lời lại tối): nền phủ màu giấy của kiểu thay vì phủ đen, chữ / màu nhấn / font tựa lấy từ kiểu (`followLook` trong opening-creative.js, `wash` trong backgrounds.js). Kiểu nền sáng → chữ đậm, không bóng đổ. Kiểu khai báo ở `scripts/opening-styles.js` (chất liệu, vùng chữ, màu, font — nguồn duy nhất, `server/image-prompt.js` đọc cùng file), dàn chữ ở `scripts/opening-creative.js`. Chủ đề tự chia 1–3 dòng lấp đầy bề ngang; lời câu gốc hiện khi mục Kinh Thánh có `keyVerse.text`; nền tự phủ thêm màu giấy sau chữ khi ảnh rối hoặc sai tông. Chưa có ảnh thì dùng nền vẽ sẵn của kiểu. Riêng khi ảnh chính có chữ in sẵn (`openingHasText`): không có kiểu để theo, slide sau giữ chữ trắng trên nền tối.
+
+**Slide chủ đề** (người dùng yêu cầu 26/12/2026, **mọi phong cách**): slide 2, ngay sau slide mở đầu. Nền là chính nền slide mở đầu làm nhạt thành hình chìm vào màu giấy (`themeBackground`) tới khi đạt chuẩn `CALM` (người dùng sẽ đặt nội dung bài giảng lên đó: chữ tương phản ≥ 7:1 ở mọi điểm, sáng tối gần như đều); chủ đề + câu gốc nằm gọn trong dải **nhỏ** trên cùng (khoảng 1/6 slide, đừng phóng to), **phần dưới cố ý để trống** để chiếu nội dung khác, không thêm gì vào đó. `co-dien` / `hien-dai` dùng màu của bảng màu chương trình (`plainStyle`). Ảnh chính có chữ in sẵn thì lấy nền phụ. Không có cả chủ đề lẫn câu gốc thì không dựng slide này.
+
+| openingStyle | Tranh | Chữ | base |
+|---|---|---|---|
+| `minh-hoa-sang` (mặc định) | minh họa phẳng, mảng cong, vân giấy | đậm trên nền kem, dải tên ở đáy | hien-dai |
+| `hinh-bong-dem` | hình bóng trên trời đêm, một điểm sáng | sáng trên nền tối | hien-dai |
+| `cat-giay` | cắt giấy nhiều lớp làm khung | đậm, căn giữa | co-dien |
+| `mau-nuoc` | màu nước loang trên giấy trắng | đậm, căn trái | hien-dai |
+| `vet-co` | ảnh sáng cắt trong vệt cọ, bên trái | phải; dòng đầu đen, dòng sau đỏ Anton | hien-dai |
+| `dong-que` | tranh nét mực + màu nước, cảnh ở nửa dưới | ngang suốt phía trên | co-dien |
+| `troi-song` | trời xanh, dải sóng ở đáy | trái, chủ đề hơi nghiêng; câu gốc trong dải sóng | hien-dai |
+| `mang-cheo` | ảnh hoàng hôn bên phải, viền trắng | giữa mảng nâu mũi tên | hien-dai |
+| `khung-bo` | tranh Kinh Thánh trong khung bo góc | trái, nền trắng, khối cam | hien-dai |
+| `vong-cung` | ảnh trong cung tròn bên trái | phải; dòng đầu chữ viết tay Pacifico | hien-dai |
+| `luc-giac` | ảnh trong lục giác, nền là chính ảnh đó phủ mờ | phải, căn phải, nhãn đỏ gạch | hien-dai |
+| `khoi-dat` | ảnh nâu vàng trong khối hình ở giữa | trái; tên người ở cột phải | hien-dai |
+| `chuyen-sac` | ảnh tĩnh vật, phủ đỏ chuyển sắc từ trái | trái, chữ trắng | hien-dai |
+
+Chín kiểu từ `vet-co` trở xuống giữ màu riêng (không theo bảng màu); hình khối, màu, font, vị trí chữ ở `scripts/opening-frames.json` (web đọc cùng file). Ảnh trong khung được cắt quanh chủ thể nên prompt yêu cầu chủ thể ở giữa. Chủ đề dạng "Loạt bài: Tựa bài" → phần trước dấu hai chấm thành dòng nhỏ.
+
+Thêm kiểu có khung: thêm vào `opening-frames.json` và phần mô tả ảnh `FRAME_IMAGES` trong `opening-styles.js`, `OpeningStyle` trong `types.ts`, tên trong `vi.ts`. Kiểu vẽ phủ kín: thêm vào `opening-styles.js` và `PAINTED_STYLES` trong `web/src/data/defaults.ts`. Mỗi tuần nên đổi kiểu. Mỗi kiểu có mục `MATCH` (hợp chủ đề nào) trong `opening-styles.js`: web dùng để tự chọn kiểu, khi làm tay thì đọc ở đó để đề xuất.
 
 **Không dùng chữ/số in mờ cỡ lớn làm nền** (số thứ tự mục sau tựa, số câu / "ĐK" ở góc slide lời) — người dùng đã thử và bỏ, không thêm lại ở phong cách nào. **Nền slide tựa đồng nhất** (người dùng chốt): MỌI slide tựa — mục, Kinh Thánh, thánh ca, ảnh đặc trưng "giữa" — dùng chung một kiểu nền (`titleCard` trong backgrounds.js, master `HEAD`): co-dien = mờ nhẹ cả ảnh (`background.center.titleBlur`) + tối nhẹ sau chữ ở giữa (cả bài giảng, slide kết); hien-dai = nửa trái mờ (blur 12) + phủ tối ~50%, từ giữa sang phải rõ ĐỀU dần, rõ hẳn gần mép phải (`background.opening`: solid 0.5 → clearAt 0.95), chữ bên trái — mọi slide tựa và mọi ảnh đặc trưng (kể cả ảnh ghi side right/center) đều theo kiểu này, trừ slide kết luôn căn giữa. Slide câu gốc giữ nền mờ đều (`TITLE`). **Đã bỏ `pha-cach`** (người dùng chốt 25/12/2026) — không thêm lại. Thêm phong cách mới: thêm vào `DESIGN_MODES`, viết hàm tựa riêng (như `titleModern`), nhánh trong `header()` và hàm slide mở đầu (`openingCenter` / `openingLeft`), chọn bố cục nền (`makeVariants(..., "center" | "left")`) và vùng đặt chữ của prompt (`server/image-prompt.js`).
 

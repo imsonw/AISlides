@@ -1,15 +1,26 @@
 import { BookmarkPlus, Check, ImageIcon, Library, Loader2, Upload, Wand2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { VI, fmt } from "../../i18n/vi";
-import * as api from "../../services/api";
-import { PALETTE_PRESETS, autoPalette, isPaletteAuto, suggestPalettes } from "../../data/defaults";
-import type { Program, ProgramPalette, SeasonInfo, SlideDesign } from "../../types";
+import {
+  FRAMES,
+  PAINTED_STYLES,
+  OPENING_STYLE_IDS,
+  PALETTE_PRESETS,
+  isPaletteAuto,
+  openingStyleOf,
+  suggestOpeningStyle,
+  suggestPalettes,
+} from "../../data/defaults";
+import { FrameArt } from "../OpeningFrame";
+import type { Program, ProgramPalette, OpeningStyle, SeasonInfo, SlideDesign } from "../../types";
+import { activeSeasonId } from "../../utils/useAutoPalette";
 import { Segmented } from "./ItemRow";
 
 interface Props {
   program: Program;
   pal: Required<Pick<ProgramPalette, "accent" | "base">> & ProgramPalette;
   onChangeProgram: (next: Program) => void;
+  seasonInfo: SeasonInfo | null;
   slotNames: string[];
   bgUrlMap: Record<string, string>;
   uploadingSlot: string | null;
@@ -29,6 +40,7 @@ export function ThemePanel({
   program,
   pal,
   onChangeProgram,
+  seasonInfo,
   slotNames,
   bgUrlMap,
   uploadingSlot,
@@ -63,44 +75,29 @@ export function ThemePanel({
     "flex min-w-[58px] shrink-0 flex-col items-center gap-0.5 whitespace-nowrap rounded-lg border border-[var(--border-strong)] bg-[var(--bg-paper)] px-1 pt-1.5 pb-1 text-[var(--gold-primary)] hover:border-[var(--gold-primary)]";
   const cap = "text-[10px] leading-tight font-medium text-[var(--text-body)]";
 
-  // Dịp lễ: server nhận diện theo ngày + chủ đề (library/mua-le.yaml); chỉ gọi lại khi các trường liên quan đổi
-  const [seasonInfo, setSeasonInfo] = useState<SeasonInfo | null>(null);
-  const seasonKey = JSON.stringify([
-    program.date,
-    program.type,
-    program.theme,
-    program.title,
-    program.keyVerseRef,
-    program.items.map((i) => i.title),
-  ]);
-  useEffect(() => {
-    let alive = true;
-    const t = setTimeout(() => {
-      api
-        .detectSeasons(program)
-        .then((r) => alive && setSeasonInfo(r))
-        .catch(() => alive && setSeasonInfo({ seasons: [], detected: null }));
-    }, 400);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seasonKey]);
-  const seasonPick = program.season || "auto";
-  const activeSeason = seasonInfo?.seasons.find((x) => x.id === (seasonPick === "auto" ? seasonInfo.detected?.id : seasonPick));
-  const seasonId = seasonPick === "none" ? null : activeSeason?.id || null;
+  const seasonId = activeSeasonId(program, seasonInfo);
   // bảng màu hợp chủ đề: dịp lễ đang dùng > từ khoá ở chủ đề / tiêu đề / tên mục > tháng
   const suggested = suggestPalettes(program, seasonId);
   const auto = isPaletteAuto(program);
-  const autoPick = autoPalette(program, seasonId);
-  // Tự động: đổi bảng màu theo gợi ý đứng đầu (đợi nhận diện dịp xong để không nhảy màu hai lần)
-  useEffect(() => {
-    if (!auto || !seasonInfo || isOn(autoPick)) return;
-    onChangeProgram({ ...program, paletteAuto: true, palette: { ...pal, accent: autoPick.accent, base: autoPick.base } });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auto, seasonInfo, autoPick.name]);
   const current = PALETTE_PRESETS.find((p) => isOn(p));
+  const openingStyle = openingStyleOf(program);
+  const [stylesOpen, setStylesOpen] = useState(false); // danh sách kiểu mở đầu: đóng sẵn, hệ thống đã tự chọn
+  const styleThumb = (id: OpeningStyle) => {
+    const c = id in FRAMES ? null : PAINTED_STYLES[id as keyof typeof PAINTED_STYLES].colors;
+    return c ? (
+      <span
+        className="font-heading-classic grid h-8 w-14 shrink-0 place-items-center rounded border border-black/10 text-[15px] font-bold"
+        style={{ background: c.paper, color: c.theme, borderBottom: `5px solid ${c.band || c.theme2}` }}
+        aria-hidden
+      >
+        Aa
+      </span>
+    ) : (
+      <span className="relative h-8 w-14 shrink-0 overflow-hidden rounded border border-black/10" aria-hidden>
+        <FrameArt id={id} uid="nho-" />
+      </span>
+    );
+  };
   const [customOpen, setCustomOpen] = useState(false);
   return (
     <div className="flex flex-col gap-5 p-4">
@@ -108,13 +105,67 @@ export function ThemePanel({
       <div className="flex flex-col gap-2">
         <span className={HEAD}>{W.styleTitle}</span>
         <Segmented<SlideDesign>
-          value={program.design === "hien-dai" ? "hien-dai" : "co-dien"}
-          onChange={(d) => onChangeProgram({ ...program, design: d })}
-          options={(["co-dien", "hien-dai"] as const).map((d) => ({
+          value={program.design === "hien-dai" || program.design === "sang-tao" ? program.design : "co-dien"}
+          onChange={(d) =>
+            onChangeProgram({
+              ...program,
+              design: d,
+              ...(d === "sang-tao" && !program.openingStyle ? { openingStyle: suggestOpeningStyle(program.date) } : {}),
+            })
+          }
+          options={(["co-dien", "hien-dai", "sang-tao"] as const).map((d) => ({
             value: d,
             label: VI.stage1.styles[d].name,
           }))}
         />
+        {openingStyle && (
+          <>
+            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-white)] p-2">
+              {styleThumb(openingStyle)}
+              <div className="min-w-0 flex-1 text-[12.5px]">
+                <p className="text-[var(--text-body)]">
+                  {W.openingStyleTitle}: <b className="font-semibold">{W.openingStyles[openingStyle]}</b>
+                </p>
+                {program.openingAuto && (
+                  <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                    {program.openingAuto.by === "ai" ? `${W.openingStyleByAi} ` : ""}
+                    {program.openingAuto.reason}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-expanded={stylesOpen}
+                onClick={() => setStylesOpen((v) => !v)}
+                className="shrink-0 text-[11.5px] font-semibold text-[var(--gold-primary)] hover:underline"
+              >
+                {stylesOpen ? W.openingStyleClose : W.openingStyleOpen}
+              </button>
+            </div>
+            {stylesOpen && (
+              <>
+                <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={W.openingStyleTitle}>
+                  {OPENING_STYLE_IDS.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={id === openingStyle}
+                      onClick={() => onChangeProgram({ ...program, openingStyle: id, openingAuto: undefined })}
+                      className={`flex items-center gap-2 rounded-lg border p-1.5 text-left text-[12.5px] font-medium ${
+                        id === openingStyle ? "border-[var(--gold-primary)] bg-[var(--bg-selected)]" : "border-[var(--border-strong)] hover:border-[var(--gold-primary)]"
+                      }`}
+                    >
+                      {styleThumb(id)}
+                      {W.openingStyles[id]}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11.5px] text-[var(--text-muted)]">{W.openingStyleHint}</span>
+              </>
+            )}
+          </>
+        )}
       </div>
 
       {/* Ảnh nền: thả ảnh vào ô để thay; các thao tác hiện sẵn */}
