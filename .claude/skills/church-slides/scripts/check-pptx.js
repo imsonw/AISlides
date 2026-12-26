@@ -39,6 +39,7 @@ function paragraphs(txBody) {
     const p = pm[1];
     const pPr = (/<a:pPr[^>]*?(?:\/>|>[\s\S]*?<\/a:pPr>)/.exec(p) || [""])[0];
     const lnSpc = (/<a:lnSpc>\s*<a:spcPct val="(\d+)"/.exec(pPr) || [])[1];
+    const lnPts = (/<a:lnSpc>\s*<a:spcPts val="(\d+)"/.exec(pPr) || [])[1]; // giãn dòng cố định theo điểm
     const spcAft = (/<a:spcAft>\s*<a:spcPts val="(\d+)"/.exec(pPr) || [])[1];
     const defPt = (/<a:endParaRPr[^>]*\bsz="(\d+)"/.exec(p) || [])[1];
     const runs = [];
@@ -54,7 +55,7 @@ function paragraphs(txBody) {
         spc: attr(rPr, "spc") ? +attr(rPr, "spc") / 100 : 0,
       });
     }
-    out.push({ runs, lnSpc: lnSpc ? +lnSpc / 100000 : 1, spcAft: spcAft ? +spcAft / 100 : 0 });
+    out.push({ runs, lnSpc: lnSpc ? +lnSpc / 100000 : 1, lnPts: lnPts ? +lnPts / 100 : 0, spcAft: spcAft ? +spcAft / 100 : 0 });
   }
   return out;
 }
@@ -65,7 +66,7 @@ function textHeight(paras, availW) {
   for (const p of paras) {
     let lineW = 0, lineH = 0, lines = 0;
     const flush = () => { h += lineH; lines++; lineW = 0; lineH = 0; };
-    const lh = (r) => safeLineHeight(r.family, r.pt, p.lnSpc);
+    const lh = (r) => (p.lnPts ? p.lnPts / 72 : safeLineHeight(r.family, r.pt, p.lnSpc));
     for (const r of p.runs) {
       if (r.br) { if (!lineH) lineH = lh({ family: "Be Vietnam Pro", pt: 18 }); flush(); continue; }
       for (const token of r.text.split(/(\s+)/)) {

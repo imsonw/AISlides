@@ -112,7 +112,9 @@ for (const b of blocks) {
     continue;
   }
   if (/^Kinh Thánh\b/i.test(b.heading)) {
-    const it = prog.items.find((x) => x.kind === "scripture" && b.heading.includes(x.ref));
+    // tham chiếu dài nhất khớp: "3:8-13; 4:6-5:3" chứa cả "3:8-13", "3:16" chứa cả "3:1"
+    const it = prog.items.filter((x) => x.kind === "scripture" && b.heading.includes(x.ref))
+      .sort((x, y) => String(y.ref).length - String(x.ref).length)[0];
     if (!it) { report.push(`⚠️  Không thấy mục Kinh Thánh khớp với "${b.heading}"`); continue; }
     const { verses, version } = parseScripture(b.heading, b.lines);
     if (!verses.length) { report.push(`⚠️  ${b.heading}: chưa có câu nào`); continue; }

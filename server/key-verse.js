@@ -6,6 +6,8 @@
 //   "Giăng 1:1-18; câu gốc: Giăng 1:14"   "Câu gốc: Giăng 1:14"   "CÂU GỐC (Giăng 1:14)"
 //   "Câu gốc - Thi Thiên 77:11"           "Câu gốc:\nGiăng 1:14"   chữ PDF vỡ: "Câu g ốc: Giă ng 1 : 14"
 //   "Câu gốc: c.14" / "câu 14" (cùng chương với phần đọc)
+const path = require("path");
+const { parseSpec, chaptersOf } = require(path.join(__dirname, "../.claude/skills/church-slides/scripts/scripture-ref"));
 
 // Bỏ dấu từng ký tự, giữ nguyên độ dài chuỗi để vị trí trong bản bỏ dấu dùng được cho bản gốc.
 const foldKeep = (s) =>
@@ -22,11 +24,28 @@ const VERSES = String.raw`(\d{1,3}(?:\s*[-–,]\s*\d{1,3})*)`;
 const FULL_REF = new RegExp(String.raw`^${BOOK}\s*(\d{1,3})\s*:\s*${VERSES}`, "u");
 const VERSE_ONLY = new RegExp(String.raw`^(?:c(?:âu|\.)?\s*)${VERSES}(?!\s*:)`, "iu");
 
-/** "Giăng 1:1-18" → { book, chapter, verses: [1..18] } */
+const BOOK_REST = new RegExp(String.raw`^${BOOK}\s*(\d{1,3}\s*:.*)$`, "u");
+
+/**
+ * "Giăng 1:1-18" → { book, chapter: 1, ranges: [{ chapter: 1, from: 1, to: 18 }] }
+ * Phần đọc nhiều đoạn ("I Ti-mô-thê 3:8-13; 4:6-5:3") → nhiều khoảng; `chapter` là đoạn đầu.
+ */
 function parseRef(ref) {
-  const m = FULL_REF.exec(String(ref || "").trim());
-  if (!m) return null;
-  return { book: m[1].replace(/\s+/g, " ").trim(), chapter: +m[2], verses: expand(m[3]) };
+  const s = String(ref || "").trim();
+  const whole = BOOK_REST.exec(s);
+  let m = whole, ranges = whole && parseSpec(whole[2]);
+  if (!ranges) { // có chữ thừa phía sau: chỉ lấy phần đầu đọc được
+    m = FULL_REF.exec(s);
+    ranges = m && parseSpec(`${m[2]}:${m[3]}`);
+  }
+  return ranges ? { book: m[1].replace(/\s+/g, " ").trim(), chapter: ranges[0].chapter, ranges } : null;
+}
+const sameBook = (a, b) => squash(a.book) === squash(b.book);
+const covers = (p, chapter, v) => p.ranges.some((r) => r.chapter === chapter && v >= r.from && v <= r.to);
+/** mọi câu của tham chiếu dạng [{ chapter, v }]; có khoảng "đến hết đoạn" thì null (không biết câu cuối) */
+function listVerses(p) {
+  if (p.ranges.some((r) => r.to === Infinity)) return null;
+  return p.ranges.flatMap((r) => Array.from({ length: r.to - r.from + 1 }, (_, i) => ({ chapter: r.chapter, v: r.from + i })));
 }
 function expand(spec) {
   const out = [];
@@ -73,7 +92,11 @@ function findKeyVerseRef(text, readings = []) {
       return `${book} ${+full[2]}:${fmtVerses(expand(full[3]))}`;
     }
     const only = VERSE_ONLY.exec(rest);
-    if (only && parsed[0]) return `${parsed[0].book} ${parsed[0].chapter}:${fmtVerses(expand(only[1]))}`;
+    if (only && parsed[0]) {
+      const vs = expand(only[1]);
+      const hit = parsed[0].ranges.find((r) => vs.every((v) => covers(parsed[0], r.chapter, v)));
+      return `${parsed[0].book} ${hit ? hit.chapter : parsed[0].chapter}:${fmtVerses(vs)}`;
+    }
   }
   return null;
 }
@@ -82,9 +105,10 @@ function findKeyVerseRef(text, readings = []) {
 function hostScripture(items, kv) {
   const sc = items.filter((it) => it.kind === "scripture" && it.ref);
   if (!sc.length) return null;
-  const inside = sc.find((it) => {
+  const want = listVerses(kv);
+  const inside = want && sc.find((it) => {
     const p = parseRef(it.ref);
-    return p && squash(p.book) === squash(kv.book) && p.chapter === kv.chapter && kv.verses.every((v) => p.verses.includes(v));
+    return p && sameBook(p, kv) && want.every((w) => covers(p, w.chapter, w.v));
   });
   if (inside) return inside;
   const si = items.findIndex((it) => it.kind === "sermon");
@@ -115,7 +139,12 @@ function applyKeyVerse(program, text, { aiKeyVerseRef, logger } = {}) {
   if (!ref && aiKeyVerseRef) {
     const p = parseRef(cleanScriptureRef(aiKeyVerseRef));
     const isReading = readings.some((r) => squash(r) === squash(aiKeyVerseRef));
-    if (p && !isReading) ref = `${p.book} ${p.chapter}:${fmtVerses(p.verses)}`;
+    if (p && !isReading) {
+      const vs = listVerses(p);
+      ref = vs && p.ranges.every((r) => r.chapter === p.chapter)
+        ? `${p.book} ${p.chapter}:${fmtVerses(vs.map((x) => x.v))}`
+        : cleanScriptureRef(aiKeyVerseRef);
+    }
   }
   if (!ref) return program;
   const kv = parseRef(ref);
@@ -142,10 +171,15 @@ function fillKeyVerseText(program) {
     if (it.kind !== "scripture" || !it.keyVerse?.ref) continue;
     const kv = parseRef(it.keyVerse.ref);
     const rd = parseRef(it.ref);
-    if (!kv || !rd || squash(kv.book) !== squash(rd.book) || kv.chapter !== rd.chapter) continue;
-    const byN = new Map((it.verses || []).map((v) => [+v.n, v.text]));
-    if (!kv.verses.every((v) => byN.has(v))) continue;
-    const text = kv.verses.map((v) => String(byN.get(v)).trim()).join(" ").replace(/\s+/g, " ");
+    const want = kv && listVerses(kv);
+    if (!want || !rd || !sameBook(kv, rd)) continue;
+    // số câu lặp lại giữa các đoạn (3:8 và 4:8) nên phải so cả đoạn lẫn câu
+    const verses = it.verses || [];
+    const chapters = chaptersOf(rd.ranges, verses.map((v) => +v.n));
+    const byKey = new Map(verses.map((v, i) => [`${chapters[i]}:${+v.n}`, v.text]));
+    const keys = want.map((w) => `${w.chapter}:${w.v}`);
+    if (!keys.every((k) => byKey.has(k))) continue;
+    const text = keys.map((k) => String(byKey.get(k)).trim()).join(" ").replace(/\s+/g, " ");
     if (text && it.keyVerse.text !== text) {
       it.keyVerse = { ...it.keyVerse, text };
       changed++;

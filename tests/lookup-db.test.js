@@ -109,3 +109,35 @@ test("Kinh Thánh sai tham chiếu → báo lỗi kèm gợi ý tham chiếu đ�
     }
   } finally { t.cleanup(); }
 });
+
+// "4:6-5:3" = 4:6 đến hết đoạn 4 (16 câu), nối tiếp 5:1-3
+const seq = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+test("Kinh Thánh nhiều đoạn 'I Ti-mô-thê 3:8-13; 4:6-5:3' → đủ câu, đúng thứ tự, câu gốc đúng đoạn", opt, () => {
+  const { fillKeyVerseText } = require("../server/key-verse");
+  const ref = "I Ti-mô-thê 3:8-13; 4:6-5:3";
+  const { t, prog, lookup } = pipeline([
+    { kind: "scripture", title: "Đọc Kinh Thánh", ref },
+    ...["I Ti-mô-thê 3:8-13", "I Ti-mô-thê 4:6-16", "I Ti-mô-thê 5:1-3"].map((r) => ({ kind: "scripture", title: "Đọc Kinh Thánh", ref: r })),
+  ]);
+  try {
+    const [it, ...parts] = prog.items;
+    assert.ok(!/^⚠️|THIẾU/m.test(lookup), lookup);
+    assert.deepStrictEqual(it.verses.map((v) => v.n), [...seq(8, 13), ...seq(6, 16), ...seq(1, 3)]);
+    assert.deepStrictEqual(it.verses, parts.flatMap((p) => p.verses));
+    // câu 8 có ở cả đoạn 3 lẫn đoạn 4
+    for (const [kv, i] of [["3:8", 0], ["4:8", 8], ["5:1", 17]]) {
+      it.keyVerse = { ref: `I Ti-mô-thê ${kv}`, text: "" };
+      fillKeyVerseText({ items: [it] });
+      assert.strictEqual(it.keyVerse.text, it.verses[i].text, kv);
+    }
+  } finally { t.cleanup(); }
+});
+
+test("Kinh Thánh nhiều đoạn: đoạn không có trong sách → không điền; thiếu câu → báo rõ đoạn", opt, () => {
+  const { t, prog, lookup } = pipeline(["I Ti-mô-thê 6:20-7:2", "I Ti-mô-thê 3:15-20; 4:1"].map((ref) => ({ kind: "scripture", title: "Đọc Kinh Thánh", ref })));
+  try {
+    assert.match(lookup, /không có đoạn 7 \(sách có 6 đoạn\)/);
+    assert.ok(!prog.items[0].verses);
+    assert.match(lookup, /THIẾU đoạn 3 câu 17, 18, 19, 20/);
+  } finally { t.cleanup(); }
+});

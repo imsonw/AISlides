@@ -20,6 +20,7 @@ const { execFileSync } = require("child_process");
 const { fixNames } = require("./divine-names");
 const H = require("./headings");   // định dạng tiêu đề noi-dung.md (dùng chung với make-noi-dung / import)
 const C = require("./db-clean");   // làm sạch văn bản thô của CSDL (dùng chung với lint-db.js)
+const R = require("./scripture-ref"); // đọc tham chiếu Kinh Thánh, kể cả nhiều đoạn (dùng chung với server/key-verse.js)
 
 const args = process.argv.slice(2);
 const dir = path.resolve(args[0] && !args[0].startsWith("--") ? args[0] : ".");
@@ -45,7 +46,6 @@ const q = (sql) => {
   const out = execFileSync("sqlite3", ["-readonly", "-json", DB, sql], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   return out.trim() ? JSON.parse(out) : [];
 };
-const esc = (s) => String(s).replace(/'/g, "''");
 const norm = C.norm;
 const tokens = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐÐ]/g, "d").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const similar = (a, b) => {
@@ -148,22 +148,13 @@ function songTask(it) {
 }
 
 function parseRef(ref) {
-  const m = /^(.+?)\s+(\d+)\s*:\s*([\d\s,\-–]+)$/.exec(String(ref || "").trim());
-  if (!m) return null;
-  const set = new Set();
-  for (const part of m[3].split(",")) {
-    const r = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/.exec(part);
-    if (!r) return null;
-    for (let v = +r[1]; v <= +(r[2] || r[1]); v++) set.add(v);
-  }
-  return { book: m[1].trim(), chapter: m[2], verses: set };
+  const m = /^(.+?)\s+(\d+\s*:.*)$/.exec(String(ref || "").trim());
+  const ranges = m && R.parseSpec(m[2]);
+  return ranges ? { book: m[1].trim(), spec: m[2].replace(/\s+/g, " "), chapters: R.byChapter(ranges) } : null;
 }
 // Gợi ý sửa: luôn ở cuối câu báo lỗi, dạng `Gợi ý: "Ref 1" | "Ref 2"` — web tách các tham chiếu trong ngoặc kép thành nút bấm.
 const suggest = (refs) => (refs.length ? ` — Gợi ý: ${refs.map((r) => `"${r}"`).join(" | ")}` : "");
-const versesText = (set) => {
-  const v = [...set].sort((a, b) => a - b);
-  return v.length > 1 && v[v.length - 1] - v[0] === v.length - 1 ? `${v[0]}-${v[v.length - 1]}` : v.join(",");
-};
+const versesText = (ranges) => ranges.map((r) => (r.to === r.from ? `${r.from}` : `${r.from}-${r.to === Infinity ? "hết đoạn" : r.to}`)).join(", ");
 const editDist = (a, b) => {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
@@ -183,7 +174,7 @@ function scriptureTask(it) {
     if (dot) fix.push(`${dot[1]} ${dot[2]}:${dot[3].replace(/\s+/g, "")}`);
     else if (chap) fix.push(`${raw}:1`);
     const hint = chap && !dot ? "thiếu số câu" : `không đọc được tham chiếu "${raw}"`;
-    return { ok: false, why: `${hint} (cần dạng "Giăng 17:3" hoặc "Thi Thiên 77:11-15")${suggest(fix)}` };
+    return { ok: false, why: `${hint} (cần dạng "Giăng 17:3" hoặc "Thi Thiên 77:11-15", nhiều đoạn: "I Ti-mô-thê 3:8-13; 4:6-5:3")${suggest(fix)}` };
   }
   const vers = q("SELECT ID, Ma, Ten FROM KT_BanDich");
   const want = BAN || it.version;
@@ -199,14 +190,13 @@ function scriptureTask(it) {
   const books = q(`SELECT ID, TenSach, SoThuTu, ID_KT_BanDich AS ban FROM KT_Sach WHERE ID_KT_BanDich IN (${[ver.ID, 1, 2, 3, 6, 7].join(",")})`);
   const hitBook = [ver.ID, 1, 2, 3, 6, 7].map((id) => books.find((b) => b.ban === id && canonBook(b.TenSach) === canonBook(p.book))).find(Boolean);
   let book = hitBook && books.find((b) => b.ban === ver.ID && b.SoThuTu === hitBook.SoThuTu);
-  const verseStr = versesText(p.verses);
   if (!book) {
     // Thiếu số thứ tự sách ("Cô-rinh-tô" mà CSDL chỉ có I/II Cô-rinh-tô): mặc định sách thứ nhất (người dùng đã chọn quy tắc này).
     const first = books.find((b) => b.ban === ver.ID && canonBook(b.TenSach) === "1" + canonBook(p.book));
     if (first) {
       book = first;
       const second = books.find((b) => b.ban === ver.ID && canonBook(b.TenSach) === "2" + canonBook(p.book));
-      it.ref = `${first.TenSach} ${p.chapter}:${verseStr}`;
+      it.ref = `${first.TenSach} ${p.spec}`;
       // Câu gốc cùng sách viết thiếu I/II: đổi theo, để còn khớp với Mục đọc (điền chữ câu gốc từ các câu đã tra)
       const fixBook = (ref) => {
         const m = /^(.+?)\s+(\d+\s*:.*)$/.exec(String(ref || "").trim());
@@ -215,7 +205,7 @@ function scriptureTask(it) {
       if (prog.keyVerseRef) prog.keyVerseRef = fixBook(prog.keyVerseRef);
       for (const x of prog.items) if (x.keyVerse?.ref) x.keyVerse = { ...x.keyVerse, ref: fixBook(x.keyVerse.ref) };
       progChanged = true;
-      notes.push(`MẶC ĐỊNH: "${p.book}" hiểu là "${first.TenSach}" (đã sửa tham chiếu)${second ? `; nếu là sách thứ hai thì đổi thành "${second.TenSach} ${p.chapter}:${verseStr}"` : ""}`);
+      notes.push(`MẶC ĐỊNH: "${p.book}" hiểu là "${first.TenSach}" (đã sửa tham chiếu)${second ? `; nếu là sách thứ hai thì đổi thành "${second.TenSach} ${p.spec}"` : ""}`);
     }
   }
   if (!book) {
@@ -227,35 +217,42 @@ function scriptureTask(it) {
       .filter((x) => x.part || x.d <= Math.max(2, Math.floor(want.length / 3)))
       .sort((x, y) => (y.part - x.part) || x.d - y.d)
       .slice(0, 3)
-      .map((x) => `${x.b.TenSach} ${p.chapter}:${verseStr}`);
+      .map((x) => `${x.b.TenSach} ${p.spec}`);
     return { ok: false, why: `không tìm thấy sách "${p.book}" trong ${ver.Ten}${suggest(near)}` };
   }
-  const rows = q(`SELECT SoCau, NoiDung FROM KT_Cau WHERE ID_KT_Sach=${book.ID} AND Doan='${esc(p.chapter)}' ORDER BY SoThuTu`);
-  const out = []; const got = new Set();
-  for (const r of rows) {
-    const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(String(r.SoCau).trim());
-    if (!m) continue;
-    const a = +m[1], b = +(m[2] || m[1]);
-    const hit = [...p.verses].some((v) => v >= a && v <= b);
-    if (!hit) continue;
-    for (let v = a; v <= b; v++) got.add(v);
-    if (b > a) notes.push(`câu ${a}-${b} được gộp thành một trong bản này`);
-    out.push(`${a} ${stripHtml(r.NoiDung)}`);
+  const out = [];
+  const multi = p.chapters.length > 1;
+  for (const { chapter, ranges } of p.chapters) {
+    const at = multi ? `đoạn ${chapter} ` : ""; // nhiều đoạn: lưu ý phải nói rõ câu của đoạn nào
+    const rows = q(`SELECT SoCau, NoiDung FROM KT_Cau WHERE ID_KT_Sach=${book.ID} AND Doan='${chapter}' ORDER BY SoThuTu`);
+    // số câu cao nhất của đoạn / số đoạn của sách — để đề xuất tham chiếu đúng
+    const maxVerse = rows.reduce((m, r) => Math.max(m, ...String(r.SoCau).split(/\D+/).filter(Boolean).map(Number)), 0);
+    const got = new Set();
+    const before = out.length;
+    for (const r of rows) {
+      const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(String(r.SoCau).trim());
+      if (!m) continue;
+      const a = +m[1], b = +(m[2] || m[1]);
+      if (!ranges.some((x) => x.from <= b && x.to >= a)) continue;
+      for (let v = a; v <= b; v++) got.add(v);
+      if (b > a) notes.push(`${at}câu ${a}-${b} được gộp thành một trong bản này`);
+      out.push(`${a} ${stripHtml(r.NoiDung)}`);
+    }
+    // Một đoạn không có câu nào → không điền cả mục (điền nửa phần đọc dễ bị bỏ sót). Gợi ý thay cả tham chiếu,
+    // nên chỉ gợi ý khi phần đọc nằm trong một đoạn.
+    if (out.length === before) {
+      if (!rows.length) {
+        const nChap = q(`SELECT MAX(CAST(Doan AS INTEGER)) AS n FROM KT_Cau WHERE ID_KT_Sach=${book.ID}`)[0]?.n || 0;
+        return { ok: false, why: `${book.TenSach} không có đoạn ${chapter} (sách có ${nChap} đoạn)${suggest(nChap && !multi ? [`${book.TenSach} ${nChap}:1`] : [])}` };
+      }
+      return { ok: false, why: `${book.TenSach} ${chapter} chỉ có câu 1–${maxVerse}, không có câu ${versesText(ranges)}${suggest(ranges[0].from <= maxVerse || multi ? [] : [`${book.TenSach} ${chapter}:${maxVerse}`])}` };
+    }
+    const missing = new Set();
+    for (const r of ranges) for (let v = r.from; v <= (r.to === Infinity ? maxVerse : r.to); v++) if (!got.has(v)) missing.add(v);
+    if (missing.size) notes.push(`THIẾU ${at}câu ${[...missing].join(", ")} (không có trong CSDL${Math.max(...missing) > maxVerse ? `; đoạn ${chapter} chỉ có câu 1–${maxVerse}` : ""})`);
   }
   const odd = C.anomalies(out.join("\n"));
   if (odd.length) notes.push(`THIẾU kiểm tra: còn ${odd.join(", ")} lạ trong câu (xem noi-dung.md)`);
-  const missing = [...p.verses].filter((v) => !got.has(v));
-  // số câu cao nhất của đoạn / số đoạn của sách — để đề xuất tham chiếu đúng
-  const maxVerse = rows.reduce((m, r) => Math.max(m, ...String(r.SoCau).split(/\D+/).filter(Boolean).map(Number)), 0);
-  if (!out.length) {
-    if (!rows.length) {
-      const nChap = q(`SELECT MAX(CAST(Doan AS INTEGER)) AS n FROM KT_Cau WHERE ID_KT_Sach=${book.ID}`)[0]?.n || 0;
-      return { ok: false, why: `${book.TenSach} không có đoạn ${p.chapter} (sách có ${nChap} đoạn)${suggest(nChap ? [`${book.TenSach} ${nChap}:1`] : [])}` };
-    }
-    const lo = Math.min(...p.verses);
-    return { ok: false, why: `${book.TenSach} ${p.chapter} chỉ có câu 1–${maxVerse}, không có câu ${verseStr}${suggest(lo <= maxVerse ? [] : [`${book.TenSach} ${p.chapter}:${maxVerse}`])}` };
-  }
-  if (missing.length) notes.push(`THIẾU câu ${missing.join(", ")} (không có trong CSDL${maxVerse && Math.max(...missing) > maxVerse ? `; đoạn ${p.chapter} chỉ có câu 1–${maxVerse}` : ""})`);
   return { ok: true, ver, out, notes, summary: `${it.ref} — ${ver.Ten}: ${out.length} câu. Câu đầu: "${clip(out[0], 90)}"` };
 }
 

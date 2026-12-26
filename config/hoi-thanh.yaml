@@ -13,6 +13,7 @@ defaultTitles:
 fonts:
   heading: "Playfair Display"   # serif — tiêu đề, chủ đề
   body: "Be Vietnam Pro"        # sans — lời bài hát, Kinh Thánh, nội dung
+  keyVerse: "Playfair Display"  # câu gốc: serif nghiêng, dùng cho mọi phong cách
   # Font được phép chọn cho slide đặc trưng (đều có đủ dấu tiếng Việt, file ở assets/fonts — cài lên máy chiếu)
   available:
     "Playfair Display":   { style: "serif cổ điển, trang trọng" }
@@ -40,13 +41,16 @@ songs:
 # Cỡ chữ (pt) — chỉnh ở đây rồi build lại.
 sizes:
   lyrics: 70
+  lyricsMin: 60       # chỉ thu tới cỡ này khi cần để không còn slide lời trơ trọi 1 dòng
   scripture: 70
   scriptureMax: 75    # Kinh Thánh: MỖI CÂU 1 SLIDE, cỡ chữ tự chọn trong [scriptureMin, scriptureMax] — lớn nhất mà vẫn hiện trọn câu
   scriptureMin: 65    # câu không vừa cả ở cỡ này → tách ở dấu câu, nối bằng "…"
+  keyVerseMax: 70     # câu gốc: cỡ lớn nhất trong [keyVerseMin, keyVerseMax] mà hiện TRỌN câu trên 1 slide
+  keyVerseMin: 56     # dài hơn cả ở cỡ này → tách ở dấu câu, chia đều, nối bằng "…"
   readingMax: 75      # Kinh Thánh đối đáp: cỡ chữ tự chọn lớn nhất trong [readingMin, readingMax] để hiện trọn đoạn/câu
   readingMin: 60      # 60pt = tối đa 5 dòng; 65pt chỉ được 4 dòng (Đối Đáp ưu tiên 4–5 dòng mỗi slide)
   sermonPoint: 54
-  announcementMax: 60 # thông báo: cỡ chữ lớn nhất trong [announcementMin, announcementMax] mà hiện trọn 1 thông báo/slide
+  announcementMax: 66 # thông báo: cỡ chữ lớn nhất trong [announcementMin, announcementMax] mà hiện trọn 1 thông báo/slide
   announcementMin: 55
   itemTitle: 66       # tựa mục thông thường / tựa bài hát
   opening:

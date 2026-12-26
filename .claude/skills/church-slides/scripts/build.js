@@ -259,6 +259,48 @@ function chunkLines(linesIn, perLine, maxLines) {
   return best;
 }
 
+// Chia lời bài hát thành slide, KHÔNG để slide cuối (hoặc giữa) trơ trọi 1 dòng khi cả đoạn còn dòng khác:
+//   1) chia như chunkLines ở cỡ chữ thường; không có slide 1 dòng → giữ nguyên;
+//   2) cùng số slide, dàn lại cho đều (4-4-1 → 4-3-2), ưu tiên sang slide sau dấu câu;
+//   3) không dàn được (vd 4 dòng + 1) → thu chữ dần tới lyricsMin, cho phép 5 dòng nếu vừa chiều cao.
+// Trả về [{ lines, pt, ls }].
+const LYRICS_H = 6.1; // chiều cao khung lời
+function songChunks(lines) {
+  const make = (gs, pt, ls) => gs.map((g) => ({ lines: g, pt, ls }));
+  const shown = (g, per) => g.reduce((a, l) => a + wrapCount(l, per), 0);
+  const lonely = (gs, per) => gs.length > 1 && gs.some((g) => shown(g, per) === 1);
+  const base = cpl(CW, S.lyrics, "body");
+  const first = chunkLines(lines, base, cfg.maxLines.lyrics);
+  if (!lonely(first, base)) return make(first, S.lyrics, 1.05);
+  const even = spreadLines(first.flat(), base, cfg.maxLines.lyrics, first.length);
+  if (even && !lonely(even, base)) return make(even, S.lyrics, 1.05);
+  for (let pt = S.lyrics - 1; pt >= (S.lyricsMin || 60); pt--) {
+    const per = cpl(CW, pt, "body");
+    const max = Math.max(cfg.maxLines.lyrics, Math.min(5, Math.floor(LYRICS_H / Mz.lineHeight(F.body, pt, 0.92))));
+    const gs = chunkLines(lines, per, max);
+    if (gs.length <= first.length && !lonely(gs, per)) return make(gs, pt, 0.92);
+  }
+  return make(even || first, S.lyrics, 1.05);
+}
+// Xếp các dòng vào đúng k slide sao cho số dòng mỗi slide đều nhất (quy hoạch động); không xếp được → null
+function spreadLines(lines, per, maxLines, k) {
+  const v = lines.map((l) => wrapCount(l, per)), n = lines.length;
+  const dp = Array.from({ length: k + 1 }, () => new Array(n + 1).fill(null));
+  dp[0][0] = { c: 0, cuts: [] };
+  for (let g = 1; g <= k; g++)
+    for (let j = g; j <= n; j++)
+      for (let i = j - 1, load = 0; i >= 0; i--) {
+        load += v[i];
+        if (load > maxLines) break;
+        const prev = dp[g - 1][i];
+        if (!prev) continue;
+        const end = lines[j - 1].trim();
+        const c = prev.c + load * load - (j === n ? 0 : /[.!?;][”"]?$/.test(end) ? 2 : /[,:]$/.test(end) ? 1 : 0);
+        if (!dp[g][j] || c < dp[g][j].c) dp[g][j] = { c, cuts: [...prev.cuts, [i, j]] };
+      }
+  return dp[k][n] && dp[k][n].cuts.map(([a, b]) => lines.slice(a, b));
+}
+
 // Tách đoạn văn dài (Kinh Thánh) thành các mảnh vừa slide, ưu tiên ngắt ở dấu câu.
 function splitProse(segments, perLine, maxLines) {
   // segments: [{n, text}] → slides: [[{n?, text}]]
@@ -295,6 +337,11 @@ function splitProse(segments, perLine, maxLines) {
   if (cur.length) slides.push(cur);
   return slides;
 }
+
+// Giãn dòng CỐ ĐỊNH (inch) = cỡ chữ × em, ghi vào .pptx theo điểm (lineSpacing) thay vì theo %.
+// Theo %, mỗi phần mềm lấy một chiều cao dòng khác nhau (Be Vietnam Pro: 1,53 em trên Windows, 1,27 em trên Mac), nên phải
+// tính theo mức cao nhất và chữ bị nhỏ oan. Chữ Việt có dấu chỉ cao ~1,17 em (Be Vietnam Pro), ~1,27 em (Playfair Display).
+const leading = (pt, em) => Math.round(pt * em) / 72;
 
 // quy cách dòng hẹp hơn một chút để còn chỗ thêm "… " ở đầu và " …" ở cuối mảnh bị tách
 const reserveEll = (s) => ({ ...s, w: s.w - 2 * (Mz.width(ELL, s.family, s.pt, { bold: s.bold }) + spaceW(s)) });
@@ -747,8 +794,7 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
   s.addNotes(notesFor(idx, it.titleOnly ? "chỉ slide tựa — Hội Thánh hát theo sách" : ""));
   if (it.titleOnly) return; // bài hát thuộc lòng / hát theo sách: chỉ 1 slide tựa, không chiếu lời
 
-  const per = cpl(CW, S.lyrics, "body");
-  let groups = []; // [{lines, chorus}]
+  let groups = []; // [{lines, pt, ls, chorus}]
   if (it.pptx) {
     const f = path.join(progDir, it.pptx);
     if (!fs.existsSync(f)) missing.push(`Bài hát "${it.title}": không thấy file ${it.pptx}`);
@@ -756,7 +802,7 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
       let slides = await extractSlides(f);
       const norm = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
       if (slides.length && norm(slides[0].join(" ")).includes(norm(it.title))) slides = slides.slice(1); // bỏ slide tựa có sẵn
-      for (const sl of slides) for (const g of chunkLines(sl.map((l) => names(l, it.title)), per, cfg.maxLines.lyrics)) groups.push({ lines: g });
+      for (const sl of slides) groups.push(...songChunks(sl.map((l) => names(l, it.title))));
     }
   } else if (it.lyrics) {
     const { order, sections } = it.lyrics;
@@ -777,8 +823,8 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
       blocks.forEach((bl, bi) => {
         // gắn tiền tố vào dòng đầu để tính độ rộng khi chia slide/ngắt dòng
         const src = bi === 0 && prefix ? [prefix + bl[0], ...bl.slice(1)] : bl;
-        chunkLines(src, per, cfg.maxLines.lyrics).forEach((g, gi) =>
-          groups.push({ lines: g, chorus, prefix: bi === 0 && gi === 0 ? prefix : "" }));
+        songChunks(src).forEach((g, gi) =>
+          groups.push({ ...g, chorus, prefix: bi === 0 && gi === 0 ? prefix : "" }));
       });
     }
   }
@@ -793,7 +839,7 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
   groups.forEach((g, i) => {
     const s = add(M("CONTENT"));
     header(pres, s, label2(it));
-    const runs = [];
+    const runs = [], per = cpl(CW, g.pt, "body");
     g.lines.forEach((l, j) => {
       const bal = balance(l, per);
       const brk = { breakLine: j < g.lines.length - 1 };
@@ -803,7 +849,7 @@ async function songSlides(pres, add, it, idx, notesFor, crop) {
         runs.push({ text: bal.slice(g.prefix.length), options: brk });
       } else runs.push({ text: bal, options: brk });
     });
-    text(s, runs, { x: MX, y: 0.85, w: CW, h: 6.1, fontSize: S.lyrics, color: P.text, align: "center", valign: "middle", italic: !!g.chorus, lineSpacingMultiple: 1.05, shadow: shadow() });
+    text(s, runs, { x: MX, y: 0.85, w: CW, h: LYRICS_H, fontSize: g.pt, color: P.text, align: "center", valign: "middle", italic: !!g.chorus, lineSpacingMultiple: g.ls, shadow: shadow() });
     s.addNotes(notesFor(idx, `lời ${i + 1}/${groups.length}${g.chorus ? " — điệp khúc" : ""}`));
   });
 }
@@ -877,20 +923,31 @@ async function scriptureSlides(pres, add, it, idx, notesFor) {
   if (it.keyVerse) {
     const kv = it.keyVerse;
     if (!kv.text) { missing.push(`Câu gốc ${kv.ref}: thiếu nội dung`); return; }
-    // câu gốc: cũng ưu tiên trọn 1 slide (giảm tới scriptureMin, tối đa 4 dòng chừa chỗ cho tham chiếu)
-    const SX = 0.35, SW = W - 2 * SX, kvText = names(kv.text, kv.ref);
-    let kpt = S.scripture, pieces = null;
-    for (let p = S.scripture; p >= (S.scriptureMin || S.scripture); p--) {
-      if (wrapCount(kvText, cpl(SW, p, "heading")) <= 4) { kpt = p; pieces = [[{ text: kvText }]]; break; }
+    // câu gốc: ưu tiên TRỌN 1 slide — cỡ chữ lớn nhất trong keyVerseMax → keyVerseMin mà vừa vùng chữ, không giới hạn số dòng.
+    // Dài hơn nữa mới tách ở dấu câu, chia đều các mảnh (không để slide cuối trơ vài chữ), nối bằng "…".
+    // Font serif nghiêng riêng cho câu gốc, dùng chung mọi phong cách (Montserrat không có kiểu nghiêng thật).
+    const SX = 0.5, SW = W - 2 * SX, KY = 1.0, KH = 5.35, kvText = names(kv.text, kv.ref);
+    const KF = F.keyVerse || "Playfair Display";
+    const KMAX = S.keyVerseMax || 70, KMIN = S.keyVerseMin || 56;
+    const kper = (pt) => cpl(SW, pt, "body", KF);
+    const kLines = (pt) => Math.floor(KH / leading(pt, 1.27));
+    const kfit = (t) => { for (let p = KMAX; p >= KMIN; p--) if (balance(t, kper(p)).split("\n").length <= kLines(p)) return p; return null; };
+    let pieces = [kvText];
+    if (!kfit(kvText)) {
+      const per = reserveEll(kper(KMIN));
+      const cut = (cap) => splitProse([{ text: kvText }], per, cap);
+      const k = cut(kLines(KMIN)).length;
+      let cap = 1;
+      while (cut(cap).length > k) cap++;
+      pieces = ellipsize(cut(cap).map((p) => p.map((c) => c.text).join(" ")));
     }
-    const kper = cpl(SW, kpt, "heading");
-    if (!pieces) pieces = splitProse([{ text: kvText }], kper, 4);
+    const kpt = Math.min(...pieces.map((t) => kfit(t) || KMIN));
     pieces.forEach((p, i) => {
       const s = add("TITLE");
       text(s, "CÂU GỐC", { x: SX, y: 0.45, w: SW, h: 0.5, fontFace: F.heading, fontSize: 22, color: P.accent, bold: true, align: "center", charSpacing: 5 });
-      text(s, balance(p.map((c) => c.text).join(" "), kper), { x: SX, y: 1.0, w: SW, h: 5.3, fontFace: F.heading, fontSize: kpt, italic: true, color: P.ivory, align: "center", valign: "middle", lineSpacingMultiple: 1.0, shadow: shadow() });
-      if (i === pieces.length - 1) text(s, `(${kv.ref})`, { x: SX, y: 6.35, w: SW, h: 0.6, fontFace: F.heading, fontSize: 28, color: P.accent, align: "center", bold: true });
-      s.addNotes(notesFor(idx, `câu gốc ${i + 1}/${pieces.length}`));
+      text(s, balance(p, kper(kpt)), { x: SX, y: KY, w: SW, h: KH, fontFace: KF, fontSize: kpt, italic: true, color: P.ivory, align: "center", valign: "middle", lineSpacing: leading(kpt, 1.27) * 72, shadow: shadowStrong() });
+      if (i === pieces.length - 1) text(s, `(${kv.ref})`, { x: SX, y: 6.45, w: SW, h: 0.6, fontFace: KF, fontSize: 28, color: P.accent, align: "center", bold: true });
+      s.addNotes(notesFor(idx, `câu gốc ${i + 1}/${pieces.length} — ${kpt}pt`));
     });
   }
 }
@@ -1000,15 +1057,18 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
   // Thiết kế: CANH TRÁI, mỗi thông báo 1 mục có chấm tròn màu nhấn làm đầu dòng.
   //   Nhãn trước dấu ":" (mốc thời gian "19h30 thứ Năm 03/12/2026", "Bài đọc Kinh Thánh"…) → dòng riêng, màu nhấn, đậm;
   //   nội dung ở các dòng dưới, thụt vào thẳng hàng với nhãn.
-  // Cỡ chữ: lớn nhất trong announcementMax → announcementMin (60 → 55pt) mà hiện TRỌN thông báo trên 1 slide;
-  // thông báo dài thu tiếp tới announcementFloor (40pt) để vẫn trọn 1 slide.
+  // Cỡ chữ: lớn nhất trong announcementMax → announcementMin (66 → 55pt) mà hiện TRỌN thông báo trên 1 slide;
+  // thông báo dài thu tiếp tới announcementFloor (40pt) để vẫn trọn 1 slide. Giãn dòng cố định (xem leading).
   // Dễ đọc trước hết: thông báo dài hơn 1 dòng (kể cả dòng nhãn) → 1 slide riêng. Chỉ các thông báo ngắn trọn 1 dòng
   // liền nhau mới gộp chung (tối đa 3). Chỉ khi ở cỡ nhỏ nhất vẫn không vừa mới tách ở dấu câu, nối "…".
-  const AX = 0.6, DOT = 0.2, TX = AX + 0.5, TW = W - TX - 0.4;
-  const TOP = 0.95, AREA_H = 6.25, GAP = 0.42;
-  const AMAX = S.announcementMax || 60, AMIN = S.announcementMin || 55;
+  const AX = 0.5, DOT = 0.2, TX = AX + 0.45, TW = W - TX - 0.3;
+  const TOP = 0.85, AREA_H = 6.45, GAP = 0.42;
+  const AMAX = S.announcementMax || 66, AMIN = S.announcementMin || 55;
   // thông báo dài: thu chữ tới AFLOOR để vẫn trọn 1 slide (đọc liền một mạch dễ hơn là nối "…" sang slide sau)
   const AFLOOR = Math.min(AMIN, S.announcementFloor || 40);
+  // gộp nhiều thông báo ngắn vào 1 slide: xét ở cỡ này (không theo AMAX, để chữ to hơn không làm tăng số slide)
+  const AJOIN = Math.min(AMAX, 60);
+  const lead = (pt) => leading(pt, 1.2);
   // tách nhãn: "<nhãn ngắn>: <nội dung>"
   const parse = (t) => {
     const m = /^([^:]{3,34}):\s+(.+)$/.exec(t);
@@ -1020,7 +1080,7 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
     const { label, body } = parse(t);
     const lp = label ? labelPt(label, pt) : pt;
     const bod = balance(body, cpl(TW, pt, "body")).split("\n");
-    const h = (label ? Mz.lineHeight(F.body, lp, 1.0) : 0) + bod.length * Mz.lineHeight(F.body, pt, 1.0);
+    const h = ((label ? 1 : 0) + bod.length) * lead(pt);
     return { label, lp, bod, h };
   };
   // cỡ lớn nhất trong [hi, lo] để cả nhóm thông báo vừa vùng hiển thị
@@ -1031,15 +1091,24 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
     }
     return null;
   };
-  const oneLine = (t) => { const b = layout(t, AMAX); return !b.label && b.bod.length <= 1; };
+  // Lùi rất ít cỡ chữ nếu nhờ vậy bớt được dòng (đỡ ngắt vụn "điểm nhóm / Hòa Xuân"): thông báo ngắn đang ở cỡ tối đa
+  // được lùi tới AJOIN, thông báo dài chỉ lùi 2pt.
+  const tidy = (items, best) => {
+    const rows = (pt) => items.reduce((a, t) => a + layout(t, pt).bod.length, 0);
+    let pick = best;
+    if (best < AMIN) return best; // đã nhỏ rồi thì không lùi thêm
+    for (let pt = best - 1; pt >= (best === AMAX ? AJOIN : best - 2); pt--) if (rows(pt) < rows(pick)) pick = pt;
+    return pick;
+  };
+  const oneLine = (t) => { const b = layout(t, AJOIN); return !b.label && b.bod.length <= 1; };
   const pages = [];
   for (const a of list.map((x) => names(x, it.title))) {
     const last = pages[pages.length - 1];
-    if (last && !last.split && last.items.length < 3 && oneLine(a) && last.items.every(oneLine) && fitItems([...last.items, a], AMAX, AMAX)) { last.items.push(a); continue; }
+    if (last && !last.split && last.items.length < 3 && oneLine(a) && last.items.every(oneLine) && fitItems([...last.items, a], AJOIN, AJOIN)) { last.items.push(a); continue; }
     if (fitItems([a], AMAX, AFLOOR)) { pages.push({ items: [a] }); continue; }
     // quá dài cả ở cỡ AFLOOR → tách ở dấu câu (giữ nhãn ở mảnh đầu)
     const { label, body } = parse(a);
-    const lh = Mz.lineHeight(F.body, AMIN, 1.0);
+    const lh = lead(AMIN);
     // slide đầu có dòng nhãn → ít hơn 1 dòng nội dung; các slide sau dùng trọn vùng hiển thị
     const full = Math.max(1, Math.floor(AREA_H / lh)), first = label ? full - 1 : full;
     const per = reserveEll(cpl(TW, AMIN, "body"));
@@ -1056,19 +1125,19 @@ async function announcementSlides(pres, add, it, idx, notesFor) {
     const label = head + (pages.length > 1 ? `  (${i + 1}/${pages.length})` : "");
     if (MODE === "co-dien") text(s, label, { x: MX, y: 0.3, w: CW, h: 0.55, fontFace: F.heading, fontSize: 24, color: P.accent, bold: true, align: "center" });
     else header(pres, s, label, { color: P.accent, x: AX - 0.25, w: W - 2 * (AX - 0.25) });
-    const pt = fitItems(pg.items, AMAX, pg.split ? AMIN : AFLOOR) || AMIN;
+    const pt = tidy(pg.items, fitItems(pg.items, AMAX, pg.split ? AMIN : AFLOOR) || AMIN);
     const blocks = pg.items.map((t) => layout(t, pt));
     const total = blocks.reduce((acc, b) => acc + b.h, 0) + GAP * (blocks.length - 1);
     let y = TOP + Math.max(0, (AREA_H - total) / 2);
     blocks.forEach((b) => {
       // chấm đầu dòng: căn giữa theo dòng đầu tiên của mục
-      const firstH = Mz.lineHeight(F.body, b.label ? b.lp : pt, 1.0);
+      const firstH = lead(pt);
       s.addShape(pres.shapes.OVAL, { x: AX, y: y + firstH * 0.5 - DOT / 2, w: DOT, h: DOT, fill: { color: P.accent }, line: { type: "none" } });
       const runs = [
         ...(b.label ? [{ text: b.label, options: { bold: true, color: P.accent, fontSize: b.lp, breakLine: true } }] : []),
         ...b.bod.map((l, j) => ({ text: l, options: { breakLine: j < b.bod.length - 1 } })),
       ];
-      text(s, runs, { x: TX, y, w: TW, h: b.h + 0.05, margin: 0, fontSize: pt, align: "left", valign: "top", lineSpacingMultiple: 1.0, shadow: shadow() });
+      text(s, runs, { x: TX, y, w: TW, h: b.h + 0.05, margin: 0, fontSize: pt, align: "left", valign: "top", lineSpacing: lead(pt) * 72, shadow: shadow() });
       y += b.h + GAP;
     });
     s.addNotes(notesFor(idx, `thông báo ${i + 1}/${pages.length} — ${pt}pt`));
